@@ -361,3 +361,18 @@ Deno.test("a value given again unchanged writes nothing, and stopping again is l
     { period: "2026-08-01", old_value: 4.1, new_value: null },
   ]);
 });
+
+// FRED writes UNRATE with one decimal: a round value reads "5.0%", not "5%".
+Deno.test("round values keep their decimal in new value and Revision lines", async () => {
+  await resetCollectedData();
+  await runNightAt("2016-01-07T22:30:00Z", { fred: { UNRATE: "UNRATE_vintage_2016-01-07_from_2014-09.json" } });
+
+  // FRED publishes December 2015 (5.0) and revises September 2014 from 5.9 to 6.0.
+  await runNightAt("2016-01-08T22:30:00Z", { fred: { UNRATE: "UNRATE_vintage_2016-01-08_from_2014-09.json" } });
+
+  assertEquals((await updateLog()).map((e) => e.sentence), [
+    "History loaded: September 2014 to November 2015",
+    "New value from FRED: Unemployment rate, United States, December 2015: 5.0%",
+    "Revision from FRED: Unemployment rate, United States, September 2014: 5.9% → 6.0%",
+  ]);
+});
