@@ -1,6 +1,7 @@
 -- Missed checks and late Series (ticket #18, spec #15 stories 26 to 33).
 -- A Series has a problem when its check failed 3 nights in a row ("failing"),
--- or when no new value has come for more than 1.5 times its usual gap
+-- or when its next value was due (one usual gap after the last new value)
+-- and has not come for more than 1.5 times its usual gap after that
 -- ("late"); a Series whose next value simply isn't due yet has none. The
 -- Update log says so once, in plain words; the technical error stays in
 -- `last_error`, for the Owner and the alert issue (#19) only.
@@ -24,6 +25,13 @@ alter table public.series_checks
   add column problem_since timestamptz,
   -- Set while Visitors should read a "not updated since…" note.
   add column not_updated_since timestamptz;
+
+-- Series already collected: their last new value is the latest new value
+-- line in the Update log, so a Publisher already gone quiet is caught too.
+update public.series_checks c
+set last_new_value_at = (
+  select max(l.logged_at) from public.update_log l where l.series_id = c.series_id and l.kind = 'new_value'
+);
 
 grant select (last_new_value_at, failing_since, problem, problem_since, not_updated_since)
   on public.series_checks to anon, authenticated;
@@ -55,7 +63,8 @@ begin
   -- A failure is the more urgent problem: it is reported even while late.
   v_problem := case
     when v_check.consecutive_failed_nights >= 3 then 'failing'
-    when p_checked_at > v_check.last_new_value_at + v_series.usual_gap * 1.5 then 'late'
+    -- Due one usual gap after the last new value; late 1.5 gaps after that.
+    when p_checked_at > v_check.last_new_value_at + v_series.usual_gap + v_series.usual_gap * 1.5 then 'late'
   end;
 
   if v_problem is not distinct from v_check.problem then
@@ -101,6 +110,7 @@ end;
 $$;
 
 revoke execute on function public.update_series_problem(bigint, timestamptz) from public, anon, authenticated;
+grant execute on function public.update_series_problem(bigint, timestamptz) to service_role;
 
 -- Same as the first version (20261123230000_collection_tables.sql), plus
 -- `failing_since` and the problem update at the end.

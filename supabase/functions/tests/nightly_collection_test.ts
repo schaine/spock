@@ -480,31 +480,42 @@ Deno.test("a new run of failed nights after a recovery starts counting again", a
   });
 });
 
-// UNRATE is monthly: its usual gap is a month, so it is late once 1.5 months
-// (1 month 15 days) have passed without a new value.
-Deno.test("a monthly Series not yet 1.5 months without a new value is not reported", async () => {
+// UNRATE is monthly: its usual gap is a month. Its next value is due a month
+// after the last new value, and it is late 1.5 months (1 month 15 days) after that.
+Deno.test("a monthly Series whose next value isn't due yet is not reported", async () => {
   await resetCollectedData();
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
 
-  // Exactly 1 month 15 days after the last new value: due, but not late yet.
-  await runNightAt("2027-01-07T22:30:00Z", UNRATE_TO_OCTOBER);
+  await runNightAt(night("12-22"), UNRATE_TO_OCTOBER);
 
   const id = await unrateSeriesId();
   assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
   assertEquals((await updateLog()).length, 1);
 });
 
-Deno.test("a monthly Series with no new value for more than 1.5 months is late, and says so once", async () => {
+Deno.test("a monthly Series not yet 1.5 months past its due date is not reported", async () => {
   await resetCollectedData();
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
 
-  await runNightAt("2027-01-08T22:30:00Z", UNRATE_TO_OCTOBER);
-  await runNightAt("2027-01-09T22:30:00Z", UNRATE_TO_OCTOBER);
+  // Due on 23 December; exactly 1 month 15 days later: overdue, but not late yet.
+  await runNightAt("2027-02-07T22:30:00Z", UNRATE_TO_OCTOBER);
+
+  const id = await unrateSeriesId();
+  assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
+  assertEquals((await updateLog()).length, 1);
+});
+
+Deno.test("a monthly Series with no new value more than 1.5 months after it was due is late, and says so once", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+
+  await runNightAt("2027-02-08T22:30:00Z", UNRATE_TO_OCTOBER);
+  await runNightAt("2027-02-09T22:30:00Z", UNRATE_TO_OCTOBER);
 
   const id = await unrateSeriesId();
   assertEquals(await problemStatus(id), {
     problem: "late",
-    problemSince: "2027-01-08T22:30:00.000Z",
+    problemSince: "2027-02-08T22:30:00.000Z",
     notUpdatedSince: "2026-11-23T22:30:00.000Z",
   });
   assertEquals((await updateLog()).slice(1).map((e) => [e.kind, e.sentence, e.details]), [
@@ -512,7 +523,7 @@ Deno.test("a monthly Series with no new value for more than 1.5 months is late, 
       "missed_check",
       "Missed check: no new value from FRED for Unemployment rate, United States since 23 November 2026; " +
       "the latest is October 2026",
-      { problem: "late", since: "2027-01-08T22:30:00+00:00", last_new_value_at: "2026-11-23T22:30:00+00:00" },
+      { problem: "late", since: "2027-02-08T22:30:00+00:00", last_new_value_at: "2026-11-23T22:30:00+00:00" },
     ],
   ]);
 });
@@ -520,11 +531,12 @@ Deno.test("a monthly Series with no new value for more than 1.5 months is late, 
 Deno.test("a late Series that gets a new value is back to normal and its note clears", async () => {
   await resetCollectedData();
   await runNightAt(night("11-05"), { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
-  await runNightAt(night("12-21"), { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
+  // Due on 5 December, late after 20 January.
+  await runNightAt("2027-01-21T22:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
   const id = await unrateSeriesId();
   assertEquals((await problemStatus(id)).problem, "late");
 
-  await runNightAt(night("12-22"), UNRATE_TO_OCTOBER);
+  await runNightAt("2027-01-22T22:30:00Z", UNRATE_TO_OCTOBER);
 
   assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
   assertEquals((await updateLog()).slice(-2).map((e) => [e.kind, e.sentence]), [
