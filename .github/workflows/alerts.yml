@@ -1,0 +1,41 @@
+name: alerts
+
+# Every morning, after the 05:30 retry of the nightly collection, opens,
+# updates or closes the GitHub issues of Series problems (failing or late),
+# assigned to schaine. Reads only what any Visitor can read, so it needs no
+# Spock key; it writes issues with GitHub's built-in token. Can also be
+# started by hand from the Actions tab ("Run workflow").
+on:
+  schedule:
+    # 05:17 UTC: 06:17 in Paris in winter, 07:17 in summer.
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# Two runs close together work one after the other, so neither opens an
+# issue the other has just opened.
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    env:
+      # The Spock project, in Ireland (eu-west-1). Not a secret.
+      SUPABASE_URL: https://bzvsfjrthsyepiurmmno.supabase.co
+      # The publishable key is public by design (every Visitor's browser
+      # holds it), so it is a repository variable, not a secret.
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: denoland/setup-deno@v2
+        with:
+          # Keep the same version as the test job in checks.yml.
+          deno-version: 2.9.6
+      - name: Open, update or close the alert issues
+        run: deno run --allow-env --allow-net=bzvsfjrthsyepiurmmno.supabase.co,api.github.com alerts/main.ts

@@ -23,11 +23,27 @@ export interface CollectorTools {
   secret: (name: string) => string | undefined;
 }
 
+/**
+ * What went wrong at the Publisher. The run turns it into the public short
+ * reason ("FRED answered 503"); any other error reads "unexpected error".
+ */
+export type PublisherProblem =
+  | { kind: "publisher_answered"; status: number }
+  | { kind: "publisher_unreachable" }
+  | { kind: "unexpected_answer" };
+
+/** A failure at the Publisher. Its message is the private technical error. */
+export class PublisherError extends Error {
+  constructor(readonly problem: PublisherProblem, message: string) {
+    super(message);
+  }
+}
+
 export interface Collector {
   /**
    * Returns every value the Publisher has for the Series. Periods without a
-   * value are left out, never filled in. Throws when the Publisher cannot be
-   * read; the error message must never contain a key.
+   * value are left out, never filled in. Throws a `PublisherError` when the
+   * Publisher cannot be read; the error message must never contain a key.
    */
   collect(series: SeriesToCollect, tools: CollectorTools): Promise<Observation[]>;
 }
