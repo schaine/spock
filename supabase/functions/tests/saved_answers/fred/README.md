@@ -18,6 +18,10 @@ Answers of FRED's `fred/series/observations` API (JSON), used by the tests in pl
   gave it on 4 and 5 January 2024, both trimmed to start in January 2020. The second adds December 2023 and revises 13
   months left in the trimmed window (FRED's yearly re-estimate): April 2020 by 0.2 point (14.7 to 14.9), the others by
   0.1.
+- `<code>_2026-11-29.json`, one per FRED Series other than `UNRATE` (`PAYEMS_2026-11-29.json`...): the Series' full
+  history as FRED gave it on 29 November 2026. With `UNRATE_through_2026-10.json`, they are `FRED_FULL_HISTORIES` in
+  `harness.ts`. The tests also give them "before the latest release" (`{ withoutLatest: "..." }` in `harness.ts`):
+  the same answer without its last period.
 - `UNRATE_through_2026-10_august_withdrawn.json` and `UNRATE_through_2026-10_july_august_withdrawn.json`:
   `UNRATE_through_2026-10.json` with August 2026 (and July 2026) written `.`, FRED's mark for "no value", to stand for
   a Publisher that stops giving a value it published earlier.
@@ -28,6 +32,10 @@ FRED's [series/observations page](https://fred.stlouisfed.org/docs/api/fred/seri
 needs the key, which lives only in Supabase. October 2025 has no value (FRED writes `.`): the US government shutdown
 stopped that survey.
 
+How the `_2026-11-29` answers were made, on 2026-11-29: the same way, from FRED's public file of each code
+(`fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS`), with `realtime_start` and `realtime_end` set to that day and an
+empty cell written `.`. They are not trimmed, so that the tests load each Series' full history: about 1.2 MB in all.
+
 How the `UNRATE_vintage_` answers were made, on 2026-11-28: the values are FRED's own past answers, downloaded from
 ALFRED, FRED's archive of what it published on each day
 (`alfred.stlouisfed.org/graph/alfredgraph.csv?id=UNRATE&vintage_date=2026-01-09`), and written in the same answer
@@ -36,6 +44,9 @@ shape, with `realtime_start` and `realtime_end` set to that day. An empty ALFRED
 The two `_withdrawn` answers are edited, not downloaded: in ALFRED's versions of `UNRATE` of mid-month 2005 to 2026, FRED never
 stopped giving a value it had published, so there is no real answer to save. They are the only saved answers that are
 not real.
+
+A FRED Series a test does not name gets an answer with no values (`{"observations":[]}`), so that it stays quiet
+and the test only sees the Series it is about.
 
 Some tests also give FRED answers that are not in this folder: an error status, FRED out of reach, or a body written
 in the test (`{ body: "..." }` in `harness.ts`) for an answer that is not FRED's usual shape, such as an HTML error

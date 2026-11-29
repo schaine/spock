@@ -34,7 +34,7 @@ interface ProblemKey {
 interface SeriesStatus {
   id: number;
   publisherSeriesCode: string;
-  /** "Unemployment rate, United States". */
+  /** "Unemployment rate, United States", as the Update log names the Series. */
   label: string;
   publisher: string;
   problem: Problem | null;
@@ -99,7 +99,7 @@ async function readStatus(db: SupabaseClient): Promise<SeriesStatus[]> {
   const { data, error } = await db
     .from("series")
     .select(
-      "id, publisher_series_code, indicators(name), regions(name), publishers(name), " +
+      "id, publisher_series_code, label, publishers(name), " +
         "series_checks(problem, problem_since, consecutive_failed_nights, failure_reason, last_new_value_at, " +
         "last_success_at)",
     )
@@ -113,7 +113,7 @@ async function readStatus(db: SupabaseClient): Promise<SeriesStatus[]> {
     return {
       id: row.id,
       publisherSeriesCode: row.publisher_series_code,
-      label: [row.indicators.name, row.regions?.name].filter(Boolean).join(", "),
+      label: row.label,
       publisher: row.publishers.name,
       problem: check?.problem ?? null,
       problemSince: check?.problem_since ?? null,

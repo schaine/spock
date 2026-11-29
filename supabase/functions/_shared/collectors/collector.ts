@@ -44,6 +44,11 @@ export class PublisherError extends Error {
 
 export interface Collector {
   /**
+   * The most requests the Publisher accepts per minute, if it sets a limit.
+   * The run spaces this Publisher's requests evenly to stay within it.
+   */
+  requestsPerMinute?: number;
+  /**
    * Returns every value the Publisher has for the Series. Periods without a
    * value are left out, never filled in. Throws a `PublisherError` when the
    * Publisher cannot be read; the error message must never contain a key.

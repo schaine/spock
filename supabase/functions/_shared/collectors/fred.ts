@@ -9,6 +9,8 @@ interface FredAnswer {
 }
 
 export const fredCollector: Collector = {
+  // https://fred.stlouisfed.org/docs/api/fred/errors.html
+  requestsPerMinute: 120,
   async collect(series, { fetch, secret }) {
     const key = secret("FRED_API_KEY");
     if (!key) throw new Error("The FRED_API_KEY setting is missing in Supabase.");

@@ -54,40 +54,100 @@ export const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
 export const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
 
 /**
- * A saved answer, a Publisher error status, a Publisher that cannot be
- * reached at all, or a body written in the test (`body`) for an answer of a
- * shape FRED does not normally send.
+ * A saved answer, the same answer before the Publisher's latest release
+ * (`withoutLatest`: its last period left out), a Publisher error status, a
+ * Publisher that cannot be reached at all, or a body written in the test
+ * (`body`) for an answer of a shape FRED does not normally send.
  */
-export type SavedAnswer = string | { status: number } | { body: string } | "unreachable";
+export type SavedAnswer =
+  | string
+  | { withoutLatest: string }
+  | { status: number }
+  | { body: string }
+  | "unreachable";
+
+/** Every FRED Series' full history, as FRED gave it (see `saved_answers/fred/README.md`). */
+export const FRED_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
+  [
+    "LNU04032237",
+    "UNEMPLOY",
+    "PAYEMS",
+    "JTSJOL",
+    "JTU5100JOL",
+    "LNS14024887",
+    "USINFO",
+    "CES6054000001",
+    "CES6054150001",
+    "OPHNFB",
+    "COMPRNFB",
+    "PRS85006173",
+    "GINIALLRH",
+    "DSPIC96",
+    "PCEC96",
+    "PCECC96",
+    "PSAVERT",
+    "BABATOTALSAUS",
+    "BABANAICS51SAUS",
+    "DRTSCILM",
+    "DRCCLACBS",
+    "Y034RA3Q086SBEA",
+    "B985RA3Q086SBEA",
+    "RVAI",
+  ].map((code) => [code, `${code}_2026-11-29.json`]).concat([["UNRATE", "UNRATE_through_2026-10.json"]]),
+);
+
+/** FRED's answer for a Series a test is not about: no values, so the Series stays quiet. */
+const NO_VALUES = '{"observations":[]}';
+
+/** One request a Publisher received, and when, in milliseconds since the run started. */
+export interface PublisherRequest {
+  url: URL;
+  at: number;
+}
+
+async function readAnswer(file: string): Promise<string> {
+  return await Deno.readTextFile(new URL(`./saved_answers/fred/${file}`, import.meta.url));
+}
 
 /**
  * Runs the nightly collection exactly as in production, at the given moment,
- * except that Publishers answer from the saved files in `saved_answers/`.
- * `fred` maps a FRED series code to the saved answer FRED gives tonight.
+ * except that Publishers answer from the saved files in `saved_answers/`,
+ * and waiting takes no real time: a stand-in clock moves forward instead.
+ * `fred` maps a FRED series code to the saved answer FRED gives tonight; a
+ * FRED Series it leaves out gets an answer with no values.
  */
 export async function runNightAt(
   isoMoment: string,
   saved: { fred: Record<string, SavedAnswer> },
   /** `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase. */
   { withoutFredKey = false }: { withoutFredKey?: boolean } = {},
-): Promise<{ requests: URL[] }> {
-  const requests: URL[] = [];
+): Promise<{ requests: PublisherRequest[] }> {
+  const requests: PublisherRequest[] = [];
+  let clock = 0;
   const fakeFetch = async (input: string | URL | Request): Promise<Response> => {
     const requestUrl = new URL(input instanceof Request ? input.url : input);
     if (requestUrl.hostname !== "api.stlouisfed.org") throw new Error(`Unexpected request to ${requestUrl.hostname}`);
-    requests.push(requestUrl);
+    requests.push({ url: requestUrl, at: clock });
     if (requestUrl.searchParams.get("api_key") !== TEST_FRED_KEY) {
       return new Response('{"error_code":400}', { status: 400 });
     }
     const answer = saved.fred[requestUrl.searchParams.get("series_id") ?? ""];
-    if (answer === undefined) throw new Error(`No saved FRED answer for ${requestUrl}`);
+    if (answer === undefined) return new Response(NO_VALUES, { status: 200 });
     // Like Deno's own network errors, the message names the address asked for.
     if (answer === "unreachable") throw new TypeError(`error sending request for url (${requestUrl})`);
-    if (typeof answer !== "string") {
-      if ("body" in answer) return new Response(answer.body, { status: 200 });
+    let body: string;
+    if (typeof answer === "string") {
+      body = await readAnswer(answer);
+    } else if ("withoutLatest" in answer) {
+      const full = JSON.parse(await readAnswer(answer.withoutLatest));
+      full.observations.pop();
+      full.count -= 1;
+      body = JSON.stringify(full);
+    } else if ("body" in answer) {
+      return new Response(answer.body, { status: 200 });
+    } else {
       return new Response("{}", { status: answer.status });
     }
-    const body = await Deno.readTextFile(new URL(`./saved_answers/fred/${answer}`, import.meta.url));
     return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
   };
   await runNightlyCollection({
@@ -95,9 +155,18 @@ export async function runNightAt(
     now: new Date(isoMoment),
     fetch: fakeFetch as typeof fetch,
     secret: (name) => (name === "FRED_API_KEY" && !withoutFredKey ? TEST_FRED_KEY : undefined),
+    clock: () => clock,
+    wait: (ms) => {
+      clock += ms;
+      return Promise.resolve();
+    },
   });
   return { requests };
 }
+
+/** The requests that asked FRED for one Series. */
+export const requestsFor = (code: string, requests: PublisherRequest[]) =>
+  requests.filter((r) => r.url.searchParams.get("series_id") === code);
 
 /** An issue as the stand-in GitHub keeps it. */
 export interface FakeIssue {
