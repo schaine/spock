@@ -1259,6 +1259,14 @@ questions.
 24. **Adding up hyperscalers (20)**: each company's quarter counts in the
     calendar quarter in which it ends; a quarter's total appears only once
     all seven have reported.
+25. **Eurostat industry breakdowns** (2026-11-29, while building the Eurostat
+    collection, ticket #21): for France and the EU, Spock collects the two
+    industry groups of Indicator 6 (information and communication;
+    professional, scientific, technical, administrative and support
+    services) wherever Eurostat gives them: job openings (3), business
+    failures (15), business creations (16) and firms using AI (22). Other
+    industries can be added later. NACE 2 and 2.1 codes are matched in the
+    `industry_nace_codes` table, not by letter.
 
 The first pass's question "allow the hosts first?" was answered by adding the
 hosts to the cloud environment before this second pass.

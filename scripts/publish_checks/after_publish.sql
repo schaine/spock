@@ -1,7 +1,7 @@
 -- Fails the publish run if what the migrations should have created is not
 -- in the Spock project: the collection tables, the 26 Indicators, the 25
--- FRED Series collected every night and the two Cron jobs of the nightly
--- collection.
+-- FRED and 72 Eurostat Series collected every night, the two industries
+-- and the two Cron jobs of the nightly collection.
 do $$
 declare
   missing text[] := '{}';
@@ -10,7 +10,7 @@ declare
 begin
   foreach table_name in array array[
     'regions', 'publishers', 'indicators', 'series',
-    'series_values', 'series_checks', 'update_log'
+    'series_values', 'series_checks', 'update_log', 'industries', 'industry_nace_codes'
   ] loop
     if to_regclass('public.' || table_name) is null then
       missing := missing || ('table ' || table_name);
@@ -28,6 +28,9 @@ begin
     end if;
     if (select count(*) from public.series where publisher_code = 'FRED' and status = 'active') <> 25 then
       missing := missing || 'some of the 25 FRED Series'::text;
+    end if;
+    if (select count(*) from public.series where publisher_code = 'EUROSTAT' and status = 'active') <> 72 then
+      missing := missing || 'some of the 72 Eurostat Series'::text;
     end if;
   end if;
 
