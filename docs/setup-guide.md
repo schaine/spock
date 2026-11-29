@@ -482,9 +482,9 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request.
   it goes on. I only tell it to go on without the docs if I accept the risk.
 - **Merge a pull request:** open the PR link Claude gives me. Check that all
   checks are green (✅). Read the summary at the top and look at the
-  screenshots. If it matches what I asked, click **Squash and merge**, then
-  **Delete branch**. If a check is red (❌), do not merge: ask Claude to fix
-  it.
+  screenshots. If it matches what I asked, click **Squash and merge**.
+  GitHub then deletes the branch by itself. If a check is red (❌), do not
+  merge: ask Claude to fix it.
 - Sessions can stay open and be resumed later. Several can run at the same
   time, one per ticket.
 
