@@ -42,7 +42,8 @@ jobs:
 
   test:
     # Runs the tests: whole nightly runs against saved Publisher answers and
-    # a local test database (Supabase's own, started in Docker).
+    # a local test database (Supabase's own, started in Docker), and the
+    # problem issues job against a stand-in GitHub.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -54,9 +55,9 @@ jobs:
           version: 3.3.0
       - name: Check types and style
         run: |
-          deno check supabase/functions/
-          deno lint supabase/functions/
-          deno fmt --check supabase/functions/
+          deno check supabase/functions/ problem_issues/
+          deno lint supabase/functions/ problem_issues/
+          deno fmt --check supabase/functions/ problem_issues/
       - name: Start the test database
         run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Run the tests

@@ -1,21 +1,21 @@
 // The nightly collection, tested as a whole: a run fed with saved Publisher
 // answers, checked on what a Visitor can see (spec #15, Testing Decisions).
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { owner, resetCollectedData, runNightAt, TEST_FRED_KEY, visitor } from "./harness.ts";
+import {
+  FRED_DOWN,
+  night,
+  owner,
+  resetCollectedData,
+  runNightAt,
+  type SavedAnswer,
+  TEST_FRED_KEY,
+  UNRATE_TO_OCTOBER,
+  unrateSeriesId,
+  visitor,
+} from "./harness.ts";
 
 // 23:30 in Paris on 23 November 2026 (winter time, UTC+1).
 const WINTER_NIGHT = "2026-11-23T22:30:00Z";
-
-async function unrateSeriesId() {
-  const { data, error } = await visitor
-    .from("series")
-    .select("id")
-    .eq("publisher_code", "FRED")
-    .eq("publisher_series_code", "UNRATE")
-    .single();
-  if (error) throw error;
-  return data.id as number;
-}
 
 async function storedValues(seriesId: number) {
   const { count } = await visitor
@@ -397,12 +397,6 @@ Deno.test("round values keep their decimal in new value and Revision lines", asy
 
 // Missed checks and late Series (ticket #18): the Update log says so in plain
 // words, and the check status tells Visitors when a figure is not current.
-const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
-const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
-
-/** 23:30 in Paris (winter time) on the given November or December 2026 day. */
-const night = (day: string) => `2026-${day}T22:30:00Z`;
-
 Deno.test("3 failed nights in a row write one missed check line, in plain words", async () => {
   await resetCollectedData();
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
@@ -462,6 +456,82 @@ Deno.test("the technical error is kept for the Owner, never written in the Updat
   const log = await updateLog();
   assertEquals(log.map((e) => e.kind), ["missed_check"]);
   assert(!JSON.stringify(log).includes("503"), `The error reached the Update log: ${JSON.stringify(log)}`);
+});
+
+async function shortReason(seriesId: number) {
+  const { data, error } = await visitor.from("series_checks").select("failure_reason")
+    .eq("series_id", seriesId).single();
+  if (error) throw error;
+  return data.failure_reason;
+}
+
+Deno.test("a failed check saves a short reason a Visitor can read: the Publisher's error status", async () => {
+  await resetCollectedData();
+
+  await runNightAt(night("11-23"), FRED_DOWN);
+
+  assertEquals(await shortReason(await unrateSeriesId()), "FRED answered 503");
+});
+
+Deno.test("a Publisher that cannot be reached reads as such in the short reason", async () => {
+  await resetCollectedData();
+
+  await runNightAt(night("11-23"), { fred: { UNRATE: "unreachable" } });
+
+  assertEquals(await shortReason(await unrateSeriesId()), "FRED could not be reached");
+});
+
+Deno.test("an answer that is not FRED's usual shape reads as an unexpected shape", async () => {
+  await resetCollectedData();
+
+  await runNightAt(night("11-23"), { fred: { UNRATE: { body: "<html>Service unavailable</html>" } } });
+  const id = await unrateSeriesId();
+  assertEquals(await shortReason(id), "FRED's answer had an unexpected shape");
+
+  await runNightAt(night("11-24"), { fred: { UNRATE: { body: '{"error_message":"Bad Request"}' } } });
+  assertEquals(await shortReason(id), "FRED's answer had an unexpected shape");
+  assertEquals((await storedValues(id)).count, 0);
+});
+
+Deno.test("a failure that matches no reason of the list reads unexpected error", async () => {
+  await resetCollectedData();
+
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER, { withoutFredKey: true });
+
+  assertEquals(await shortReason(await unrateSeriesId()), "unexpected error");
+});
+
+Deno.test("a successful check clears the short reason", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), FRED_DOWN);
+
+  await runNightAt(night("11-24"), UNRATE_TO_OCTOBER);
+
+  assertEquals(await shortReason(await unrateSeriesId()), null);
+});
+
+Deno.test("the short reason a Visitor reads never holds a key or the full error text", async () => {
+  const failures: [string, SavedAnswer, { withoutFredKey?: boolean }][] = [
+    ["503", { status: 503 }, {}],
+    ["unreachable", "unreachable", {}],
+    ["unexpected shape", { body: "<html>Service unavailable</html>" }, {}],
+    ["missing key", "UNRATE_through_2026-10.json", { withoutFredKey: true }],
+  ];
+  for (const [name, answer, options] of failures) {
+    await resetCollectedData();
+    await runNightAt(night("11-23"), { fred: { UNRATE: answer } }, options);
+    const id = await unrateSeriesId();
+
+    const reason = await shortReason(id);
+    const { data, error } = await owner.from("series_checks").select("last_error").eq("series_id", id).single();
+    if (error) throw error;
+    assert(data.last_error, `${name}: the full error was not kept for the Owner`);
+    assert(!reason.includes(TEST_FRED_KEY), `${name}: the short reason holds the key: ${reason}`);
+    assert(!reason.includes(data.last_error), `${name}: the short reason holds the full error: ${reason}`);
+    assert(!reason.includes("UNRATE"), `${name}: the short reason holds a detail of the error: ${reason}`);
+    const visitorRead = await visitor.from("series_checks").select("last_error").eq("series_id", id);
+    assert(visitorRead.error, `${name}: a Visitor can read the full error`);
+  }
 });
 
 Deno.test("a new run of failed nights after a recovery starts counting again", async () => {

@@ -1,6 +1,6 @@
 // FRED, the St. Louis Fed's data service. Docs:
 // https://fred.stlouisfed.org/docs/api/fred/series_observations.html
-import type { Collector } from "./collector.ts";
+import { type Collector, PublisherError } from "./collector.ts";
 
 const OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations";
 
@@ -23,17 +23,46 @@ export const fredCollector: Collector = {
       response = await fetch(url);
     } catch {
       // Network errors name the URL, which holds the key: keep them out.
-      throw new Error(`FRED could not be reached for ${series.publisherSeriesCode}.`);
+      throw new PublisherError(
+        { kind: "publisher_unreachable" },
+        `FRED could not be reached for ${series.publisherSeriesCode}.`,
+      );
     }
     if (!response.ok) {
       await response.body?.cancel();
       // The URL holds the key: keep it out of the message.
-      throw new Error(`FRED answered ${response.status} for ${series.publisherSeriesCode}.`);
+      throw new PublisherError(
+        { kind: "publisher_answered", status: response.status },
+        `FRED answered ${response.status} for ${series.publisherSeriesCode}.`,
+      );
     }
-    const answer = await response.json() as FredAnswer;
+    const answer = readAnswer(await response.text());
+    if (!answer) {
+      throw new PublisherError(
+        { kind: "unexpected_answer" },
+        `FRED's answer for ${series.publisherSeriesCode} had an unexpected shape.`,
+      );
+    }
     // FRED writes "." for a period with no value.
     return answer.observations
       .filter((o) => o.value !== ".")
       .map((o) => ({ period: o.date, value: Number(o.value) }));
   },
 };
+
+/** FRED's answer, or null when it is not the shape FRED documents. */
+function readAnswer(text: string): FredAnswer | null {
+  let answer: unknown;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const observations = (answer as Partial<FredAnswer> | null)?.observations;
+  if (!Array.isArray(observations)) return null;
+  const wellFormed = observations.every((o) =>
+    typeof o?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.date) &&
+    typeof o.value === "string" && (o.value === "." || (o.value.trim() !== "" && Number.isFinite(Number(o.value))))
+  );
+  return wellFormed ? answer as FredAnswer : null;
+}

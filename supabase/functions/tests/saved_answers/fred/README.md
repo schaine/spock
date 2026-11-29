@@ -36,3 +36,7 @@ shape, with `realtime_start` and `realtime_end` set to that day. An empty ALFRED
 The two `_withdrawn` answers are edited, not downloaded: in ALFRED's versions of `UNRATE` of mid-month 2005 to 2026, FRED never
 stopped giving a value it had published, so there is no real answer to save. They are the only saved answers that are
 not real.
+
+Some tests also give FRED answers that are not in this folder: an error status, FRED out of reach, or a body written
+in the test (`{ body: "..." }` in `harness.ts`) for an answer that is not FRED's usual shape, such as an HTML error
+page. They stand for FRED going wrong, so there is no real answer to save.

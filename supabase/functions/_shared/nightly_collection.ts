@@ -4,7 +4,7 @@
 // writes the Update log and updates the check status in one transaction.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { collectors } from "./collectors/index.ts";
-import type { CollectorTools } from "./collectors/collector.ts";
+import { type CollectorTools, PublisherError } from "./collectors/collector.ts";
 
 export interface NightlyRunInput extends CollectorTools {
   /** A database client with the collection's rights (the secret key). */
@@ -61,6 +61,9 @@ export async function runNightlyCollection({ db, now, fetch, secret }: NightlyRu
   }
 }
 
+/** Storing failed after the Publisher answered. */
+class StoringError extends Error {}
+
 /** Checks one Series. A failure is recorded, never thrown, so it cannot stop the others. */
 async function checkSeries(db: SupabaseClient, series: SeriesRow, now: Date, tools: CollectorTools) {
   try {
@@ -75,12 +78,21 @@ async function checkSeries(db: SupabaseClient, series: SeriesRow, now: Date, too
       p_values: values,
       p_checked_at: now.toISOString(),
     });
-    if (error) throw new Error(`Storing the values failed: ${error.message}`);
+    if (error) throw new StoringError(`Storing the values failed: ${error.message}`);
   } catch (problem) {
     const message = problem instanceof Error ? problem.message : String(problem);
+    // Only the kind leaves here for the public short reason; the database
+    // writes its sentence from a fixed list.
+    const reason = problem instanceof PublisherError
+      ? problem.problem
+      : problem instanceof StoringError
+      ? { kind: "storing_failed" }
+      : { kind: "unexpected_error" };
     const { error } = await db.rpc("record_failed_check", {
       p_series_id: series.id,
       p_error: message,
+      p_reason_kind: reason.kind,
+      p_status: "status" in reason ? reason.status : null,
       p_checked_at: now.toISOString(),
     });
     // Nothing more can be recorded: leave a trace in the function's logs.

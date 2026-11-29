@@ -27,6 +27,10 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
   screenshots. If it matches what I asked, click **Squash and merge**, then
   **Delete branch**. If a check is red (❌), do not merge: ask Claude to fix
   it.
+- **Series problems:** every morning, a GitHub job opens an issue assigned
+  to me when a Series has failed 3 nights in a row or is late, keeps it up
+  to date, and closes it with a "back to normal" comment when it recovers.
+  To start a fix, I open a session on that issue.
 - Sessions can stay open and be resumed later. Several can run at the same
   time, one per ticket.
 
@@ -42,6 +46,14 @@ supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edg
 ```bash
 scripts/test.sh
 ```
+
+In a cloud session, if Docker Hub refuses the downloads ("429 Too Many
+Requests"), start the test database from GitHub's copies instead: put
+`SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io` before `supabase start`.
+
+Never run `problem_issues/main.ts` from a session: the session's network adds
+the Owner's GitHub rights, so it would open real issues. The tests run that
+job against a stand-in GitHub.
 
 ## Skills guide
 
