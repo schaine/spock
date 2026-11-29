@@ -4,8 +4,10 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   EUROSTAT_FULL_HISTORIES,
+  eurostatAnswerName,
   night,
   owner,
+  requestOptions,
   resetCollectedData,
   runNightAt,
   type SavedAnswer,
@@ -22,12 +24,7 @@ async function eurostatSeries() {
   if (error) throw error;
   return data.map((s) => ({
     ...s,
-    answer: [
-      s.publisher_series_code,
-      ...Object.entries(s.publisher_options as Record<string, string>)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => `${k}=${v}`),
-    ].join("."),
+    answer: eurostatAnswerName(s.publisher_series_code, s.publisher_options as Record<string, string>),
   }));
 }
 
@@ -441,7 +438,7 @@ Deno.test("an answer holding several Series is refused, so each night reads one 
   const asked = requests.filter((r) => r.url.hostname === "ec.europa.eu");
   assertEquals(asked.length, series.filter((s) => s.status === "active").length);
   for (const r of asked) {
-    const options = [...r.url.searchParams.keys()].filter((k) => k !== "format" && k !== "lang");
+    const options = requestOptions(r.url).map(([k]) => k);
     assertEquals(options.length, new Set(options).size, `A request asks for several values: ${r.url}`);
   }
 });

@@ -57,7 +57,7 @@ export const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json"
  * A saved answer, the same answer before the Publisher's latest release
  * (`withoutLatest`: its last period left out), a Publisher error status (with
  * the body the Publisher sends along, when a test needs it), a Publisher that cannot be reached at all, or a body written in the test
- * (`body`) for an answer of a shape FRED does not normally send.
+ * (`body`) for an answer of a shape the Publisher does not normally send.
  */
 export type SavedAnswer =
   | string
@@ -107,13 +107,18 @@ export const EUROSTAT_FULL_HISTORIES: Record<string, string> = Object.fromEntrie
     .map((f) => [f.name.slice(0, -".json".length), f.name]),
 );
 
-/** The name of the saved answer to a Eurostat request: `une_rt_m.age=TOTAL.geo=FR...`. */
-export function eurostatAnswerName(url: URL): string {
-  const dataset = url.pathname.split("/").at(-1);
-  const options = [...url.searchParams].filter(([k]) => k !== "format" && k !== "lang")
-    .sort(([a], [b]) => a.localeCompare(b));
-  return [dataset, ...options.map(([k, v]) => `${k}=${v}`)].join(".");
+/** A Eurostat request's options: every query parameter but the answer's format and language. */
+export const requestOptions = (url: URL): [string, string][] =>
+  [...url.searchParams].filter(([k]) => k !== "format" && k !== "lang");
+
+/** The name of a Eurostat Series' saved answer: `une_rt_m.age=TOTAL.geo=FR...`, options in alphabetical order. */
+export function eurostatAnswerName(code: string, options: Record<string, string>): string {
+  const sorted = Object.entries(options).sort(([a], [b]) => a.localeCompare(b));
+  return [code, ...sorted.map(([k, v]) => `${k}=${v}`)].join(".");
 }
+
+const answerNameOf = (url: URL) =>
+  eurostatAnswerName(url.pathname.split("/").at(-1)!, Object.fromEntries(requestOptions(url)));
 
 /** FRED's answer for a Series a test is not about: no values, so the Series stays quiet. */
 const NO_VALUES = '{"observations":[]}';
@@ -124,7 +129,7 @@ const NO_VALUES = '{"observations":[]}';
  * that has none.
  */
 function noEurostatValues(url: URL): string {
-  const options = [...url.searchParams].filter(([k]) => k !== "format" && k !== "lang");
+  const options = requestOptions(url);
   const dimension = Object.fromEntries(
     options.map(([k, v]) => [k, { category: { index: { [v]: 0 }, label: { [v]: v } } }]),
   );
@@ -207,7 +212,7 @@ export async function runNightAt(
     const requestUrl = new URL(input instanceof Request ? input.url : input);
     if (requestUrl.hostname === "ec.europa.eu") {
       requests.push({ url: requestUrl, at: clock });
-      const answer = saved.eurostat?.[eurostatAnswerName(requestUrl)];
+      const answer = saved.eurostat?.[answerNameOf(requestUrl)];
       if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
       return await answerFor("eurostat", answer, requestUrl);
     }

@@ -67,18 +67,20 @@ function readAnswer(text: string): Observation[] | string {
   // Eurostat answers "200 OK" with no Series at all for a code it does not
   // know, and with several when an option is missing: both mean the
   // Series' options no longer pick exactly one Series.
-  const notOne = id.filter((d, k) => d !== "time" && size[k] !== 1);
-  if (notOne.length > 0) return `held ${notOne.map((d) => `${size[id.indexOf(d)]} ${d}`).join(", ")}, not 1`;
+  const optionsNotPickingOne = id.filter((d, k) => d !== "time" && size[k] !== 1);
+  if (optionsNotPickingOne.length > 0) {
+    return `held ${optionsNotPickingOne.map((d) => `${size[id.indexOf(d)]} ${d}`).join(", ")}, not 1`;
+  }
 
   const periods: string[] = [];
   for (const [label, position] of Object.entries(dimension.time?.category?.index ?? {})) periods[position] = label;
 
   const observations: Observation[] = [];
-  for (const [position, v] of Object.entries(value)) {
-    if (v === null) continue;
+  for (const [position, figure] of Object.entries(value)) {
+    if (figure === null) continue;
     const period = periodStart(periods[Number(position)] ?? "");
-    if (typeof v !== "number" || !Number.isFinite(v) || !period) return "had an unexpected shape";
-    observations.push({ period, value: v });
+    if (typeof figure !== "number" || !Number.isFinite(figure) || !period) return "had an unexpected shape";
+    observations.push({ period, value: figure });
   }
   return observations.sort((a, b) => a.period.localeCompare(b.period));
 }
