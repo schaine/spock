@@ -53,7 +53,7 @@ insert into public.indicators (number, name, core_family, timing) values
 
 -- Series not tied to a Region (companies reporting worldwide totals) have
 -- no Region. The usual gap of a FRED Series is its frequency: FRED
--- republishes each one at its agency's release, once a period.
+-- republishes each one when its original Publisher releases it, once a period.
 insert into public.series (
   indicator_number, region_code, publisher_code, publisher_series_code, publisher_options, name,
   frequency, unit, seasonally_adjusted, wave, computed_from, decimals, usual_gap, status

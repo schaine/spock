@@ -45,7 +45,9 @@ The two `_withdrawn` answers are edited, not downloaded: in ALFRED's versions of
 stopped giving a value it had published, so there is no real answer to save. They are the only saved answers that are
 not real.
 
-A FRED Series a test does not name gets an answer with no values (`{"observations":[]}`), so that it stays quiet and
-the test only sees the Series it is about. Some tests also give FRED answers that are not in this folder: an error status, FRED out of reach, or a body written
+A FRED Series a test does not name gets an answer with no values (`{"observations":[]}`), so that it stays quiet
+and the test only sees the Series it is about.
+
+Some tests also give FRED answers that are not in this folder: an error status, FRED out of reach, or a body written
 in the test (`{ body: "..." }` in `harness.ts`) for an answer that is not FRED's usual shape, such as an HTML error
 page. They stand for FRED going wrong, so there is no real answer to save.

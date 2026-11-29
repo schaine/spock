@@ -1,7 +1,7 @@
 -- What the full list of Indicators and Series needs (ticket #20), ahead of
 -- the list itself (20261129200100_starter_indicators_and_series.sql):
 -- - a name for each Series that is not the only one of its Indicator and
---   Region ("information industry"), so Update log lines and alert issues
+--   Region ("information industry"), so Update log lines and problem issues
 --   tell them apart;
 -- - the inputs of a Series computed by Spock;
 -- - Census's survey of firms using AI, which comes every two weeks;
@@ -24,7 +24,7 @@ alter table public.series alter column decimals drop not null, alter column usua
 alter table public.series add constraint series_active_is_complete
   check (status <> 'active' or (decimals is not null and usual_gap is not null));
 
--- How a Series is named in the Update log and in alert issues:
+-- How a Series is named in the Update log and in problem issues:
 -- "Unemployment rate, United States", "Unemployment rate (information
 -- industry), United States", "Hyperscaler capital spending (Microsoft)".
 -- Visitors read it as the `label` field of a Series.
@@ -40,6 +40,7 @@ as $$
   where i.number = p_series.indicator_number;
 $$;
 
+-- Same as 20261123230000_collection_tables.sql, plus quarters, years and days.
 create or replace function public.format_period(p_period date, p_frequency text)
 returns text
 language sql
