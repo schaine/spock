@@ -131,6 +131,7 @@ Deno.test("a Visitor can read what the collection stored but can write nothing",
       p_error: "Fake",
       p_checked_at: "2026-11-24T22:30:00Z",
     }),
+    await visitor.rpc("update_series_problem", { p_series_id: id, p_checked_at: "2027-06-01T22:30:00Z" }),
   ];
 
   for (const attempt of attempts) assert(attempt.error, `A Visitor's write was accepted: ${JSON.stringify(attempt)}`);
@@ -392,4 +393,164 @@ Deno.test("round values keep their decimal in new value and Revision lines", asy
     "New value from FRED: Unemployment rate, United States, December 2015: 5.0%",
     "Revision from FRED: Unemployment rate, United States, September 2014: 5.9% → 6.0%",
   ]);
+});
+
+// Missed checks and late Series (ticket #18): the Update log says so in plain
+// words, and the check status tells Visitors when a figure is not current.
+const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
+const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
+
+/** 23:30 in Paris (winter time) on the given November or December 2026 day. */
+const night = (day: string) => `2026-${day}T22:30:00Z`;
+
+Deno.test("3 failed nights in a row write one missed check line, in plain words", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+
+  for (const day of ["11-24", "11-25", "11-26", "11-27"]) await runNightAt(night(day), FRED_DOWN);
+
+  const log = await updateLog();
+  assertEquals(log.slice(1).map((e) => [e.kind, e.sentence]), [
+    ["missed_check", "Missed check: FRED could not be read for Unemployment rate, United States, 3 nights in a row"],
+  ]);
+  assertEquals(log[1].details, { problem: "failing", since: "2026-11-24T22:30:00+00:00", failed_nights: 3 });
+});
+
+async function problemStatus(seriesId: number) {
+  const { data, error } = await visitor.from("series_checks")
+    .select("problem, problem_since, not_updated_since")
+    .eq("series_id", seriesId).single();
+  if (error) throw error;
+  const iso = (moment: string | null) => (moment ? new Date(moment).toISOString() : null);
+  return {
+    problem: data.problem,
+    problemSince: iso(data.problem_since),
+    notUpdatedSince: iso(data.not_updated_since),
+  };
+}
+
+Deno.test("when a failing Series recovers, a back to normal line follows and its problem clears", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+  for (const day of ["11-24", "11-25", "11-26"]) await runNightAt(night(day), FRED_DOWN);
+  const id = await unrateSeriesId();
+  assertEquals((await problemStatus(id)).problem, "failing");
+
+  await runNightAt(night("11-27"), UNRATE_TO_OCTOBER);
+
+  assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
+  assertEquals((await updateLog()).slice(1).map((e) => [e.kind, e.sentence, e.details]), [
+    ["missed_check", "Missed check: FRED could not be read for Unemployment rate, United States, 3 nights in a row", {
+      problem: "failing",
+      since: "2026-11-24T22:30:00+00:00",
+      failed_nights: 3,
+    }],
+    ["missed_check", "Back to normal: Unemployment rate, United States, from FRED", {
+      problem: "back_to_normal",
+      ended: "failing",
+    }],
+  ]);
+});
+
+Deno.test("the technical error is kept for the Owner, never written in the Update log", async () => {
+  await resetCollectedData();
+  for (const day of ["11-23", "11-24", "11-25"]) await runNightAt(night(day), FRED_DOWN);
+
+  const { data, error } = await owner.from("series_checks").select("last_error").single();
+  if (error) throw error;
+  assertEquals(data.last_error, "FRED answered 503 for UNRATE.");
+  const log = await updateLog();
+  assertEquals(log.map((e) => e.kind), ["missed_check"]);
+  assert(!JSON.stringify(log).includes("503"), `The error reached the Update log: ${JSON.stringify(log)}`);
+});
+
+Deno.test("a new run of failed nights after a recovery starts counting again", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+  for (const day of ["11-24", "11-25"]) await runNightAt(night(day), FRED_DOWN);
+  await runNightAt(night("11-26"), UNRATE_TO_OCTOBER);
+
+  for (const day of ["11-27", "11-28", "11-29"]) await runNightAt(night(day), FRED_DOWN);
+
+  const id = await unrateSeriesId();
+  assertEquals(await problemStatus(id), {
+    problem: "failing",
+    problemSince: "2026-11-27T22:30:00.000Z",
+    notUpdatedSince: null,
+  });
+});
+
+// UNRATE is monthly: its usual gap is a month, so it is late once 1.5 months
+// (1 month 15 days) have passed without a new value.
+Deno.test("a monthly Series not yet 1.5 months without a new value is not reported", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+
+  // Exactly 1 month 15 days after the last new value: due, but not late yet.
+  await runNightAt("2027-01-07T22:30:00Z", UNRATE_TO_OCTOBER);
+
+  const id = await unrateSeriesId();
+  assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
+  assertEquals((await updateLog()).length, 1);
+});
+
+Deno.test("a monthly Series with no new value for more than 1.5 months is late, and says so once", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+
+  await runNightAt("2027-01-08T22:30:00Z", UNRATE_TO_OCTOBER);
+  await runNightAt("2027-01-09T22:30:00Z", UNRATE_TO_OCTOBER);
+
+  const id = await unrateSeriesId();
+  assertEquals(await problemStatus(id), {
+    problem: "late",
+    problemSince: "2027-01-08T22:30:00.000Z",
+    notUpdatedSince: "2026-11-23T22:30:00.000Z",
+  });
+  assertEquals((await updateLog()).slice(1).map((e) => [e.kind, e.sentence, e.details]), [
+    [
+      "missed_check",
+      "Missed check: no new value from FRED for Unemployment rate, United States since 23 November 2026; " +
+      "the latest is October 2026",
+      { problem: "late", since: "2027-01-08T22:30:00+00:00", last_new_value_at: "2026-11-23T22:30:00+00:00" },
+    ],
+  ]);
+});
+
+Deno.test("a late Series that gets a new value is back to normal and its note clears", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-05"), { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
+  await runNightAt(night("12-21"), { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
+  const id = await unrateSeriesId();
+  assertEquals((await problemStatus(id)).problem, "late");
+
+  await runNightAt(night("12-22"), UNRATE_TO_OCTOBER);
+
+  assertEquals(await problemStatus(id), { problem: null, problemSince: null, notUpdatedSince: null });
+  assertEquals((await updateLog()).slice(-2).map((e) => [e.kind, e.sentence]), [
+    ["new_value", "New value from FRED: Unemployment rate, United States, October 2026: 4.1%"],
+    ["missed_check", "Back to normal: Unemployment rate, United States, from FRED"],
+  ]);
+});
+
+Deno.test("a Series failing for more than a week shows Visitors a not updated since note", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
+  const id = await unrateSeriesId();
+
+  // From 24 November to 1 December: failing for exactly a week.
+  for (const day of ["11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01"]) {
+    await runNightAt(night(day), FRED_DOWN);
+  }
+  assertEquals(await problemStatus(id), {
+    problem: "failing",
+    problemSince: "2026-11-24T22:30:00.000Z",
+    notUpdatedSince: null,
+  });
+
+  await runNightAt(night("12-02"), FRED_DOWN);
+
+  assertEquals((await problemStatus(id)).notUpdatedSince, "2026-11-23T22:30:00.000Z");
+  // Still one missed check line for the whole problem.
+  assertEquals((await updateLog()).filter((e) => e.kind === "missed_check").length, 1);
 });
