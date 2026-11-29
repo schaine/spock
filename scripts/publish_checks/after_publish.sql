@@ -1,6 +1,7 @@
 -- Fails the publish run if what the migrations should have created is not
--- in the Spock project: the collection tables, the UNRATE Series and the two
--- Cron jobs of the nightly collection.
+-- in the Spock project: the collection tables, the 26 Indicators, the 25
+-- FRED Series collected every night and the two Cron jobs of the nightly
+-- collection.
 do $$
 declare
   missing text[] := '{}';
@@ -21,6 +22,12 @@ begin
   if to_regclass('public.series') is not null then
     if not exists (select 1 from public.series where publisher_series_code = 'UNRATE') then
       missing := missing || 'Series UNRATE'::text;
+    end if;
+    if (select count(*) from public.indicators) <> 26 then
+      missing := missing || 'some of the 26 Indicators'::text;
+    end if;
+    if (select count(*) from public.series where publisher_code = 'FRED' and status = 'active') <> 25 then
+      missing := missing || 'some of the 25 FRED Series'::text;
     end if;
   end if;
 

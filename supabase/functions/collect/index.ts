@@ -10,6 +10,8 @@ export default {
       now: new Date(),
       fetch,
       secret: (name) => Deno.env.get(name),
+      clock: () => performance.now(),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
     return Response.json({ ok: true });
   }),

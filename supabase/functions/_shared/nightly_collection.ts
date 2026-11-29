@@ -10,6 +10,9 @@ export interface NightlyRunInput extends CollectorTools {
   /** A database client with the collection's rights (the secret key). */
   db: SupabaseClient;
   now: Date;
+  /** Milliseconds on a clock that only moves forward, to space a Publisher's requests. */
+  clock: () => number;
+  wait: (ms: number) => Promise<void>;
 }
 
 interface SeriesRow {
@@ -44,7 +47,7 @@ function succeededTonight(series: SeriesRow, now: Date): boolean {
   return lastSuccess != null && now.getTime() - new Date(lastSuccess).getTime() < RETRY_WINDOW_MS;
 }
 
-export async function runNightlyCollection({ db, now, fetch, secret }: NightlyRunInput): Promise<void> {
+export async function runNightlyCollection({ db, now, fetch, secret, clock, wait }: NightlyRunInput): Promise<void> {
   const task = taskAt(now);
   if (task === "nothing") return;
 
@@ -55,10 +58,42 @@ export async function runNightlyCollection({ db, now, fetch, secret }: NightlyRu
     .order("id");
   if (error) throw error;
 
+  // One fetch per Publisher, shared by all its Series, so its limit holds for the whole run.
+  const fetches = new Map<string, typeof fetch>();
+  const fetchFor = (publisher: string) => {
+    if (!fetches.has(publisher)) {
+      const limit = collectors[publisher]?.requestsPerMinute;
+      fetches.set(publisher, limit ? pacedFetch(fetch, limit, clock, wait) : fetch);
+    }
+    return fetches.get(publisher)!;
+  };
+
   for (const series of data as unknown as SeriesRow[]) {
     if (task === "retry" && succeededTonight(series, now)) continue;
-    await checkSeries(db, series, now, { fetch, secret });
+    await checkSeries(db, series, now, { fetch: fetchFor(series.publisher_code), secret });
   }
+}
+
+/**
+ * Starts each request at least 1/limit of a minute after the one before, so
+ * no minute ever holds more than `requestsPerMinute` of them.
+ */
+function pacedFetch(
+  fetch: typeof globalThis.fetch,
+  requestsPerMinute: number,
+  clock: () => number,
+  wait: (ms: number) => Promise<void>,
+): typeof globalThis.fetch {
+  const gap = 60_000 / requestsPerMinute;
+  let lastStart: number | null = null;
+  return async (input, init) => {
+    if (lastStart !== null) {
+      const remaining = lastStart + gap - clock();
+      if (remaining > 0) await wait(remaining);
+    }
+    lastStart = clock();
+    return await fetch(input, init);
+  };
 }
 
 /** Storing failed after the Publisher answered. */

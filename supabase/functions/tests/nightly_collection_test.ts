@@ -5,6 +5,7 @@ import {
   FRED_DOWN,
   night,
   owner,
+  requestsFor,
   resetCollectedData,
   runNightAt,
   type SavedAnswer,
@@ -147,7 +148,7 @@ Deno.test("the collection runs at 23:30 Paris time in summer and winter, and at 
   const saved = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
   const fredRequests = async (moment: string) => {
     await resetCollectedData();
-    return (await runNightAt(moment, saved)).requests.length;
+    return requestsFor("UNRATE", (await runNightAt(moment, saved)).requests).length;
   };
 
   assertEquals(await fredRequests("2026-07-15T21:30:00Z"), 1, "23:30 in Paris, summer time");
@@ -166,7 +167,7 @@ Deno.test("the 05:30 retry does nothing after a successful night", async () => {
   // 05:30 in Paris the next morning.
   const retry = await runNightAt("2026-11-24T04:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-10.json" } });
 
-  assertEquals(retry.requests.length, 0);
+  assertEquals(requestsFor("UNRATE", retry.requests).length, 0);
 });
 
 Deno.test("the 05:30 retry collects a Series whose 23:30 check failed", async () => {
@@ -191,7 +192,10 @@ Deno.test("the 05:30 retry also runs in summer time", async () => {
   const retry = await runNightAt("2026-07-16T03:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-10.json" } });
   const wrongHour = await runNightAt("2026-07-16T04:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-10.json" } });
 
-  assertEquals([retry.requests.length, wrongHour.requests.length], [1, 0]);
+  assertEquals([requestsFor("UNRATE", retry.requests).length, requestsFor("UNRATE", wrongHour.requests).length], [
+    1,
+    0,
+  ]);
 });
 
 Deno.test("a night counts as one failed night even when the 05:30 retry fails too", async () => {
@@ -212,7 +216,8 @@ Deno.test("when FRED cannot be reached, the error kept for the Owner never holds
 
   await runNightAt(WINTER_NIGHT, { fred: { UNRATE: "unreachable" } });
 
-  const { data, error } = await owner.from("series_checks").select("last_error").single();
+  const { data, error } = await owner.from("series_checks").select("last_error")
+    .eq("series_id", await unrateSeriesId()).single();
   if (error) throw error;
   assert(data.last_error, "The failure was not recorded");
   assert(!data.last_error.includes(TEST_FRED_KEY), `The key was stored: ${data.last_error}`);
@@ -450,7 +455,8 @@ Deno.test("the technical error is kept for the Owner, never written in the Updat
   await resetCollectedData();
   for (const day of ["11-23", "11-24", "11-25"]) await runNightAt(night(day), FRED_DOWN);
 
-  const { data, error } = await owner.from("series_checks").select("last_error").single();
+  const { data, error } = await owner.from("series_checks").select("last_error")
+    .eq("series_id", await unrateSeriesId()).single();
   if (error) throw error;
   assertEquals(data.last_error, "FRED answered 503 for UNRATE.");
   const log = await updateLog();
