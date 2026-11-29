@@ -292,6 +292,23 @@ Deno.test("a run that revises several months writes one grouped line with the co
   ]);
 });
 
+Deno.test("a grouped line names the month that changed most, not the earliest one", async () => {
+  await resetCollectedData();
+  // FRED's real answers of 4 and 5 January 2024, from January 2020: the
+  // yearly re-estimate moved April 2020 by 0.2 point and every other month by 0.1.
+  await runNightAt("2024-01-04T22:30:00Z", { fred: { UNRATE: "UNRATE_vintage_2024-01-04_from_2020-01.json" } });
+
+  await runNightAt("2024-01-05T22:30:00Z", { fred: { UNRATE: "UNRATE_vintage_2024-01-05_from_2020-01.json" } });
+
+  const revision = (await updateLog()).find((e) => e.kind === "revision");
+  assertEquals(
+    revision?.sentence,
+    "13 Revisions from FRED: Unemployment rate, United States, January 2020 to October 2023; " +
+      "largest change: April 2020, 14.7% → 14.9%",
+  );
+  assertEquals(revision?.details.largest, { period: "2020-04-01", old_value: 14.7, new_value: 14.9 });
+});
+
 Deno.test("a run where the Publisher changed nothing writes nothing to the Update log", async () => {
   await resetCollectedData();
   await runNightAt("2026-11-23T22:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-10.json" } });

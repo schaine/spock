@@ -14,6 +14,10 @@ Answers of FRED's `fred/series/observations` API (JSON), used by the tests in pl
   gave it on 7 and 8 January 2016, both trimmed to start in September 2014. The second adds December 2015 (5.0) and
   revises one month left in the trimmed window: September 2014, from 5.9 to 6.0. Both are round numbers, which FRED
   writes with one decimal.
+- `UNRATE_vintage_2024-01-04_from_2020-01.json` and `UNRATE_vintage_2024-01-05_from_2020-01.json`: `UNRATE` as FRED
+  gave it on 4 and 5 January 2024, both trimmed to start in January 2020. The second adds December 2023 and revises 13
+  months left in the trimmed window (FRED's yearly re-estimate): April 2020 by 0.2 point (14.7 to 14.9), the others by
+  0.1.
 - `UNRATE_through_2026-10_august_withdrawn.json` and `UNRATE_through_2026-10_july_august_withdrawn.json`:
   `UNRATE_through_2026-10.json` with August 2026 (and July 2026) written `.`, FRED's mark for "no value", to stand for
   a Publisher that stops giving a value it published earlier.
