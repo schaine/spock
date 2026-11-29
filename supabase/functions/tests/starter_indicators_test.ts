@@ -69,14 +69,18 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED Series is collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED and Eurostat Series is collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
   assertEquals(fred.map((s) => s.publisher_series_code).sort(), [...FRED_CODES].sort());
   assert(fred.every((s) => s.status === "active" && s.wave === 1 && s.region_code === "US"));
   const others = series.filter((s) => s.publisher_code !== "FRED");
-  assert(others.every((s) => s.status === "coming_soon"), "Only FRED is collected so far");
+  // Eurostat's are tested in eurostat_test.ts; real pay per hour, computed by Spock, comes later (#23).
+  assert(
+    others.every((s) => (s.status === "active") === (s.publisher_code === "EUROSTAT" && s.computed_from === null)),
+    "Only FRED and Eurostat are collected so far",
+  );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.
   const wavesOf = (
@@ -259,8 +263,9 @@ Deno.test("the next night, each FRED Series' new value is stored with a line tha
 Deno.test("FRED never gets more than 120 requests in a minute: a run spaces them at least half a second apart", async () => {
   await resetCollectedData();
 
-  const { requests } = await runNightAt(night("11-29"), { fred: FRED_FULL_HISTORIES });
+  const { requests: all } = await runNightAt(night("11-29"), { fred: FRED_FULL_HISTORIES });
 
+  const requests = all.filter((r) => r.url.hostname === "api.stlouisfed.org");
   assertEquals(requests.length, FRED_CODES.length);
   const gaps = requests.slice(1).map((r, k) => r.at - requests[k].at);
   assert(gaps.every((gap) => gap >= 500), `Requests closer than half a second: ${gaps}`);

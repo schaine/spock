@@ -55,14 +55,14 @@ export const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json"
 
 /**
  * A saved answer, the same answer before the Publisher's latest release
- * (`withoutLatest`: its last period left out), a Publisher error status, a
- * Publisher that cannot be reached at all, or a body written in the test
+ * (`withoutLatest`: its last period left out), a Publisher error status (with
+ * the body the Publisher sends along, when a test needs it), a Publisher that cannot be reached at all, or a body written in the test
  * (`body`) for an answer of a shape FRED does not normally send.
  */
 export type SavedAnswer =
   | string
   | { withoutLatest: string }
-  | { status: number }
+  | { status: number; body?: string }
   | { body: string }
   | "unreachable";
 
@@ -96,8 +96,47 @@ export const FRED_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
   ].map((code) => [code, `${code}_2026-11-29.json`]).concat([["UNRATE", "UNRATE_through_2026-10.json"]]),
 );
 
+/**
+ * Every Eurostat Series' full history, as Eurostat gave it (see
+ * `saved_answers/eurostat/README.md`), by the name of its saved answer:
+ * the dataset, then each option in alphabetical order.
+ */
+export const EUROSTAT_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
+  [...Deno.readDirSync(new URL("./saved_answers/eurostat/", import.meta.url))]
+    .filter((f) => f.name.endsWith(".json"))
+    .map((f) => [f.name.slice(0, -".json".length), f.name]),
+);
+
+/** The name of the saved answer to a Eurostat request: `une_rt_m.age=TOTAL.geo=FR...`. */
+export function eurostatAnswerName(url: URL): string {
+  const dataset = url.pathname.split("/").at(-1);
+  const options = [...url.searchParams].filter(([k]) => k !== "format" && k !== "lang")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return [dataset, ...options.map(([k, v]) => `${k}=${v}`)].join(".");
+}
+
 /** FRED's answer for a Series a test is not about: no values, so the Series stays quiet. */
 const NO_VALUES = '{"observations":[]}';
+
+/**
+ * Eurostat's answer for a Series a test is not about: the one Series the
+ * request asks for, with no values, as Eurostat answers for a period range
+ * that has none.
+ */
+function noEurostatValues(url: URL): string {
+  const options = [...url.searchParams].filter(([k]) => k !== "format" && k !== "lang");
+  const dimension = Object.fromEntries(
+    options.map(([k, v]) => [k, { category: { index: { [v]: 0 }, label: { [v]: v } } }]),
+  );
+  return JSON.stringify({
+    version: "2.0",
+    class: "dataset",
+    value: {},
+    id: [...options.map(([k]) => k), "time"],
+    size: [...options.map(() => 1), 0],
+    dimension: { ...dimension, time: { category: { index: {}, label: {} } } },
+  });
+}
 
 /** One request a Publisher received, and when, in milliseconds since the run started. */
 export interface PublisherRequest {
@@ -105,20 +144,60 @@ export interface PublisherRequest {
   at: number;
 }
 
-async function readAnswer(file: string): Promise<string> {
-  return await Deno.readTextFile(new URL(`./saved_answers/fred/${file}`, import.meta.url));
+async function readAnswer(publisher: "fred" | "eurostat", file: string): Promise<string> {
+  return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
+}
+
+/** A saved Eurostat answer without its latest period, as Eurostat gave it before its latest release. */
+function withoutLatestEurostatPeriod(text: string): string {
+  const answer = JSON.parse(text);
+  const latest = Math.max(...Object.keys(answer.value).map(Number));
+  delete answer.value[latest];
+  if (answer.status) delete answer.status[latest];
+  return JSON.stringify(answer);
+}
+
+async function answerFor(
+  publisher: "fred" | "eurostat",
+  answer: SavedAnswer,
+  url: URL,
+): Promise<Response> {
+  // Like Deno's own network errors, the message names the address asked for.
+  if (answer === "unreachable") throw new TypeError(`error sending request for url (${url})`);
+  if (typeof answer === "object" && "status" in answer) {
+    return new Response(answer.body ?? "{}", { status: answer.status });
+  }
+  let body: string;
+  if (typeof answer === "string") {
+    body = await readAnswer(publisher, answer);
+  } else if ("withoutLatest" in answer) {
+    const text = await readAnswer(publisher, answer.withoutLatest);
+    if (publisher === "eurostat") {
+      body = withoutLatestEurostatPeriod(text);
+    } else {
+      const full = JSON.parse(text);
+      full.observations.pop();
+      full.count -= 1;
+      body = JSON.stringify(full);
+    }
+  } else {
+    return new Response(answer.body, { status: 200 });
+  }
+  return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
 }
 
 /**
  * Runs the nightly collection exactly as in production, at the given moment,
  * except that Publishers answer from the saved files in `saved_answers/`,
  * and waiting takes no real time: a stand-in clock moves forward instead.
- * `fred` maps a FRED series code to the saved answer FRED gives tonight; a
- * FRED Series it leaves out gets an answer with no values.
+ * `fred` maps a FRED series code to the saved answer FRED gives tonight;
+ * `eurostat` maps the name of a Eurostat saved answer (see
+ * `eurostatAnswerName`) to the answer Eurostat gives tonight. A Series they
+ * leave out gets an answer with no values.
  */
 export async function runNightAt(
   isoMoment: string,
-  saved: { fred: Record<string, SavedAnswer> },
+  saved: { fred: Record<string, SavedAnswer>; eurostat?: Record<string, SavedAnswer> },
   /** `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase. */
   { withoutFredKey = false }: { withoutFredKey?: boolean } = {},
 ): Promise<{ requests: PublisherRequest[] }> {
@@ -126,6 +205,12 @@ export async function runNightAt(
   let clock = 0;
   const fakeFetch = async (input: string | URL | Request): Promise<Response> => {
     const requestUrl = new URL(input instanceof Request ? input.url : input);
+    if (requestUrl.hostname === "ec.europa.eu") {
+      requests.push({ url: requestUrl, at: clock });
+      const answer = saved.eurostat?.[eurostatAnswerName(requestUrl)];
+      if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
+      return await answerFor("eurostat", answer, requestUrl);
+    }
     if (requestUrl.hostname !== "api.stlouisfed.org") throw new Error(`Unexpected request to ${requestUrl.hostname}`);
     requests.push({ url: requestUrl, at: clock });
     if (requestUrl.searchParams.get("api_key") !== TEST_FRED_KEY) {
@@ -133,22 +218,7 @@ export async function runNightAt(
     }
     const answer = saved.fred[requestUrl.searchParams.get("series_id") ?? ""];
     if (answer === undefined) return new Response(NO_VALUES, { status: 200 });
-    // Like Deno's own network errors, the message names the address asked for.
-    if (answer === "unreachable") throw new TypeError(`error sending request for url (${requestUrl})`);
-    let body: string;
-    if (typeof answer === "string") {
-      body = await readAnswer(answer);
-    } else if ("withoutLatest" in answer) {
-      const full = JSON.parse(await readAnswer(answer.withoutLatest));
-      full.observations.pop();
-      full.count -= 1;
-      body = JSON.stringify(full);
-    } else if ("body" in answer) {
-      return new Response(answer.body, { status: 200 });
-    } else {
-      return new Response("{}", { status: answer.status });
-    }
-    return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    return await answerFor("fred", answer, requestUrl);
   };
   await runNightlyCollection({
     db: collection,
@@ -166,7 +236,7 @@ export async function runNightAt(
 
 /** The requests that asked FRED for one Series. */
 export const requestsFor = (code: string, requests: PublisherRequest[]) =>
-  requests.filter((r) => r.url.searchParams.get("series_id") === code);
+  requests.filter((r) => r.url.hostname === "api.stlouisfed.org" && r.url.searchParams.get("series_id") === code);
 
 /** An issue as the stand-in GitHub keeps it. */
 export interface FakeIssue {
