@@ -20,8 +20,6 @@ export interface ProblemIssuesInput {
 }
 
 const OWNER = "schaine";
-/** Who GitHub says opened an issue with the workflow's built-in token. */
-const JOB_LOGIN = "github-actions[bot]";
 
 type Problem = "failing" | "late";
 
@@ -218,7 +216,7 @@ class GitHubIssues {
     return await response.json();
   }
 
-  /** The issues this job opened, open or closed. Anyone can open an issue on a public repo: others are ignored. */
+  /** The issues this job opened, open or closed. Anyone can open an issue on a public repo: theirs are ignored. */
   async listProblemIssues(): Promise<Issue[]> {
     const found: Issue[] = [];
     for (let page = 1;; page++) {
@@ -227,12 +225,14 @@ class GitHubIssues {
         title: string;
         body: string | null;
         state: "open" | "closed";
-        user: { login: string } | null;
+        user: { type: string } | null;
         pull_request?: unknown;
       }[];
       for (const item of listed) {
         const key = item.body ? readMarker(item.body) : null;
-        if (key && !item.pull_request && item.user?.login === JOB_LOGIN) {
+        // The workflow's built-in token writes as a bot account; a person
+        // cannot, so a copy of the hidden line in a person's issue is ignored.
+        if (key && !item.pull_request && item.user?.type === "Bot") {
           found.push({ number: item.number, title: item.title, body: item.body ?? "", state: item.state, key });
         }
       }

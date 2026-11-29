@@ -141,7 +141,8 @@ export function fakeGitHub() {
     title: i.title,
     body: i.body,
     state: i.state,
-    user: { login: i.author },
+    // GitHub's account types: a workflow's built-in token writes as a "Bot".
+    user: { login: i.author, type: i.author.endsWith("[bot]") ? "Bot" : "User" },
     assignees: i.assignees.map((login) => ({ login })),
   });
 
