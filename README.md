@@ -51,8 +51,8 @@ In a cloud session, if Docker Hub refuses the downloads ("429 Too Many
 Requests"), start the test database from GitHub's copies instead: put
 `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io` before `supabase start`.
 
-Never run `alerts/main.ts` from a session: the session's network adds the
-Owner's GitHub rights, so it would open real issues. The tests run the alert
+Never run `problem_issues/main.ts` from a session: the session's network adds
+the Owner's GitHub rights, so it would open real issues. The tests run that
 job against a stand-in GitHub.
 
 ## Skills guide

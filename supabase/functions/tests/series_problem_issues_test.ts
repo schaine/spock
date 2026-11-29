@@ -1,20 +1,17 @@
-// The daily alert job, tested as a whole: nightly runs fed with saved
+// The daily problem issues job, tested as a whole: nightly runs fed with saved
 // Publisher answers, then the job reads the status as a Visitor and works
 // on a stand-in GitHub, checked on the issues the Owner would see.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { fakeGitHub, resetCollectedData, runAlertJob, runNightAt, visitor } from "./harness.ts";
-
-const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
-const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
-
-/** 23:30 in Paris (winter time, UTC+1) on the given day of 2026, as "MM-DD". */
-const night = (day: string) => `2026-${day}T22:30:00Z`;
-
-async function visitorSeriesId(): Promise<number> {
-  const { data, error } = await visitor.from("series").select("id").eq("publisher_series_code", "UNRATE").single();
-  if (error) throw error;
-  return data.id;
-}
+import {
+  fakeGitHub,
+  FRED_DOWN,
+  night,
+  resetCollectedData,
+  runNightAt,
+  runProblemIssuesJob,
+  UNRATE_TO_OCTOBER,
+  unrateSeriesId,
+} from "./harness.ts";
 
 async function nights(days: string[], answers: Parameters<typeof runNightAt>[1]) {
   for (const day of days) await runNightAt(night(day), answers);
@@ -26,7 +23,7 @@ Deno.test("a Series without a problem gets no issue", async () => {
   await nights(["11-24", "11-25"], FRED_DOWN);
   const github = fakeGitHub();
 
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues, []);
 });
@@ -37,7 +34,7 @@ Deno.test("a Series failing 3 nights in a row gets one issue for the Owner, with
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
   const github = fakeGitHub();
 
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 1);
   const [issue] = github.issues;
@@ -60,11 +57,11 @@ Deno.test("a problem that lasts many days keeps one issue, updated with the late
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
   const github = fakeGitHub();
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   await nights(["11-27", "11-28"], { fred: { UNRATE: "unreachable" } });
-  await runAlertJob(github);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 1);
   const [issue] = github.issues;
@@ -81,7 +78,7 @@ Deno.test("a late Series gets an issue saying no new value has come, and since w
   await runNightAt("2027-02-08T22:30:00Z", UNRATE_TO_OCTOBER);
   const github = fakeGitHub();
 
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 1);
   const [issue] = github.issues;
@@ -103,11 +100,11 @@ Deno.test("when the Series recovers, its issue gets a back to normal comment and
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
   const github = fakeGitHub();
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   await runNightAt(night("11-27"), UNRATE_TO_OCTOBER);
-  await runAlertJob(github);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 1);
   const [issue] = github.issues;
@@ -122,10 +119,10 @@ Deno.test("a late Series that gets a new value has its issue closed as back to n
   await runNightAt(night("11-05"), { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
   await runNightAt("2027-01-21T22:30:00Z", { fred: { UNRATE: "UNRATE_through_2026-09.json" } });
   const github = fakeGitHub();
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   await runNightAt("2027-01-22T22:30:00Z", UNRATE_TO_OCTOBER);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   const [issue] = github.issues;
   assertEquals(issue.comments, [
@@ -139,11 +136,11 @@ Deno.test("an issue the Owner closed while the problem goes on stays closed, and
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
   const github = fakeGitHub();
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
   github.issues[0].state = "closed";
 
   await nights(["11-27", "11-28"], FRED_DOWN);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 1);
   assertEquals(github.issues[0].state, "closed");
@@ -155,12 +152,12 @@ Deno.test("a new problem after a recovery gets a new issue", async () => {
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
   const github = fakeGitHub();
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
   await runNightAt(night("11-27"), UNRATE_TO_OCTOBER);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   await nights(["11-28", "11-29", "11-30"], FRED_DOWN);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.map((i) => [i.number, i.state]), [[1, "closed"], [2, "open"]]);
   assert(github.issues[1].body.includes("- **Since:** 28 November 2026"), github.issues[1].body);
@@ -172,12 +169,12 @@ Deno.test("a failing Series that turns late gets a new issue, and the first one 
   // Due on 23 December, late after 6 February 2027; FRED fails from 3 February.
   for (const day of ["02-03", "02-04", "02-05"]) await runNightAt(`2027-${day}T22:30:00Z`, FRED_DOWN);
   const github = fakeGitHub();
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
   assertEquals(github.issues[0].title, "Failing Series: Unemployment rate, United States, from FRED");
 
   // FRED answers again, but still without a new month.
   await runNightAt("2027-02-08T22:30:00Z", UNRATE_TO_OCTOBER);
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.map((i) => [i.title, i.state]), [
     ["Failing Series: Unemployment rate, United States, from FRED", "closed"],
@@ -194,14 +191,14 @@ Deno.test("an issue someone else opened with the job's hidden line is left alone
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);
   await nights(["11-24", "11-25", "11-26"], FRED_DOWN);
   const github = fakeGitHub();
-  const id = await visitorSeriesId();
+  const id = await unrateSeriesId();
   const lookalike = github.openByHand(
     "Fake",
-    `<!-- spock-series-alert series=${id} problem=failing since=2026-11-24T22:30:00.000Z -->`,
+    `<!-- spock-series-problem series=${id} problem=failing since=2026-11-24T22:30:00.000Z -->`,
     "someone",
   );
 
-  await runAlertJob(github);
+  await runProblemIssuesJob(github);
 
   assertEquals(github.issues.length, 2);
   assertEquals([lookalike.state, lookalike.comments], ["open", []]);

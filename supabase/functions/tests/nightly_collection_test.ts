@@ -1,21 +1,21 @@
 // The nightly collection, tested as a whole: a run fed with saved Publisher
 // answers, checked on what a Visitor can see (spec #15, Testing Decisions).
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { owner, resetCollectedData, runNightAt, type SavedAnswer, TEST_FRED_KEY, visitor } from "./harness.ts";
+import {
+  FRED_DOWN,
+  night,
+  owner,
+  resetCollectedData,
+  runNightAt,
+  type SavedAnswer,
+  TEST_FRED_KEY,
+  UNRATE_TO_OCTOBER,
+  unrateSeriesId,
+  visitor,
+} from "./harness.ts";
 
 // 23:30 in Paris on 23 November 2026 (winter time, UTC+1).
 const WINTER_NIGHT = "2026-11-23T22:30:00Z";
-
-async function unrateSeriesId() {
-  const { data, error } = await visitor
-    .from("series")
-    .select("id")
-    .eq("publisher_code", "FRED")
-    .eq("publisher_series_code", "UNRATE")
-    .single();
-  if (error) throw error;
-  return data.id as number;
-}
 
 async function storedValues(seriesId: number) {
   const { count } = await visitor
@@ -397,12 +397,6 @@ Deno.test("round values keep their decimal in new value and Revision lines", asy
 
 // Missed checks and late Series (ticket #18): the Update log says so in plain
 // words, and the check status tells Visitors when a figure is not current.
-const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
-const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
-
-/** 23:30 in Paris (winter time) on the given November or December 2026 day. */
-const night = (day: string) => `2026-${day}T22:30:00Z`;
-
 Deno.test("3 failed nights in a row write one missed check line, in plain words", async () => {
   await resetCollectedData();
   await runNightAt(night("11-23"), UNRATE_TO_OCTOBER);

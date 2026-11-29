@@ -1,7 +1,7 @@
 -- A public short reason for each failed check (ticket #19, Option C approved
 -- by the Owner on 2026-11-29). The full technical error stays private in
--- `last_error`; the alert job, which reads only what a Visitor can read,
--- names the problem with this short reason instead. Its sentences come only
+-- `last_error`; the problem issues job, which reads only what a Visitor can
+-- read, names the problem with this short reason instead. Its sentences come only
 -- from the fixed list below, filled with the Publisher's name and an HTTP
 -- status number, so nothing a Publisher, a key or an error message holds
 -- can reach it.
@@ -12,8 +12,10 @@ alter table public.series_checks
 
 grant select (failure_reason) on public.series_checks to anon, authenticated;
 
--- The fixed list. `p_kind` is what the collection found; any other kind, or
--- a status that is not an HTTP status, reads "unexpected error".
+-- The fixed list. `p_kind` is what the collection found: one of the kinds of
+-- `PublisherProblem` (supabase/functions/_shared/collectors/collector.ts), or
+-- one the run adds (supabase/functions/_shared/nightly_collection.ts). Any
+-- other kind, or a status that is not an HTTP status, reads "unexpected error".
 create function public.short_failure_reason(p_kind text, p_status integer, p_publisher text)
 returns text
 language sql
@@ -75,15 +77,16 @@ revoke execute on function public.record_failed_check(bigint, text, text, intege
   from public, anon, authenticated;
 grant execute on function public.record_failed_check(bigint, text, text, integer, timestamptz) to service_role;
 
--- A success clears the short reason, as it clears `last_error`. Runs after
--- `record_successful_check`'s own update, in the same transaction.
+-- A successful check clears the short reason, as `record_successful_check`
+-- clears `last_error`, in the same transaction.
 create function public.clear_failure_reason()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.last_error is null then
+  -- A successful check sets both moments to the same time.
+  if new.last_success_at is not distinct from new.last_checked_at then
     new.failure_reason := null;
   end if;
   return new;

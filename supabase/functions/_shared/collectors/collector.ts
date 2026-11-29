@@ -26,6 +26,9 @@ export interface CollectorTools {
 /**
  * What went wrong at the Publisher. The run turns it into the public short
  * reason ("FRED answered 503"); any other error reads "unexpected error".
+ * The sentences are written by `short_failure_reason` in the database
+ * (supabase/migrations/20261129180000_failure_reasons.sql): a new kind goes
+ * there too.
  */
 export type PublisherProblem =
   | { kind: "publisher_answered"; status: number }

@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import postgres from "npm:postgres@4.1.1";
 import { runNightlyCollection } from "../_shared/nightly_collection.ts";
-import { sendSeriesAlerts } from "../../../alerts/series_alerts.ts";
+import { updateProblemIssues } from "../../../problem_issues/series_problem_issues.ts";
 
 const env = (name: string): string => {
   const value = Deno.env.get(name);
@@ -34,6 +34,24 @@ export async function resetCollectedData(): Promise<void> {
     await sql.end();
   }
 }
+
+/** UNRATE's id, as a Visitor reads it. */
+export async function unrateSeriesId(): Promise<number> {
+  const { data, error } = await visitor
+    .from("series")
+    .select("id")
+    .eq("publisher_code", "FRED")
+    .eq("publisher_series_code", "UNRATE")
+    .single();
+  if (error) throw error;
+  return data.id as number;
+}
+
+/** 23:30 in Paris (winter time) on the given day of 2026, as "MM-DD". */
+export const night = (day: string) => `2026-${day}T22:30:00Z`;
+
+export const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
+export const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json" } };
 
 /**
  * A saved answer, a Publisher error status, a Publisher that cannot be
@@ -97,12 +115,26 @@ export const TEST_GITHUB_TOKEN = "ghs_testtokentesttokentesttoken";
 const REPO = "schaine/spock";
 
 /**
- * A stand-in for GitHub's issues API, so tests see the issues the alert job
+ * A stand-in for GitHub's issues API, so tests see the issues the problem issues job
  * opens, edits, comments on and closes, without creating real ones.
  * `issues` holds what the Owner would see on GitHub.
  */
 export function fakeGitHub() {
   const issues: FakeIssue[] = [];
+  const add = (title: string, body: string, author: string, assignees: string[] = []) => {
+    const issue: FakeIssue = {
+      number: issues.length + 1,
+      title,
+      body,
+      state: "open",
+      stateReason: null,
+      assignees,
+      author,
+      comments: [],
+    };
+    issues.push(issue);
+    return issue;
+  };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const asGitHub = (i: FakeIssue) => ({
     number: i.number,
@@ -132,18 +164,7 @@ export function fakeGitHub() {
       return json(listed.slice((page - 1) * perPage, page * perPage).map(asGitHub));
     }
     if (rest === "" && request.method === "POST") {
-      const issue: FakeIssue = {
-        number: issues.length + 1,
-        title: body.title,
-        body: body.body ?? "",
-        state: "open",
-        stateReason: null,
-        assignees: body.assignees ?? [],
-        author: "github-actions[bot]",
-        comments: [],
-      };
-      issues.push(issue);
-      return json(asGitHub(issue), 201);
+      return json(asGitHub(add(body.title, body.body ?? "", "github-actions[bot]", body.assignees)), 201);
     }
     const match = rest.match(/^\/(\d+)(\/comments)?$/);
     const issue = match && issues.find((i) => i.number === Number(match[1]));
@@ -163,30 +184,17 @@ export function fakeGitHub() {
   };
 
   /** An issue someone other than the job opened. */
-  const openByHand = (title: string, body: string, author = "schaine") => {
-    const issue: FakeIssue = {
-      number: issues.length + 1,
-      title,
-      body,
-      state: "open",
-      stateReason: null,
-      assignees: [],
-      author,
-      comments: [],
-    };
-    issues.push(issue);
-    return issue;
-  };
+  const openByHand = (title: string, body: string, author = "schaine") => add(title, body, author);
 
   return { fetch: fetch as typeof globalThis.fetch, issues, openByHand };
 }
 
 /**
- * Runs the daily alert job exactly as GitHub Actions does, reading Spock's
+ * Runs the daily problem issues job exactly as GitHub Actions does, reading Spock's
  * status as a Visitor, against the stand-in GitHub.
  */
-export async function runAlertJob(github: ReturnType<typeof fakeGitHub>): Promise<void> {
-  await sendSeriesAlerts({
+export async function runProblemIssuesJob(github: ReturnType<typeof fakeGitHub>): Promise<void> {
+  await updateProblemIssues({
     status: visitor,
     github: { repository: REPO, token: TEST_GITHUB_TOKEN, fetch: github.fetch },
   });

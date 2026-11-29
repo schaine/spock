@@ -1,5 +1,5 @@
-// The daily alert job (spec #15 stories 26 to 30, ticket #19), run by
-// GitHub Actions (.github/workflows/alerts.yml). It reads Spock's collection
+// The daily problem issues job (spec #15 stories 26 to 30, ticket #19), run by
+// GitHub Actions (.github/workflows/problem-issues.yml). It reads Spock's collection
 // status as any Visitor can, then keeps one GitHub issue per Series problem,
 // assigned to the Owner: opened when the problem starts, kept up to date
 // while it lasts, and closed with a comment when it ends. It reads only
@@ -7,7 +7,7 @@
 // write issues.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 
-export interface AlertJobInput {
+export interface ProblemIssuesInput {
   /** A database client with a Visitor's rights (the publishable key). */
   status: SupabaseClient;
   github: {
@@ -55,19 +55,19 @@ interface Issue {
   key: ProblemKey;
 }
 
-export async function sendSeriesAlerts({ status, github }: AlertJobInput): Promise<void> {
+export async function updateProblemIssues({ status, github }: ProblemIssuesInput): Promise<void> {
   const allSeries = await readStatus(status);
   const issues = new GitHubIssues(github);
-  const alertIssues = await issues.listAlertIssues();
+  const problemIssues = await issues.listProblemIssues();
 
   for (const series of allSeries) {
     const key = problemKey(series);
     if (!key) continue;
-    const issue = alertIssues.find((i) => sameKey(i.key, key));
+    const issue = problemIssues.find((i) => sameKey(i.key, key));
     const title = issueTitle(series);
     const body = issueBody(series, key);
     if (!issue) {
-      alertIssues.push(await issues.open(title, body, key));
+      problemIssues.push(await issues.open(title, body, key));
     } else if (issue.state === "open" && (issue.body !== body || issue.title !== title)) {
       await issues.edit(issue.number, { title, body });
     }
@@ -76,23 +76,23 @@ export async function sendSeriesAlerts({ status, github }: AlertJobInput): Promi
 
   // Problems that have ended. Runs after the openings above, so an issue
   // can point to the one of the Series' new problem.
-  for (const issue of alertIssues.filter((i) => i.state === "open")) {
+  for (const issue of problemIssues.filter((i) => i.state === "open")) {
     const series = allSeries.find((s) => s.id === issue.key.seriesId);
     const current = series ? problemKey(series) : null;
     if (current && sameKey(current, issue.key)) continue;
-    await issues.comment(issue.number, endComment(series, current, alertIssues));
+    await issues.comment(issue.number, endComment(series, current, problemIssues));
     await issues.edit(issue.number, { state: "closed", state_reason: "completed" });
   }
 }
 
 /** The comment that closes the issue of a problem that has ended. */
-function endComment(series: SeriesStatus | undefined, current: ProblemKey | null, alertIssues: Issue[]): string {
+function endComment(series: SeriesStatus | undefined, current: ProblemKey | null, problemIssues: Issue[]): string {
   if (!series) return "Back to normal: Spock no longer collects this Series.";
   const checked = series.lastSuccessAt
     ? `was checked successfully on ${parisDate(series.lastSuccessAt)}`
     : "no longer has this problem";
   if (!current) return `Back to normal: ${seriesName(series)}, ${checked}.`;
-  const next = alertIssues.find((i) => sameKey(i.key, current));
+  const next = problemIssues.find((i) => sameKey(i.key, current));
   return `${seriesName(series)}, ${checked}, but it has another problem now` +
     (next ? `: see #${next.number}.` : ".");
 }
@@ -187,18 +187,18 @@ function issueBody(series: SeriesStatus, key: ProblemKey): string {
 
 /** A hidden line that lets the job find the issue of a problem again. */
 function marker(key: ProblemKey): string {
-  return `<!-- spock-series-alert series=${key.seriesId} problem=${key.problem} since=${key.since} -->`;
+  return `<!-- spock-series-problem series=${key.seriesId} problem=${key.problem} since=${key.since} -->`;
 }
 
 function readMarker(body: string): ProblemKey | null {
-  const found = body.match(/<!-- spock-series-alert series=(\d+) problem=(failing|late) since=(\S+) -->/);
+  const found = body.match(/<!-- spock-series-problem series=(\d+) problem=(failing|late) since=(\S+) -->/);
   if (!found) return null;
   return { seriesId: Number(found[1]), problem: found[2] as Problem, since: found[3] };
 }
 
 /** The few calls the job makes to GitHub's REST API. */
 class GitHubIssues {
-  constructor(private readonly github: AlertJobInput["github"]) {}
+  constructor(private readonly github: ProblemIssuesInput["github"]) {}
 
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
     const response = await this.github.fetch(`https://api.github.com/repos/${this.github.repository}${path}`, {
@@ -219,7 +219,7 @@ class GitHubIssues {
   }
 
   /** The issues this job opened, open or closed. Anyone can open an issue on a public repo: others are ignored. */
-  async listAlertIssues(): Promise<Issue[]> {
+  async listProblemIssues(): Promise<Issue[]> {
     const found: Issue[] = [];
     for (let page = 1;; page++) {
       const listed = await this.call("GET", `/issues?state=all&per_page=100&page=${page}`) as {

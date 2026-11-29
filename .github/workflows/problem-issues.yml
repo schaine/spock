@@ -1,4 +1,4 @@
-name: alerts
+name: problem-issues
 
 # Every morning, after the 05:30 retry of the nightly collection, opens,
 # updates or closes the GitHub issues of Series problems (failing or late),
@@ -18,11 +18,11 @@ permissions:
 # Two runs close together work one after the other, so neither opens an
 # issue the other has just opened.
 concurrency:
-  group: alerts
+  group: problem-issues
   cancel-in-progress: false
 
 jobs:
-  alerts:
+  problem-issues:
     runs-on: ubuntu-latest
     env:
       # The Spock project, in Ireland (eu-west-1). Not a secret.
@@ -37,5 +37,5 @@ jobs:
         with:
           # Keep the same version as the test job in checks.yml.
           deno-version: 2.9.6
-      - name: Open, update or close the alert issues
-        run: deno run --allow-env --allow-net=bzvsfjrthsyepiurmmno.supabase.co,api.github.com alerts/main.ts
+      - name: Open, update or close the problem issues
+        run: deno run --allow-env --allow-net=bzvsfjrthsyepiurmmno.supabase.co,api.github.com problem_issues/main.ts
