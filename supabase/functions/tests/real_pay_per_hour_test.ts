@@ -51,7 +51,7 @@ Deno.test("the first run computes real pay per hour for France and the EU, as a 
   await runNightAt(night("11-29"), { fred: {}, eurostat: EUROSTAT_FULL_HISTORIES });
 
   const france = await realPayPerHour("FR");
-  const europe = await realPayPerHour("EU");
+  const europeanUnion = await realPayPerHour("EU");
   // From the saved answers, France, 2026 Q2: compensation 390160.1 million
   // euros ÷ 11504000 thousand hours ÷ (household consumption 394995.9 million
   // euros at current prices ÷ 330234.7 at 2020 prices) = 28.3546 euros an
@@ -65,23 +65,23 @@ Deno.test("the first run computes real pay per hour for France and the EU, as a 
   assertEquals(Object.keys(franceValues).length, 186);
   // European Union, 2026 Q2: 2339000.6 ÷ 89003624 ÷ (2521993.7 ÷ 1989647.5).
   // 1995 Q1: 754438.5 ÷ 76829589 ÷ (842948.4 ÷ 1256171.1).
-  const europeValues = await valuesOf(europe.id);
-  assertEquals(europeValues["2026-04-01"], 20.73);
-  assertEquals(europeValues["1995-01-01"], 14.63);
+  const europeanUnionValues = await valuesOf(europeanUnion.id);
+  assertEquals(europeanUnionValues["2026-04-01"], 20.73);
+  assertEquals(europeanUnionValues["1995-01-01"], 14.63);
 
   assertEquals(await sentencesOf(france.id), ["History loaded: 1980 Q1 to 2026 Q2"]);
-  assertEquals(await sentencesOf(europe.id), ["History loaded: 1995 Q1 to 2026 Q2"]);
+  assertEquals(await sentencesOf(europeanUnion.id), ["History loaded: 1995 Q1 to 2026 Q2"]);
 });
 
 Deno.test("a Visitor reads real pay per hour as computed by Spock, with the four Eurostat figures it comes from", async () => {
   const france = await realPayPerHour("FR");
-  const europe = await realPayPerHour("EU");
+  const europeanUnion = await realPayPerHour("EU");
 
   assertEquals(
     [france.label, france.unit, france.status],
     ["Real compensation per hour (computed by Spock), France", "euros per hour at 2020 prices", "active"],
   );
-  assertEquals(europe.label, "Real compensation per hour (computed by Spock), European Union");
+  assertEquals(europeanUnion.label, "Real compensation per hour (computed by Spock), European Union");
   assertEquals(france.computed_from, [
     {
       role: "compensation",
@@ -111,7 +111,7 @@ Deno.test("a Visitor reads real pay per hour as computed by Spock, with the four
   // The European Union is the 27 member states, and its compensation is
   // seasonally and calendar adjusted, like its other inputs.
   assertEquals(
-    europe.computed_from.map((i: { options: Record<string, string> }) => [i.options.geo, i.options.s_adj]),
+    europeanUnion.computed_from.map((i: { options: Record<string, string> }) => [i.options.geo, i.options.s_adj]),
     [["EU27_2020", "SCA"], ["EU27_2020", "SCA"], ["EU27_2020", "SCA"], ["EU27_2020", "SCA"]],
   );
 });
