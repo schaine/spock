@@ -4,7 +4,8 @@ Wraps one Indicator's chart with its name, frequency, latest values, Regions and
 
 **Base:** shadcn `Card` (`CardHeader`, `CardContent`, `CardFooter`), `rounded-lg bg-card shadow-card` (no border class: the shadow carries a faint outline), `p-7 flex flex-col gap-5`. Spans 4, 6 or 12 columns.
 
-**Anatomy**
+## Anatomy
+
 - Header row: Indicator name `font-display text-heading-3`; frequency right-aligned in `text-label-2 text-muted-foreground`.
 - Optional **Flag banner** inside the padding, under the header.
 - Latest values: one column per Region shown, label `text-label-2 text-muted-foreground` ("US · latest") above `font-display text-metric-1`.

@@ -8,7 +8,7 @@ Two public screens: the **Signals dashboard** (main; nine Watched relationships 
 
 Stack: React 19 + TanStack Start, Tailwind CSS 4, shadcn/ui (fully restyled, same component API), TanStack React Charts.
 
-1. Copy `project/code/app.css` into the app's CSS entry file. It holds the Tailwind 4 `@theme` tokens, the shadcn/ui `:root` slots and the `@theme inline` mapping. It is the code twin of `tokens.json`; change both together.
+1. Copy `code/app.css` into the app's CSS entry file. It holds the Tailwind 4 `@theme` tokens, the shadcn/ui `:root` slots and the `@theme inline` mapping. It is the code twin of `tokens.json`; change both together.
 2. Load the fonts from Google Fonts in the root route's `<head>`: Newsreader (optical size, 400 and 600) and Urbanist (300 and 500). There are no font files to ship.
 3. Install shadcn/ui components as usual, then restyle them with the classes in each component's guidelines (`components/<Name>/README.md`). Keep shadcn's props and slot names; do not invent a new API.
 4. Never write a hex value in a component. Use the Tailwind classes the tokens generate: `bg-background`, `bg-card`, `bg-chip`, `text-muted-foreground`, `bg-accent`, `text-tertiary-ink`, `font-display text-heading-2`, `text-label-2`, `rounded-lg`, `shadow-card`, `shadow-overlay`.
