@@ -29,7 +29,9 @@ revoke insert, update, delete, truncate on public.breaks from anon, authenticate
 -- Series is found by its Publisher's code and options, because ids differ
 -- between databases. Proposed label: "major" when the step at the Break is
 -- at least twice the Series' usual move from one period to the next, so a
--- chart reader could take it for a real change; "minor" otherwise.
+-- chart reader could take it for a real change; "minor" otherwise. A Break
+-- whose reason Eurostat does not give is minor whatever its step, so no
+-- chart shows a tick it cannot explain (the Owner, 2026-11-30, PR #62).
 with explanations (key, explanation) as (values
   ('unexplained', 'Eurostat marks a break in the series here; its notes do not say why'),
   ('overseas_2003', 'From this month, Eurostat''s figures cover France with its overseas departments (Mayotte included since a change in October 2026); before, mainland France only'),
@@ -49,12 +51,12 @@ known (code, options, period, importance, key) as (values
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC25"}', '2013-01-01', 'minor', 'unexplained'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC25"}', '2014-01-01', 'minor', 'overseas_lfs_2014'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC25"}', '2021-01-01', 'major', 'new_rules_lfs_2021'),
-  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC25"}', '2024-01-01', 'major', 'unexplained'),
-  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2013-01-01', 'major', 'unexplained'),
+  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC25"}', '2024-01-01', 'minor', 'unexplained'),
+  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2013-01-01', 'minor', 'unexplained'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2014-01-01', 'major', 'overseas_lfs_2014'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2021-01-01', 'major', 'new_rules_lfs_2021'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2024-01-01', 'minor', 'unexplained'),
-  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2013-01-01', 'major', 'unexplained'),
+  ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2013-01-01', 'minor', 'unexplained'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2014-01-01', 'major', 'overseas_lfs_2014'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2021-01-01', 'minor', 'new_rules_lfs_2021'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "FR", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2024-01-01', 'minor', 'unexplained'),
@@ -63,7 +65,7 @@ known (code, options, period, importance, key) as (values
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "EU27_2020", "sex": "T", "unit": "THS_PER", "isco08": "OC41"}', '2021-01-01', 'major', 'new_rules_lfs_2021'),
   ('lfsa_egai2d', '{"age": "Y15-74", "geo": "EU27_2020", "sex": "T", "unit": "THS_PER", "isco08": "OC42"}', '2021-01-01', 'minor', 'new_rules_lfs_2021'),
   -- Income inequality (Indicator 10).
-  ('ilc_di12', '{"age": "TOTAL", "geo": "FR", "statinfo": "GINI_HND"}', '2008-01-01', 'major', 'unexplained'),
+  ('ilc_di12', '{"age": "TOTAL", "geo": "FR", "statinfo": "GINI_HND"}', '2008-01-01', 'minor', 'unexplained'),
   ('ilc_di12', '{"age": "TOTAL", "geo": "FR", "statinfo": "GINI_HND"}', '2020-01-01', 'minor', 'new_rules_silc_2020'),
   ('ilc_di12', '{"age": "TOTAL", "geo": "FR", "statinfo": "GINI_HND"}', '2022-01-01', 'minor', 'overseas_silc_2022'),
   ('ilc_di12', '{"age": "TOTAL", "geo": "EU27_2020", "statinfo": "GINI_HND"}', '2020-01-01', 'minor', 'new_rules_silc_2020'),
