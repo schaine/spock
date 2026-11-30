@@ -1,0 +1,174 @@
+/* Spock — Tailwind CSS 4 + shadcn/ui theme. Copy into the app's CSS entry file
+   (e.g. src/styles/app.css). Load the fonts in the document <head>:
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Urbanist:wght@300;500;600&display=swap">
+*/
+@import "tailwindcss";
+
+@theme {
+  /* Neutrals: cool greys on the cyan's hue (195°), lightest to darkest */
+  --color-white:        #ffffff;
+  --color-paper:        #fbfefe;   /* cards, dock */
+  --color-light-grey:   #f2f7f7;   /* page background */
+  --color-soft-grey:    #ecf1f1;   /* row pills, segmented track, secondary cta */
+  --color-chip:         #e6ebeb;   /* chips, Region tags */
+  --color-hairline:     #dee4e3;   /* borders, dividers, cta rings */
+  --color-silver:       #cdd2d2;   /* light chart fills only */
+  --color-grey:         #636a6a;   /* muted text */
+  --color-dark-grey:    #2c3232;   /* top of the primary cta gradient */
+  --color-black:        #121717;   /* text, primary cta, main series */
+
+  /* Accent: the only hue in the UI */
+  --color-tertiary:     #17e5e5;   /* fills only: 1.5:1 on paper */
+  --color-tertiary-ink: #0b7a7a;   /* cyan text, links, focus */
+
+  /* Chart layers */
+  --color-episode:      rgb(230 235 235 / 0.55);
+  --color-gap-wash:     rgb(23 229 229 / 0.14);
+
+  /* Semantic */
+  --color-danger:             #ca2347;
+  --color-danger-hover:       #b61f40;
+  --color-danger-subtle:      #fbedf0;
+  --color-danger-foreground:  #f3e7ea;
+  --color-warning:            #de9866;   /* fills only */
+  --color-warning-foreground: var(--color-black);   /* white fails: 2.4:1 */
+
+  /* Monochrome ramp (heatmaps, ranked fills) */
+  --color-heat-1: var(--color-chip);
+  --color-heat-2: var(--color-silver);
+  --color-heat-3: #a2a8a7;
+  --color-heat-4: var(--color-grey);
+  --color-heat-5: var(--color-dark-grey);
+
+  /* Chart series: monochrome; cyan only to put one value forward */
+  --color-series-us:        var(--color-black);
+  --color-series-fr:        var(--color-grey);
+  --color-series-eu:        var(--color-silver);   /* bars; as a line: black dashed 5/4 */
+  --color-series-highlight: var(--color-tertiary);
+
+  /* Families */
+  --font-display: "Newsreader", ui-serif, Georgia, serif;
+  --font-ui:      "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:    var(--font-ui);
+
+  /* Typescale (Figma: brand › typescale). Pair with font-display / font-ui. */
+  --text-heading-1: 2rem;
+  --text-heading-1--line-height: 1;
+  --text-heading-1--letter-spacing: -0.02em;
+  --text-heading-1--font-weight: 400;
+
+  --text-heading-2: 1.8125rem;
+  --text-heading-2--line-height: 1;
+  --text-heading-2--letter-spacing: -0.02em;
+  --text-heading-2--font-weight: 600;
+
+  --text-heading-3: 1.625rem;
+  --text-heading-3--line-height: 1;
+  --text-heading-3--letter-spacing: -0.02em;
+  --text-heading-3--font-weight: 400;
+
+  --text-metric-1: 1.4375rem;
+  --text-metric-1--line-height: 1;
+  --text-metric-1--letter-spacing: -0.02em;
+  --text-metric-1--font-weight: 600;
+
+  --text-metric-2: 1.25rem;
+  --text-metric-2--line-height: 1;
+  --text-metric-2--letter-spacing: -0.02em;
+  --text-metric-2--font-weight: 600;
+
+  --text-p-xl: 1.125rem;
+  --text-p-xl--line-height: 1.35;
+  --text-p-xl--letter-spacing: -0.01em;
+  --text-p-xl--font-weight: 300;
+
+  --text-p-md: 1rem;
+  --text-p-md--line-height: 1.35;
+  --text-p-md--letter-spacing: -0.01em;
+  --text-p-md--font-weight: 300;
+
+  --text-label-1: 1rem;
+  --text-label-1--line-height: 1;
+  --text-label-1--letter-spacing: -0.01em;
+  --text-label-1--font-weight: 500;
+
+  --text-label-2: 0.875rem;
+  --text-label-2--line-height: 1.2;
+  --text-label-2--letter-spacing: -0.01em;
+  --text-label-2--font-weight: 500;
+
+  /* Spacing: Tailwind's 4 px unit, used on an 8-point grid */
+  --spacing: 0.25rem;
+
+  /* Radius, elevation, layout */
+  --radius-sm: 4px;
+  --radius-button: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --shadow-card: 0 0 0 1px #dadfdf, 0 2px 4px -2px rgb(18 23 23 / 0.10), 0 8px 20px -6px rgb(18 23 23 / 0.07);
+  --shadow-overlay: 0 0 0 1px #dadfdf, 0 2px 4px -1px rgb(18 23 23 / 0.12), 0 12px 24px -8px rgb(18 23 23 / 0.12);
+  --shadow-tab: 0 0 0 1px rgb(18 23 23 / 0.08), 0 1px 1px rgb(18 23 23 / 0.12);
+  --container-content: 90rem;
+}
+
+/* shadcn/ui slots. Light only: no .dark block in the first build. */
+:root {
+  --radius: 1.5rem;   /* cards */
+
+  --background:           var(--color-light-grey);
+  --foreground:           var(--color-black);
+  --card:                 var(--color-paper);
+  --card-foreground:      var(--color-black);
+  --popover:              var(--color-paper);
+  --popover-foreground:   var(--color-black);
+  --primary:              var(--color-black);
+  --primary-foreground:   var(--color-white);
+  --secondary:            var(--color-soft-grey);
+  --secondary-foreground: var(--color-black);
+  --muted:                var(--color-soft-grey);
+  --muted-foreground:     var(--color-grey);
+  --accent:               var(--color-tertiary);
+  --accent-foreground:    var(--color-black);
+  --destructive:            var(--color-danger);
+  --destructive-foreground: var(--color-danger-foreground);
+  --border:               var(--color-hairline);
+  --input:                var(--color-hairline);
+  --ring:                 var(--color-tertiary-ink);
+
+  --chart-1: var(--color-series-us);
+  --chart-2: var(--color-series-fr);
+  --chart-3: var(--color-series-eu);
+  --chart-4: var(--color-series-highlight);
+}
+
+@theme inline {
+  --color-background:           var(--background);
+  --color-foreground:           var(--foreground);
+  --color-card:                 var(--card);
+  --color-card-foreground:      var(--card-foreground);
+  --color-popover:              var(--popover);
+  --color-popover-foreground:   var(--popover-foreground);
+  --color-primary:              var(--primary);
+  --color-primary-foreground:   var(--primary-foreground);
+  --color-secondary:            var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted:                var(--muted);
+  --color-muted-foreground:     var(--muted-foreground);
+  --color-accent:               var(--accent);
+  --color-accent-foreground:    var(--accent-foreground);
+  --color-destructive:          var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border:               var(--border);
+  --color-input:                var(--input);
+  --color-ring:                 var(--ring);
+  --color-chart-1:              var(--chart-1);
+  --color-chart-2:              var(--chart-2);
+  --color-chart-3:              var(--chart-3);
+  --color-chart-4:              var(--chart-4);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-ui text-p-md antialiased; }
+}
