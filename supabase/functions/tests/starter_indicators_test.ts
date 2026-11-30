@@ -69,17 +69,20 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED and Eurostat Series is collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED, Eurostat and ECB Series is collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
   assertEquals(fred.map((s) => s.publisher_series_code).sort(), [...FRED_CODES].sort());
   assert(fred.every((s) => s.status === "active" && s.wave === 1 && s.region_code === "US"));
   const others = series.filter((s) => s.publisher_code !== "FRED");
-  // Eurostat's are tested in eurostat_test.ts; real pay per hour, computed by Spock, comes later (#23).
+  // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts;
+  // real pay per hour, computed by Spock, comes later (#23).
   assert(
-    others.every((s) => (s.status === "active") === (s.publisher_code === "EUROSTAT" && s.computed_from === null)),
-    "Only FRED and Eurostat are collected so far",
+    others.every((s) =>
+      (s.status === "active") === (["EUROSTAT", "ECB"].includes(s.publisher_code) && s.computed_from === null)
+    ),
+    "Only FRED, Eurostat and the ECB are collected so far",
   );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.

@@ -1,4 +1,5 @@
 import type { Collector } from "./collector.ts";
+import { ecbCollector } from "./ecb.ts";
 import { eurostatCollector } from "./eurostat.ts";
 import { fredCollector } from "./fred.ts";
 
@@ -6,4 +7,5 @@ import { fredCollector } from "./fred.ts";
 export const collectors: Record<string, Collector> = {
   FRED: fredCollector,
   EUROSTAT: eurostatCollector,
+  ECB: ecbCollector,
 };

@@ -143,13 +143,35 @@ function noEurostatValues(url: URL): string {
   });
 }
 
+/**
+ * Every ECB Series' full history, as the ECB gave it (see
+ * `saved_answers/ecb/README.md`), by the name of its saved answer: the
+ * dataset, then the series key, such as `CISS.D.US.Z0Z.4F.EC.SS_CIN.IDX`.
+ */
+export const ECB_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
+  [...Deno.readDirSync(new URL("./saved_answers/ecb/", import.meta.url))]
+    .filter((f) => f.name.endsWith(".csv"))
+    .map((f) => [f.name.slice(0, -".csv".length), f.name]),
+);
+
+/** The name of an ECB answer: `CISS.D.US.Z0Z.4F.EC.SS_CIN.IDX`, from `/service/data/CISS/D.US...`. */
+const ecbAnswerNameOf = (url: URL) => url.pathname.split("/").slice(-2).join(".");
+
+/**
+ * The ECB's answer for a Series a test is not about: the column names only,
+ * no values, so the Series stays quiet.
+ */
+const NO_ECB_VALUES = "KEY,FREQ,TIME_PERIOD,OBS_VALUE\n";
+
 /** One request a Publisher received, and when, in milliseconds since the run started. */
 export interface PublisherRequest {
   url: URL;
   at: number;
 }
 
-async function readAnswer(publisher: "fred" | "eurostat", file: string): Promise<string> {
+type PublisherName = "fred" | "eurostat" | "ecb";
+
+async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
 }
 
@@ -162,8 +184,14 @@ function withoutLatestEurostatPeriod(text: string): string {
   return JSON.stringify(answer);
 }
 
+/** A saved ECB answer without its latest period: its last line left out. */
+function withoutLatestEcbPeriod(text: string): string {
+  const lines = text.trimEnd().split("\n");
+  return lines.slice(0, -1).join("\n") + "\n";
+}
+
 async function answerFor(
-  publisher: "fred" | "eurostat",
+  publisher: PublisherName,
   answer: SavedAnswer,
   url: URL,
 ): Promise<Response> {
@@ -179,6 +207,8 @@ async function answerFor(
     const text = await readAnswer(publisher, answer.withoutLatest);
     if (publisher === "eurostat") {
       body = withoutLatestEurostatPeriod(text);
+    } else if (publisher === "ecb") {
+      body = withoutLatestEcbPeriod(text);
     } else {
       const full = JSON.parse(text);
       full.observations.pop();
@@ -188,7 +218,8 @@ async function answerFor(
   } else {
     return new Response(answer.body, { status: 200 });
   }
-  return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+  const type = publisher === "ecb" ? "text/csv" : "application/json";
+  return new Response(body, { status: 200, headers: { "content-type": type } });
 }
 
 /**
@@ -197,12 +228,18 @@ async function answerFor(
  * and waiting takes no real time: a stand-in clock moves forward instead.
  * `fred` maps a FRED series code to the saved answer FRED gives tonight;
  * `eurostat` maps the name of a Eurostat saved answer (see
- * `eurostatAnswerName`) to the answer Eurostat gives tonight. A Series they
+ * `eurostatAnswerName`) to the answer Eurostat gives tonight; `ecb` maps the
+ * name of an ECB saved answer (dataset, then key) to the answer the ECB gives
+ * tonight. A Series they
  * leave out gets an answer with no values.
  */
 export async function runNightAt(
   isoMoment: string,
-  saved: { fred: Record<string, SavedAnswer>; eurostat?: Record<string, SavedAnswer> },
+  saved: {
+    fred: Record<string, SavedAnswer>;
+    eurostat?: Record<string, SavedAnswer>;
+    ecb?: Record<string, SavedAnswer>;
+  },
   /** `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase. */
   { withoutFredKey = false }: { withoutFredKey?: boolean } = {},
 ): Promise<{ requests: PublisherRequest[] }> {
@@ -215,6 +252,12 @@ export async function runNightAt(
       const answer = saved.eurostat?.[answerNameOf(requestUrl)];
       if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
       return await answerFor("eurostat", answer, requestUrl);
+    }
+    if (requestUrl.hostname === "data-api.ecb.europa.eu") {
+      requests.push({ url: requestUrl, at: clock });
+      const answer = saved.ecb?.[ecbAnswerNameOf(requestUrl)];
+      if (answer === undefined) return new Response(NO_ECB_VALUES, { status: 200 });
+      return await answerFor("ecb", answer, requestUrl);
     }
     if (requestUrl.hostname !== "api.stlouisfed.org") throw new Error(`Unexpected request to ${requestUrl.hostname}`);
     requests.push({ url: requestUrl, at: clock });

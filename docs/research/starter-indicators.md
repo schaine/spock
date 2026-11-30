@@ -563,7 +563,7 @@ trading. An AI investment boom that turns to bust would show here first.
 | Region | Publisher | Publisher code | Frequency | Since | Before 1995? | Free API |
 | --- | --- | --- | --- | --- | --- | --- |
 | United States | ECB ("new CISS" for the US) [V] (decision 21; the St. Louis Fed's `STLFSI4` is not used) | ECB `CISS`, key `D.US.Z0Z.4F.EC.SS_CIN.IDX` [V] | Daily [V] | 2 January 1980 [V] | Yes | ECB API |
-| France | ECB | `CISS`, key `D.FR.Z0Z.4F.EC.SS_CIN.IDX` [V] | Daily [V] | 2 January 1980 [V] | Yes | ECB API |
+| France | ECB | `CISS`, key `D.FR.Z0Z.4F.EC.SS_CIN.IDX` [V] | Daily [V] | 4 February 1985 [V] (corrected on 2026-11-30: the ECB lists the days from 2 January 1980 with no value) | Yes | ECB API |
 | European Union | **Not available for all 27**: covers the member states using the euro [V] | `CISS`, key `D.U2.Z0Z.4F.EC.SS_CIN.IDX` [V] | Daily [V] | 3 January 1980 [V] | Yes | ECB API |
 
 **Correction:** a French version exists [V]. Use the "new CISS" (`SS_CIN`):
