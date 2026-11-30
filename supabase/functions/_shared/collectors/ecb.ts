@@ -7,9 +7,11 @@ const DATA_URL = "https://data-api.ecb.europa.eu/service/data/";
 export const ecbCollector: Collector = {
   // The ECB publishes no limit, and needs no key.
   async collect(series, { fetch }) {
-    const dataset = series.publisherSeriesCode;
-    const key = String(series.publisherOptions.key ?? "");
-    const url = new URL(DATA_URL + encodeURIComponent(dataset) + "/" + encodeURIComponent(key));
+    // The ECB calls the publisher code a "dataflow" (BLS, CISS); the key picks one Series in it.
+    const dataflow = series.publisherSeriesCode;
+    const key = series.publisherOptions.key;
+    if (typeof key !== "string" || key === "") throw new Error(`The ECB Series ${dataflow} has no key in its options.`);
+    const url = new URL(DATA_URL + encodeURIComponent(dataflow) + "/" + encodeURIComponent(key));
     url.searchParams.set("format", "csvdata");
     // Values only, without the ECB's notes on each one: about a third of the
     // size, so a daily Series' 12,000 values read well within the Edge
@@ -22,7 +24,7 @@ export const ecbCollector: Collector = {
     } catch (error) {
       throw new PublisherError(
         { kind: "publisher_unreachable" },
-        `The ECB could not be reached for ${dataset} ${key}: ${error instanceof Error ? error.message : error}`,
+        `The ECB could not be reached for ${dataflow} ${key}: ${error instanceof Error ? error.message : error}`,
       );
     }
     const text = await response.text();
@@ -30,14 +32,14 @@ export const ecbCollector: Collector = {
       // The ECB answers 404 for a key it does not know.
       throw new PublisherError(
         { kind: "publisher_answered", status: response.status },
-        `The ECB answered ${response.status} for ${dataset} ${key}: ${text.slice(0, 300)}`,
+        `The ECB answered ${response.status} for ${dataflow} ${key}: ${text.slice(0, 300)}`,
       );
     }
-    const observations = readAnswer(text, `${dataset}.${key}`);
+    const observations = readAnswer(text, `${dataflow}.${key}`);
     if (typeof observations === "string") {
       throw new PublisherError(
         { kind: "unexpected_answer" },
-        `The ECB's answer for ${dataset} ${key} ${observations}.`,
+        `The ECB's answer for ${dataflow} ${key} ${observations}.`,
       );
     }
     return observations;

@@ -221,16 +221,17 @@ Deno.test("an answer holding another Series than the one asked for is refused", 
   assertEquals([check.failure_reason, check.values], ["ECB's answer had an unexpected shape", 0]);
 });
 
-// Financial stress comes every working day; its usual gap is 3 days, so it is
-// late 3 + 4.5 = 7.5 days after its last new value.
-Deno.test("financial stress quiet over Easter is not late; quiet for 8 days, it is", async () => {
+// Financial stress comes out with gaps of up to a week; its usual gap is 5
+// days, so it is late 5 + 7.5 = 12.5 days after its last new value.
+Deno.test("financial stress quiet for a week is not late; quiet for 13 days, it is", async () => {
   await resetCollectedData();
-  await runNightAt("2027-03-25T22:30:00Z", { fred: {}, ecb: { [US_STRESS]: await withoutLast(US_STRESS, 1) } });
+  const before = { fred: {}, ecb: { [US_STRESS]: await withoutLast(US_STRESS, 1) } };
+  await runNightAt("2027-03-25T22:30:00Z", before);
 
-  // No new value from Good Friday to Easter Monday, and the Tuesday after.
-  await runNightAt("2027-03-30T21:30:00Z", { fred: {}, ecb: { [US_STRESS]: await withoutLast(US_STRESS, 1) } });
+  // A week with no release, Easter included.
+  await runNightAt("2027-04-01T21:30:00Z", before);
   assertEquals((await checkOf(US_STRESS)).problem, null);
 
-  await runNightAt("2027-04-02T21:30:00Z", { fred: {}, ecb: { [US_STRESS]: await withoutLast(US_STRESS, 1) } });
+  await runNightAt("2027-04-07T21:30:00Z", before);
   assertEquals((await checkOf(US_STRESS)).problem, "late");
 });

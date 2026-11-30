@@ -8,6 +8,8 @@
 alter table public.series add column coverage text,
   add constraint series_coverage_needs_region check (coverage is null or region_code is not null);
 
+-- Their name said the same; it only tells apart Series of one Indicator and
+-- Region, and each is the only one of its Indicator in the European Union.
 update public.series set coverage = 'member states using the euro', name = null
 where publisher_code = 'ECB' and region_code = 'EU';
 
@@ -34,13 +36,14 @@ $$;
 -- the member states using the euro, so both take 1, as the US Series from
 -- FRED, to read alike.
 -- Usual gap: lending standards come once a quarter. The financial stress
--- index comes every working day, a day or two late, with no release on
--- weekends and ECB holidays (up to 4 or 5 days in a row at Easter and
--- Christmas): a usual gap of 3 days makes it late after about a week
--- without a new value, never on a long weekend.
+-- index has no fixed release day: the ECB's own release dates in November
+-- 2026 (read on 2026-11-30) were 3, 9, 11, 12, 13, 17, 24, 25 and 26
+-- November, gaps of up to a week, each bringing the last days up to a day
+-- or two before. A usual gap of 5 days makes it late after 12.5 days
+-- without a new value: a week's gap, or Christmas, is not reported.
 update public.series set status = 'active',
   decimals = case publisher_series_code when 'CISS' then 4 else 1 end,
-  usual_gap = case publisher_series_code when 'CISS' then interval '3 days' else interval '3 months' end
+  usual_gap = case publisher_series_code when 'CISS' then interval '5 days' else interval '3 months' end
 where publisher_code = 'ECB';
 
 -- Same as 20261128140000_value_decimals.sql, except for values given at a
