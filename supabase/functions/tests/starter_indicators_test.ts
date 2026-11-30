@@ -13,7 +13,12 @@ async function listedSeries() {
 }
 
 async function updateLog() {
-  const { data, error } = await visitor.from("update_log").select("kind, sentence, series_id").order("id");
+  // Break lines have their own tests (breaks_test.ts).
+  const { data, error } = await visitor.from("update_log").select("kind, sentence, series_id").is(
+    "details->break_id",
+    null,
+  )
+    .order("id");
   if (error) throw error;
   return data;
 }

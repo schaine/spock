@@ -34,6 +34,8 @@ async function updateLog() {
   const { data, error } = await visitor
     .from("update_log")
     .select("kind, sentence, details, series_id")
+    // Break lines have their own tests (breaks_test.ts).
+    .is("details->break_id", null)
     .order("id");
   if (error) throw error;
   return data;

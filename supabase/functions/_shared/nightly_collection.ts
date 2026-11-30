@@ -77,6 +77,10 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
     if (task === "retry" && succeededTonight(series, now)) continue;
     await checkSeries(db, series, now, (publisher) => ({ fetch: fetchFor(publisher), secret }));
   }
+
+  // After the Series' own lines, so a first load reads "History loaded", then its Breaks.
+  const { error: breaksError } = await db.rpc("log_new_breaks", { p_checked_at: now.toISOString() });
+  if (breaksError) throw breaksError;
 }
 
 /**

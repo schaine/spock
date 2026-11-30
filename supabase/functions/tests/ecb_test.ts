@@ -27,7 +27,9 @@ async function ecbSeries() {
 /** Each ECB Series' Update log sentences, by the name of its saved answer. */
 async function sentencesByAnswer() {
   const answers = new Map((await ecbSeries()).map((s) => [s.id, s.answer]));
-  const { data, error } = await visitor.from("update_log").select("sentence, series_id").order("id");
+  // Break lines have their own tests (breaks_test.ts).
+  const { data, error } = await visitor.from("update_log").select("sentence, series_id").is("details->break_id", null)
+    .order("id");
   if (error) throw error;
   const lines: Record<string, string[]> = {};
   for (const line of data) {
@@ -63,10 +65,10 @@ const BEFORE_LATEST_RELEASE: Record<string, SavedAnswer> = Object.fromEntries(
   Object.entries(ECB_FULL_HISTORIES).map(([name, file]) => [name, { withoutLatest: file }]),
 );
 
-/** Tonight's Update log lines, as a Visitor reads them. */
+/** Tonight's Update log lines, as a Visitor reads them, except Break lines (tested in breaks_test.ts). */
 async function linesAfter(id: number) {
   const { data, error } = await visitor.from("update_log").select("id, kind, sentence, series_id, series_ids, details")
-    .gt("id", id).order("id");
+    .gt("id", id).is("details->break_id", null).order("id");
   if (error) throw error;
   return data;
 }
