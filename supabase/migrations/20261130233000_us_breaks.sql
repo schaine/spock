@@ -1,8 +1,8 @@
 -- The known Breaks of the collected US Series (ticket #65), as
 -- 20261130220000_breaks.sql did for Eurostat's. FRED republishes these
 -- Series without notes on Breaks; the dates and reasons come from the
--- agencies behind them (see the pull request of ticket #65 for the
--- reference behind each one):
+-- Census Bureau and BLS, who run the surveys behind them (see the pull
+-- request of ticket #65 for the reference behind each one):
 -- - the Current Population Survey's technical paper 77 (Census Bureau and
 --   BLS, 2019) for the unemployment Series;
 -- - the footnotes of the Census Bureau's table H-4 for income inequality.
@@ -13,11 +13,11 @@
 -- on a Series' first value is left out.
 with explanations (key, explanation) as (values
   ('cps_redesign_1994', 'From this month, the survey asks its questions with a new computer-based questionnaire and tighter definitions (the 1994 redesign of the Current Population Survey)'),
-  ('cps_migration', 'From this month, the survey''s figures are weighted to population estimates revised for new information on immigration and emigration'),
-  ('cps_population_2003', 'From this month, the survey''s figures include a large upward revision of the population estimates, added in full to this month'),
-  ('cps_migration_2004', 'From this month, the survey''s figures are weighted to population estimates revised down for new information on immigration since 2000'),
-  ('cps_census_2012', 'From this month, the survey''s figures are weighted to population estimates based on the 2010 Census; earlier figures were not revised'),
-  ('cps_industries_2009', 'From this month, the survey sorts jobs with a new version of its industry classification; the changes were minor and earlier figures were not revised'),
+  ('cps_migration_1997_1999', 'From this month, the survey''s figures are weighted to new population estimates that use new information on immigration and emigration'),
+  ('cps_population_2003', 'From this month, the survey''s figures include a large rise in the population estimates, added in full to this month'),
+  ('cps_migration_2004', 'From this month, the survey''s figures are weighted to lower population estimates that use new information on immigration since 2000'),
+  ('cps_census_2012', 'From this month, the survey''s figures are weighted to population estimates based on the 2010 Census; earlier figures were not recomputed'),
+  ('cps_industries_2009', 'From this month, the survey sorts jobs with a new version of its industry classification; the changes were minor and earlier figures were not recomputed'),
   ('asec_1971', 'From this year, the Census Bureau''s income survey uses a sample design and population estimates based on the 1970 Census'),
   ('asec_1972', 'From this year, the income survey''s sample design based on the 1970 Census is fully in place'),
   ('asec_1974', 'From this year, the income survey uses a new processing system and asks 11 income questions'),
@@ -34,20 +34,23 @@ with explanations (key, explanation) as (values
   ('asec_2009', 'From this year, the top income bracket used to compute the index is $250,000 or more, instead of $100,000 or more'),
   ('asec_2010', 'From this year, the income survey uses population estimates based on the 2010 Census'),
   ('asec_2013', 'From this year, the income survey asks redesigned income questions'),
-  ('asec_2017', 'From this year, the income survey uses an updated data processing system'),
+  ('asec_2017', 'From this year, the income survey uses a new data processing system'),
   ('asec_2020', 'From this year, the income survey uses population estimates based on the 2020 Census'),
-  ('asec_2024', 'From this year, the income survey uses the Census Bureau''s population estimates of 2025')
+  ('asec_2024', 'From this year, the income survey uses the Census Bureau''s newer series of population estimates (Vintage 2025)')
 ),
 known (code, period, importance, key) as (values
   -- Unemployment rate (Indicator 1): step 6.5 → 6.6 (1.0×).
   ('UNRATE', date '1994-01-01', 'minor', 'cps_redesign_1994'),
   -- Youth unemployment rate (Indicator 4): 12.5 → 13.4 (3.0×).
   ('LNS14024887', '1994-01-01', 'major', 'cps_redesign_1994'),
-  -- Number of unemployed people (Indicator 1), in thousands. Population
-  -- revisions move levels much more than rates, so only this Series gets them.
+  -- Number of unemployed people (Indicator 1), in thousands. Only this level
+  -- Series gets the new population estimates: technical paper 77 says they
+  -- left unemployment rates "not substantially affected" (2003) or with
+  -- "little or no effect" (2004), so a step in a rate that month is the
+  -- economy, not the method.
   ('UNEMPLOY', '1994-01-01', 'minor', 'cps_redesign_1994'),   -- 8477 → 8630 (1.3×)
-  ('UNEMPLOY', '1997-01-01', 'minor', 'cps_migration'),       -- 7253 → 7158 (0.8×)
-  ('UNEMPLOY', '1999-01-01', 'minor', 'cps_migration'),       -- 6032 → 5976 (0.5×)
+  ('UNEMPLOY', '1997-01-01', 'minor', 'cps_migration_1997_1999'), -- 7253 → 7158 (0.8×)
+  ('UNEMPLOY', '1999-01-01', 'minor', 'cps_migration_1997_1999'), -- 6032 → 5976 (0.5×)
   ('UNEMPLOY', '2003-01-01', 'minor', 'cps_population_2003'), -- 8640 → 8520 (1.0×)
   ('UNEMPLOY', '2004-01-01', 'minor', 'cps_migration_2004'),  -- 8317 → 8370 (0.4×)
   ('UNEMPLOY', '2012-01-01', 'major', 'cps_census_2012'),     -- 13093 → 12797 (2.5×)
