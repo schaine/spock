@@ -95,3 +95,11 @@ Deno.test("every Break falls inside its Series' history, with values before and 
     assert(before.count! > 0 && atOrAfter.count! > 0, `Series ${series_id}: no values on both sides of ${period}`);
   }
 });
+
+Deno.test("a Break whose reason Eurostat does not give is minor, so no chart shows a tick it cannot explain", async () => {
+  const { data, error } = await visitor.from("breaks").select("importance")
+    .eq("explanation", "Eurostat marks a break in the series here; its notes do not say why");
+  if (error) throw error;
+  assertEquals(data.length, 12);
+  assertEquals(data.filter((b) => b.importance === "major").length, 0);
+});
