@@ -24,7 +24,7 @@ revoke insert, update, delete, truncate on public.breaks from anon, authenticate
 
 -- The known Breaks of the collected Series: the breaks Eurostat marks in its
 -- own data (flag "b"), explained from Eurostat's notes where they say why
--- (see the pull request of ticket #24 for each source). A Break on a Series'
+-- (see the pull request of ticket #24 for the reference behind each one). A Break on a Series'
 -- first value is left out: there is nothing before it to compare with. A
 -- Series is found by its Publisher's code and options, because ids differ
 -- between databases. Proposed label: "major" when the step at the Break is
@@ -32,7 +32,7 @@ revoke insert, update, delete, truncate on public.breaks from anon, authenticate
 -- chart reader could take it for a real change; "minor" otherwise.
 with explanations (key, explanation) as (values
   ('unexplained', 'Eurostat marks a break in the series here; its notes do not say why'),
-  ('overseas_2003', 'From this month, Eurostat''s figures cover France with its overseas departments (Mayotte included since a revision in October 2026); before, mainland France only'),
+  ('overseas_2003', 'From this month, Eurostat''s figures cover France with its overseas departments (Mayotte included since a change in October 2026); before, mainland France only'),
   ('overseas_lfs_2014', 'Eurostat marks a break in the series; from this year the survey also covers four overseas departments (Guadeloupe, Martinique, French Guiana and Réunion)'),
   ('new_rules_lfs_2021', 'Eurostat marks a break in the series: the survey follows new EU rules from this year, which changed how people are counted as employed'),
   ('new_rules_silc_2020', 'Eurostat marks a break in the series: from 2020 the survey changed with new EU rules, COVID-19 and changes to its sample or interviews'),

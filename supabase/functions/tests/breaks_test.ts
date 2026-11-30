@@ -33,7 +33,7 @@ Deno.test("a Visitor reads each Break with its date, major or minor label and ex
     period: "2003-01-01",
     importance: "major",
     explanation:
-      "From this month, Eurostat's figures cover France with its overseas departments (Mayotte included since a revision in October 2026); before, mainland France only",
+      "From this month, Eurostat's figures cover France with its overseas departments (Mayotte included since a change in October 2026); before, mainland France only",
   }]);
 
   const { error: writeError } = await visitor.from("breaks").insert({
@@ -55,7 +55,8 @@ async function seriesChangeLines() {
 
 Deno.test("the first night writes one change-to-a-Series line per Break, and later nights do not write it again", async () => {
   await resetCollectedData();
-  const { count } = await visitor.from("breaks").select("*", { count: "exact", head: true });
+  const { count, error } = await visitor.from("breaks").select("*", { count: "exact", head: true });
+  if (error) throw error;
   const seriesId = await franceUnemploymentRate();
 
   await runNightAt(night("11-29"), { fred: {} });
@@ -68,7 +69,7 @@ Deno.test("the first night writes one change-to-a-Series line per Break, and lat
   assertEquals(new Date(france[0].logged_at).toISOString(), new Date(night("11-29")).toISOString());
   assertEquals(
     france[0].sentence,
-    "Break in Unemployment rate, France, from January 2003: From this month, Eurostat's figures cover France with its overseas departments (Mayotte included since a revision in October 2026); before, mainland France only",
+    "Break in Unemployment rate, France, from January 2003: From this month, Eurostat's figures cover France with its overseas departments (Mayotte included since a change in October 2026); before, mainland France only",
   );
   const { data: franceBreak } = await visitor.from("breaks").select("id").eq("series_id", seriesId).single();
   assertEquals(france[0].details, { break_id: franceBreak!.id, period: "2003-01-01", importance: "major" });
