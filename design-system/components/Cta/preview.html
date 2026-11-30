@@ -1,0 +1,93 @@
+<!-- @dsCard group="Actions" height=700 subtitle="Button · 32 px · 4 types × 4 states · icon, showIcon" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;500;600&display=swap">
+<style>
+body{margin:0;padding:24px;background:var(--background);color:var(--foreground);font-family:var(--font-ui)}
+*{box-sizing:border-box}
+.type{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:1px solid var(--light-grey)}
+.row{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.state{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.hd{font:500 14px/1.2 var(--font-ui);letter-spacing:-0.01em;color:var(--muted-foreground)}
+.rowname{font:500 14px/1.2 var(--font-ui);letter-spacing:-0.01em;color:var(--foreground)}
+.cell{display:flex;justify-content:flex-start}
+.note{margin:24px 0 0;font:500 14px/1.3 var(--font-ui);letter-spacing:-0.01em;color:var(--muted-foreground);max-width:100%}
+
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:var(--control-height-sm);padding:8px 16px;border-radius:var(--radius-button);overflow:hidden;white-space:nowrap;font-family:var(--font-ui);font-weight:500;font-size:16px;line-height:1;letter-spacing:0;border:0;background:transparent;cursor:pointer;transition:background-color 120ms ease,box-shadow 120ms ease,transform 120ms ease}
+.cta svg{width:14px;height:14px;flex:none;fill:currentColor}
+.cta:focus-visible,.cta.is-focus{outline:2px solid var(--ring);outline-offset:2px}
+.cta:not(:disabled):active,.cta.is-pressed{transform:scale(0.9)}
+.cta:disabled{cursor:not-allowed}
+
+.primary{color:var(--white);background-color:var(--black);background-image:linear-gradient(to bottom,var(--dark-grey),var(--black));border-top:1px solid color-mix(in srgb,var(--white) 5%,transparent);box-shadow:0 0 0 1px var(--black)}
+.primary:not(:disabled):hover,.primary:not(:disabled):active,.primary.is-hover,.primary.is-pressed{background-image:none;background-color:var(--black)}
+.primary:disabled,.destructive:disabled{background-image:none;background-color:var(--hairline);color:var(--grey);border:0;box-shadow:none}
+
+.secondary{color:var(--black);background-color:var(--soft-grey);background-image:linear-gradient(to bottom,var(--white),var(--soft-grey));border-top:1px solid color-mix(in srgb,var(--hairline) 50%,transparent);box-shadow:0 0 0 1px var(--hairline)}
+.secondary:not(:disabled):hover,.secondary:not(:disabled):active,.secondary.is-hover,.secondary.is-pressed{background-image:none;background-color:var(--soft-grey)}
+.secondary:disabled,.destructive-secondary:disabled{background-image:none;background-color:transparent;border:1px solid var(--hairline);box-shadow:none;color:var(--grey)}
+
+.destructive{color:var(--danger-foreground);background-color:var(--danger)}
+.destructive:not(:disabled):hover,.destructive:not(:disabled):active,.destructive.is-hover,.destructive.is-pressed{background-color:var(--danger-hover)}
+
+.destructive-secondary{color:var(--danger);background-color:transparent;border:1px solid var(--danger)}
+.destructive-secondary:not(:disabled):hover,.destructive-secondary:not(:disabled):active,.destructive-secondary.is-hover,.destructive-secondary.is-pressed{background-color:var(--danger-subtle)}
+</style>
+</head>
+<body>
+<div>
+  <section class="type">
+    <p class="rowname" style="margin:0">primary</p>
+    <div class="row">
+      <div class="state"><button type="button" class="cta primary"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">default</span></div>
+      <div class="state"><button type="button" class="cta primary is-hover"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">hover</span></div>
+      <div class="state"><button type="button" class="cta primary is-pressed"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">pressed</span></div>
+      <div class="state"><button type="button" class="cta primary" disabled><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">disabled</span></div>
+      <div class="state"><button type="button" class="cta primary is-focus"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">focus</span></div>
+    </div>
+  </section>
+  <section class="type">
+    <p class="rowname" style="margin:0">secondary</p>
+    <div class="row">
+      <div class="state"><button type="button" class="cta secondary"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">default</span></div>
+      <div class="state"><button type="button" class="cta secondary is-hover"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">hover</span></div>
+      <div class="state"><button type="button" class="cta secondary is-pressed"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">pressed</span></div>
+      <div class="state"><button type="button" class="cta secondary" disabled><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">disabled</span></div>
+      <div class="state"><button type="button" class="cta secondary is-focus"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">focus</span></div>
+    </div>
+  </section>
+  <section class="type">
+    <p class="rowname" style="margin:0">destructive</p>
+    <div class="row">
+      <div class="state"><button type="button" class="cta destructive"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">default</span></div>
+      <div class="state"><button type="button" class="cta destructive is-hover"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">hover</span></div>
+      <div class="state"><button type="button" class="cta destructive is-pressed"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">pressed</span></div>
+      <div class="state"><button type="button" class="cta destructive" disabled><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">disabled</span></div>
+      <div class="state"><button type="button" class="cta destructive is-focus"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">focus</span></div>
+    </div>
+  </section>
+  <section class="type">
+    <p class="rowname" style="margin:0">destructive-secondary</p>
+    <div class="row">
+      <div class="state"><button type="button" class="cta destructive-secondary"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">default</span></div>
+      <div class="state"><button type="button" class="cta destructive-secondary is-hover"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">hover</span></div>
+      <div class="state"><button type="button" class="cta destructive-secondary is-pressed"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">pressed</span></div>
+      <div class="state"><button type="button" class="cta destructive-secondary" disabled><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">disabled</span></div>
+      <div class="state"><button type="button" class="cta destructive-secondary is-focus"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">focus</span></div>
+    </div>
+  </section>
+  <section class="type">
+    <p class="rowname" style="margin:0">Properties: icon and showIcon</p>
+    <div class="row">
+      <div class="state"><button type="button" class="cta primary"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M244,56v48a12,12,0,0,1-12,12H184a12,12,0,1,1,0-24H201.1l-19-17.38c-.13-.12-.26-.24-.38-.37A76,76,0,1,0,127,204h1a75.53,75.53,0,0,0,52.15-20.72,12,12,0,0,1,16.49,17.45A99.45,99.45,0,0,1,128,228h-1.37A100,100,0,1,1,198.51,57.06L220,76.72V56a12,12,0,0,1,24,0Z"></path></svg><span>Refresh data</span></button><span class="hd">icon = ArrowClockwise (default)</span></div>
+      <div class="state"><button type="button" class="cta primary"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"></path></svg><span>Add Insight</span></button><span class="hd">icon = Plus</span></div>
+      <div class="state"><button type="button" class="cta destructive"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"></path></svg><span>Delete Insight</span></button><span class="hd">icon = Trash</span></div>
+      <div class="state"><button type="button" class="cta secondary"><span>Cancel</span></button><span class="hd">showIcon = false</span></div>
+    </div>
+  </section>
+</div>
+<p class="note">Each button is also live: hover it, press it, or Tab to it. Pressed is hover scaled to 90%, visual only. Icon: any Phosphor icon, bold weight, 14 px, in the label’s colour; default ArrowClockwise.</p>
+</body>
+</html>

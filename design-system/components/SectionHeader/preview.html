@@ -1,0 +1,49 @@
+<!-- @dsCard group="Navigation" height=150 subtitle="Custom · opens a section" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Urbanist:wght@300;500;600&display=swap">
+<style>
+body{margin:0;padding:24px;background:var(--background);color:var(--foreground);font-family:var(--font-ui)}
+*{box-sizing:border-box}
+p,h1,h2,h3{margin:0}
+.h2{font-family:var(--font-display);font-weight:600;font-size:29px;letter-spacing:-0.02em;line-height:1.05}
+.h3{font-family:var(--font-display);font-weight:400;font-size:26px;letter-spacing:-0.02em;line-height:1.1}
+.m1{font-family:var(--font-display);font-weight:600;font-size:23px;letter-spacing:-0.02em;line-height:1}
+.m2{font-family:var(--font-display);font-weight:600;font-size:20px;letter-spacing:-0.02em;line-height:1}
+.pxl{font-family:var(--font-ui);font-weight:300;font-size:18px;letter-spacing:-0.01em;line-height:1.35}
+.pmd{font-family:var(--font-ui);font-weight:300;font-size:16px;letter-spacing:-0.01em;line-height:1.35}
+.l1{font-family:var(--font-ui);font-weight:500;font-size:16px;letter-spacing:-0.01em;line-height:1}
+.l2{font-family:var(--font-ui);font-weight:500;font-size:14px;letter-spacing:-0.01em;line-height:1.2}
+.muted{color:var(--muted-foreground)}
+.card{background:var(--card);border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:var(--radius-full);background:var(--chip);color:var(--foreground);font:500 15px/1 var(--font-ui);letter-spacing:-0.01em;border:0}
+.chip .n{color:var(--muted-foreground)}
+.chip.off{background:transparent;box-shadow:inset 0 0 0 1px var(--hairline);color:var(--muted-foreground)}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.flag{background:var(--accent);color:var(--accent-foreground);padding:12px 16px;border-radius:var(--radius-md);display:flex;gap:12px;align-items:baseline}
+.seg{display:inline-flex;padding:3px;gap:2px;background:var(--muted);border-radius:var(--radius-full)}
+.seg button{height:30px;padding:0 14px;border:0;border-radius:var(--radius-full);background:transparent;font:500 15px/1 var(--font-ui);letter-spacing:-0.01em;color:var(--foreground);cursor:pointer}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--white);box-shadow:var(--shadow-tab)}
+.ic{width:14px;height:14px;fill:currentColor;flex:none}
+.ax{font:500 12px var(--font-ui);fill:var(--muted-foreground)}
+.end{font:500 13px var(--font-ui)}
+.grid line{stroke:var(--hairline);stroke-dasharray:3 4}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:var(--control-height-sm);padding:8px 16px;border-radius:var(--radius-button);overflow:hidden;white-space:nowrap;font:500 16px/1 var(--font-ui);border:0;cursor:pointer;transition:background-color 120ms ease,box-shadow 120ms ease,transform 120ms ease}
+.cta:not(:disabled):active{transform:scale(0.9)}
+.cta:focus-visible,.seg button:focus-visible,.chip:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.cta.primary{color:var(--white);background-color:var(--black);background-image:linear-gradient(to bottom,var(--dark-grey),var(--black));border-top:1px solid color-mix(in srgb,var(--white) 5%,transparent);box-shadow:0 0 0 1px var(--black)}
+.cta.primary:hover{background-image:none}
+.cta.secondary{color:var(--black);background-color:var(--soft-grey);background-image:linear-gradient(to bottom,var(--white),var(--soft-grey));border-top:1px solid color-mix(in srgb,var(--hairline) 50%,transparent);box-shadow:0 0 0 1px var(--hairline)}
+.cta.secondary:hover{background-image:none}
+.field{height:40px;border:0;box-shadow:inset 0 0 0 1px var(--input);border-radius:var(--radius-md);padding:0 14px;font:300 16px var(--font-ui);color:var(--foreground);background:var(--white);width:100%}
+</style>
+</head>
+<body>
+<div style="padding-top:28px;border-top:1px solid var(--hairline);display:grid;grid-template-columns:64px 1fr;gap:24px;max-width:900px">
+  <p style="font:400 32px/1 var(--font-display);letter-spacing:-0.02em;color:var(--muted-foreground)">03</p>
+  <div style="display:flex;flex-direction:column;gap:12px"><h2 class="h2">Who gets the gains?</h2><p class="pxl muted">Do the gains go to workers or to capital?</p></div>
+</div>
+</body>
+</html>

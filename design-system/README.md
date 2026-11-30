@@ -1,0 +1,77 @@
+# Spock
+
+Spock is a macroeconomic intelligence platform. It follows official indicators for the United States, France and the European Union and arranges them so that early signs of AI-driven disruption show up without noise. Its character is **analytical rigour with quiet confidence**: hard numbers from official sources, never alarming, always precise.
+
+Two public screens: the **Signals dashboard** (main; nine Watched relationships in four sections) and the **Data dashboard** (secondary; 26 Indicators by family). One private screen lets the Owner write Insights.
+
+## Building Spock with this system (Claude Code)
+
+Stack: React 19 + TanStack Start, Tailwind CSS 4, shadcn/ui (fully restyled, same component API), TanStack React Charts.
+
+1. Copy `project/code/app.css` into the app's CSS entry file. It holds the Tailwind 4 `@theme` tokens, the shadcn/ui `:root` slots and the `@theme inline` mapping. It is the code twin of `tokens.json`; change both together.
+2. Load the fonts from Google Fonts in the root route's `<head>`: Newsreader (optical size, 400 and 600) and Urbanist (300 and 500). There are no font files to ship.
+3. Install shadcn/ui components as usual, then restyle them with the classes in each component's guidelines (`components/<Name>/README.md`). Keep shadcn's props and slot names; do not invent a new API.
+4. Never write a hex value in a component. Use the Tailwind classes the tokens generate: `bg-background`, `bg-card`, `bg-chip`, `text-muted-foreground`, `bg-accent`, `text-tertiary-ink`, `font-display text-heading-2`, `text-label-2`, `rounded-lg`, `shadow-card`, `shadow-overlay`.
+5. Charts read `--color-series-us|fr|eu|highlight`, `--color-heat-1…5` and `--color-episode` from CSS (`getComputedStyle(document.documentElement)`), so a token change restyles them. Rules in **Data visualisation**.
+
+The previews in this system are plain HTML renderings for reference. Build the real components from shadcn/ui.
+
+## Content fundamentals
+
+- **Factual, not alarming.** A Flag is one factual sentence, never an interpretation: what moved, by how much, over what period, compared with what. "Youth unemployment in France rose [X.X] points in 3 months while the overall rate held at [X.X]%." Not "Warning: young workers hit hard".
+- **Questions as titles.** Each Watched relationship is a plain-language question: "Are workers getting their share of AI's gains?" Sections too: "Is AI arriving?", "Is AI replacing work?", "Who gets the gains?", "Are households and firms paying the price?"
+- **Glossary words, exactly, capitalised:** Indicator, Flag, Divergence, Pattern, Watched relationship, Insight, Owner, Visitor, Signals dashboard, Data dashboard, Region.
+- **Frequencies:** Monthly · Quarterly · Yearly, capitalised, separated by middle dots, in `label-2`.
+- **Sources** under every chart in `label-2`, muted: "Source: FRED / BLS", "Source: Eurostat". Values Spock derives say "Computed by Spock".
+- **Missing data is labelled, not hidden:** "Data coverage · Yearly data only · from 2010".
+- **FRED attribution**, required on any page or section showing FRED data, in `label-2` at the bottom: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
+- Interpretation belongs only in an Insight, written by the Owner.
+
+## Visual foundations
+
+**Colour.** Cool and almost colourless. The neutrals follow the Owner's reference dashboard step for step in lightness, but share the cyan's hue (195°), so the accent belongs to the palette instead of fighting it. A cool off-white page (`light-grey`, #F2F7F7 from the Figma brand page) holds near-white cards (`paper`); the greys do the rest: `soft-grey` for row pills and segmented tracks, `chip` for filter chips and Region tags, `hairline` for outlines, `silver` for light chart fills, `grey` for muted text, `dark-grey` and `black` (#121717) for ink. `tertiary` (#17E5E5) is the only hue in the interface and is spent sparingly: the one value a chart puts forward, a live marker. It is a **fill only** (1.5:1 on paper): cyan text, links and the focus ring use `tertiary-ink` (#0B7A7A, 5.1:1).
+
+Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or Flags; form errors stay black and factual. Light theme only for the first build.
+
+**Type.** Newsreader (display) speaks for the numbers and the questions, like a financial paper; Urbanist (UI) runs the interface and stays out of the way. Newsreader tracks −2%, Urbanist −1%. Headings and labels sit at line-height 1; prose at 1.35. Metric values always use Newsreader 600 (`metric-1`, `metric-2`).
+
+**Cards.** Everything sits in cards: `paper`, `radius-lg` (24 px), `shadow-card` (an opaque 1 px outline, a tight contact shadow and a short drop below, nothing above), padding 28 px (`p-7`). No borders between header, chart and footer: space separates them. Inside cards, dividers are dashed `hairline`. Inner blocks (banners, inputs, empty states) use `radius-md` (12 px); chips, row pills and segmented controls are fully rounded.
+
+**Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
+
+**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar.
+
+**Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls; filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px.
+
+**Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in **Data visualisation**.
+
+## Iconography
+
+Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); regular 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `Notepad` Insights, `CalendarBlank` period). No emoji, no warning icons, and the Flag banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size.
+
+## Components
+
+| Component | shadcn base | Group |
+| --- | --- | --- |
+| Chart card | `Card` | Data display |
+| Metric tile | `Card` | Data display |
+| Watched relationship panel | `Card` + `Collapsible` | Data display |
+| Flag banner | custom | Data display |
+| Region tag | `Badge` / `Toggle` (chip) | Data display |
+| Ranked list | custom | Data display |
+| Data-coverage notice | custom inline | Data display |
+| Historical episode band | chart layer | Data display |
+| Navigation dock | `NavigationMenu` | Navigation |
+| Section header | custom | Navigation |
+| Segmented control | `ToggleGroup` / `Tabs` | Navigation |
+| cta | `Button` | Actions |
+| Insight composer | `Card` + `Textarea` | Insight |
+| Insight card | `Card` | Insight |
+| Login form | `Form` + `Input` + `Button` | Forms and feedback |
+| Empty state | custom | Forms and feedback |
+| Loading skeleton | `Skeleton` | Forms and feedback |
+
+## Sources
+
+- Figma `RMfWqX2QRar4hRMv9ymVWO` (spock), page `brand`: sections `colors` and `typescale`. Spacing, radius, shadow, the derived colours and the cta palette were added here. Restyled on 2026-11-30 after the Owner's reference dashboard (cards, chips, monochrome charts, floating dock). Its warm greys clashed with the cyan, so the neutrals were rebuilt at its lightness steps on the cyan's hue; #F2F7F7 (light-grey) is unchanged from Figma. The Figma gradient (`bg-gradient`) is no longer used.
+- Repository `schaine/spock`: `GLOSSARY.md`, `docs/adr/0002–0004`, `docs/research/starter-indicators.md`.

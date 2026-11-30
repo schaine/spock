@@ -18,6 +18,8 @@ Spock is a macroeconomic intelligence platform that monitors key economic indica
 - All changes go through a branch and a pull request, squash-merged; the
   branch is deleted after the merge.
 - Before writing or reviewing code, read `docs/agents/coding-standards.md`.
+- Every UI change must follow the design system in `design-system/`; read
+  `design-system/README.md` first.
 
 ## Agent skills
 

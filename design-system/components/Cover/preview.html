@@ -1,0 +1,43 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Urbanist:wght@300;500;600&display=swap">
+<style>
+html,body{margin:0}
+.cover{position:relative;width:960px;height:288px;background:var(--background);overflow:hidden}
+svg{position:absolute;left:0;top:0}
+.tint{fill:var(--chip)}
+.accent{fill:var(--tertiary)}
+.ink{fill:var(--black)}
+.mid{fill:var(--grey)}
+.rule{stroke:var(--hairline);stroke-width:1}
+.text{position:absolute;left:48px;bottom:40px;max-width:400px}
+.name{margin:0;font-family:var(--font-display);font-weight:600;font-size:120px;line-height:.92;letter-spacing:-0.02em;color:var(--foreground)}
+.tag{margin:16px 0 0;font-family:var(--font-ui);font-weight:500;font-size:14px;letter-spacing:-0.01em;line-height:1.2;color:var(--muted-foreground)}
+</style>
+</head>
+<body>
+<div class="cover">
+  <svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true">
+    <!-- blocks: chip 192x288, tertiary 96x216 (bleeds top), black 144x288 (bleeds right), grey 96x48 -->
+    <!-- arrangement: a strip of unequal vertical bands right of x=480, read like shaded episodes on a time axis -->
+    <!-- pattern: editorial row (serif display, "borders not shadows"): four hairline rules, the system's hairline token, crossing the bands like a chart's gridlines -->
+    <!-- steps and radii: widths are space-24 (96) multiples and space-12 (48) halves; gaps space-6 (24); corners square, radius none -->
+    <rect class="tint" x="480" y="0" width="192" height="288"></rect>
+    <rect class="accent" x="696" y="0" width="96" height="216"></rect>
+    <rect class="mid" x="696" y="240" width="96" height="48"></rect>
+    <rect class="ink" x="816" y="0" width="144" height="288"></rect>
+    <line class="rule" x1="480" y1="72" x2="816" y2="72"></line>
+    <line class="rule" x1="480" y1="120" x2="816" y2="120"></line>
+    <line class="rule" x1="480" y1="168" x2="816" y2="168"></line>
+    <line class="rule" x1="480" y1="216" x2="816" y2="216"></line>
+  </svg>
+  <div class="text">
+    <h1 class="name">Spock</h1>
+    <p class="tag">Early signs of AI-driven disruption, from official data.</p>
+  </div>
+</div>
+</body>
+</html>
