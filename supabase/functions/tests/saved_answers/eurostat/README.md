@@ -9,6 +9,10 @@ JSON-stat 2.0), used by the tests in place of the live Publisher.
   are `EUROSTAT_FULL_HISTORIES` in `harness.ts`, which finds each one by that name. The tests also give them "before
   the latest release" (`{ withoutLatest: "..." }` in `harness.ts`): the same answer without its latest period. About
   870 KB in all.
+- The six other `namq_10_a10`, `namq_10_a10_e` and `namq_10_gdp` answers (`D1`, `THS_HW`, `CP_MEUR`) are the inputs of
+  real pay per hour, which Spock computes (with household consumption at 2020 prices, already saved above for its own
+  Series). They are in `EUROSTAT_FULL_HISTORIES` too, under the same naming. Downloaded the same way, unchanged, on
+  2026-11-30.
 - `other/une_rt_m_geo_unknown.json`: Eurostat's answer for France's unemployment rate with the region code `FX`,
   which Eurostat does not know. Eurostat answers "200 OK" with no Series at all.
 - `other/une_rt_m_two_regions.json`: Eurostat's answer for France's unemployment rate with two regions, `FR` and

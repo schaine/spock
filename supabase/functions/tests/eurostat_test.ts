@@ -127,6 +127,9 @@ Deno.test("the first run loads every Eurostat Series' full history and writes on
     "isoc_eb_ain2.geo=EU27_2020.indic_is=E_AI_TANY.nace_r2=M.size_emp=GE10.unit=PC_ENT": history("2021 to 2025"),
     "isoc_eb_ain2.geo=FR.indic_is=E_AI_TANY.nace_r2=N.size_emp=GE10.unit=PC_ENT": history("2021 to 2025"),
     "isoc_eb_ain2.geo=EU27_2020.indic_is=E_AI_TANY.nace_r2=N.size_emp=GE10.unit=PC_ENT": history("2021 to 2025"),
+    // Computed by Spock from four Eurostat figures: the quarters that have all four.
+    "real_compensation_per_hour.geo=FR": history("1980 Q1 to 2026 Q2"),
+    "real_compensation_per_hour.geo=EU27_2020": history("1995 Q1 to 2026 Q2"),
   });
   // France's unemployment rate: 525 months from January 1983 to September 2026, none missing.
   const unemployment = (await eurostatSeries())
@@ -365,6 +368,13 @@ Deno.test("the next night, each Eurostat Series' new value is stored with a line
     "isoc_eb_ain2.geo=EU27_2020.indic_is=E_AI_TANY.nace_r2=N.size_emp=GE10.unit=PC_ENT": line(
       "Share of firms using AI (administrative and support services), European Union, 2025: 19.86 percent of firms",
     ),
+    // Computed by Spock: see real_pay_per_hour_test.ts for the hand calculation.
+    "real_compensation_per_hour.geo=FR": line(
+      "Real compensation per hour (computed by Spock), France, 2026 Q2: 28.35 euros per hour at 2020 prices",
+    ),
+    "real_compensation_per_hour.geo=EU27_2020": line(
+      "Real compensation per hour (computed by Spock), European Union, 2026 Q2: 20.73 euros per hour at 2020 prices",
+    ),
   });
 });
 
@@ -436,21 +446,19 @@ Deno.test("an answer holding several Series is refused, so each night reads one 
   // Every request names one value for each of its Series' options, never a whole dataset.
   const series = await eurostatSeries();
   const asked = requests.filter((r) => r.url.hostname === "ec.europa.eu");
-  assertEquals(asked.length, series.filter((s) => s.status === "active").length);
+  // One request per Series, and one per input of real pay per hour (four, in France and in the EU).
+  assertEquals(asked.length, series.length - 2 + 2 * 4);
   for (const r of asked) {
     const options = requestOptions(r.url).map(([k]) => k);
     assertEquals(options.length, new Set(options).size, `A request asks for several values: ${r.url}`);
   }
 });
 
-Deno.test("every Eurostat Series is collected, except real pay per hour, which Spock computes", async () => {
+Deno.test("every Eurostat Series is collected, real pay per hour included, which Spock computes from Eurostat's figures", async () => {
   const series = await eurostatSeries();
 
-  assertEquals(
-    series.filter((s) => s.status !== "active").map((s) => s.label),
-    ["Real compensation per hour, France", "Real compensation per hour, European Union"],
-  );
-  assertEquals(series.filter((s) => s.status === "active").length, 72);
+  assertEquals(series.filter((s) => s.status !== "active").map((s) => s.label), []);
+  assertEquals(series.length, 74);
   assert(series.every((s) => s.region_code === "FR" || s.region_code === "EU"));
   assert(
     series.every((s) =>
