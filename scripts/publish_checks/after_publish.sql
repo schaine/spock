@@ -1,6 +1,6 @@
 -- Fails the publish run if what the migrations should have created is not
 -- in the Spock project: the collection tables, the 26 Indicators, the 25
--- FRED and 72 Eurostat Series collected every night, the two industries
+-- FRED, 72 Eurostat and 5 ECB Series collected every night, the two industries
 -- and the two Cron jobs of the nightly collection.
 do $$
 declare
@@ -31,6 +31,9 @@ begin
     end if;
     if (select count(*) from public.series where publisher_code = 'EUROSTAT' and status = 'active') <> 72 then
       missing := missing || 'some of the 72 Eurostat Series'::text;
+    end if;
+    if (select count(*) from public.series where publisher_code = 'ECB' and status = 'active') <> 5 then
+      missing := missing || 'some of the 5 ECB Series'::text;
     end if;
   end if;
 
