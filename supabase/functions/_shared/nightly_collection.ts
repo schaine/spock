@@ -4,7 +4,8 @@
 // writes the Update log and updates the check status in one transaction.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { collectors } from "./collectors/index.ts";
-import { type CollectorTools, PublisherError } from "./collectors/collector.ts";
+import { type CollectorTools, type Observation, PublisherError } from "./collectors/collector.ts";
+import { computations, type ComputedInput, type InputValues } from "./computed_series.ts";
 
 export interface NightlyRunInput extends CollectorTools {
   /** A database client with the collection's rights (the secret key). */
@@ -20,6 +21,8 @@ interface SeriesRow {
   publisher_code: string;
   publisher_series_code: string;
   publisher_options: Record<string, unknown>;
+  /** Set for a Series computed by Spock: the Publisher figures it is computed from. */
+  computed_from: ComputedInput[] | null;
   series_checks: { last_success_at: string | null } | null;
 }
 
@@ -53,7 +56,9 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
 
   const { data, error } = await db
     .from("series")
-    .select("id, publisher_code, publisher_series_code, publisher_options, series_checks(last_success_at)")
+    .select(
+      "id, publisher_code, publisher_series_code, publisher_options, computed_from, series_checks(last_success_at)",
+    )
     .eq("status", "active")
     .order("id");
   if (error) throw error;
@@ -70,7 +75,7 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
 
   for (const series of data as unknown as SeriesRow[]) {
     if (task === "retry" && succeededTonight(series, now)) continue;
-    await checkSeries(db, series, now, { fetch: fetchFor(series.publisher_code), secret });
+    await checkSeries(db, series, now, (publisher) => ({ fetch: fetchFor(publisher), secret }));
   }
 }
 
@@ -96,18 +101,56 @@ function pacedFetch(
   };
 }
 
+function collect(
+  publisher: string,
+  publisherSeriesCode: string,
+  publisherOptions: Record<string, unknown>,
+  toolsFor: (publisher: string) => CollectorTools,
+): Promise<Observation[]> {
+  const collector = collectors[publisher];
+  if (!collector) throw new Error(`No collector for the Publisher ${publisher}.`);
+  return collector.collect({ publisherSeriesCode, publisherOptions }, toolsFor(publisher));
+}
+
+/**
+ * Computes a Series from its inputs' full histories, read tonight. An input
+ * that cannot be read fails the whole check: a value is never computed from
+ * part of its inputs.
+ */
+async function compute(
+  publisherSeriesCode: string,
+  inputs: ComputedInput[],
+  toolsFor: (publisher: string) => CollectorTools,
+): Promise<Observation[]> {
+  const computation = computations[publisherSeriesCode];
+  if (!computation) throw new Error(`No computation for ${publisherSeriesCode}.`);
+  const values: InputValues = {};
+  for (const input of inputs) {
+    try {
+      values[input.role] = await collect(input.publisher, input.code, input.options, toolsFor);
+    } catch (problem) {
+      // The Owner needs to know which input failed; the public reason stays the Publisher's.
+      const message = `Input ${input.role} (${input.code}): ${problem instanceof Error ? problem.message : problem}`;
+      throw problem instanceof PublisherError ? new PublisherError(problem.problem, message) : new Error(message);
+    }
+  }
+  return computation(values);
+}
+
 /** Storing failed after the Publisher answered. */
 class StoringError extends Error {}
 
 /** Checks one Series. A failure is recorded, never thrown, so it cannot stop the others. */
-async function checkSeries(db: SupabaseClient, series: SeriesRow, now: Date, tools: CollectorTools) {
+async function checkSeries(
+  db: SupabaseClient,
+  series: SeriesRow,
+  now: Date,
+  toolsFor: (publisher: string) => CollectorTools,
+) {
   try {
-    const collector = collectors[series.publisher_code];
-    if (!collector) throw new Error(`No collector for the Publisher ${series.publisher_code}.`);
-    const values = await collector.collect(
-      { publisherSeriesCode: series.publisher_series_code, publisherOptions: series.publisher_options },
-      tools,
-    );
+    const values = series.computed_from
+      ? await compute(series.publisher_series_code, series.computed_from, toolsFor)
+      : await collect(series.publisher_code, series.publisher_series_code, series.publisher_options, toolsFor);
     const { error } = await db.rpc("record_successful_check", {
       p_series_id: series.id,
       p_values: values,

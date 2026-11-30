@@ -76,12 +76,10 @@ Deno.test("every FRED, Eurostat and ECB Series is collected; every other Series 
   assertEquals(fred.map((s) => s.publisher_series_code).sort(), [...FRED_CODES].sort());
   assert(fred.every((s) => s.status === "active" && s.wave === 1 && s.region_code === "US"));
   const others = series.filter((s) => s.publisher_code !== "FRED");
-  // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts;
-  // real pay per hour, computed by Spock, comes later (#23).
+  // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts,
+  // real pay per hour (computed by Spock from Eurostat) in real_pay_per_hour_test.ts.
   assert(
-    others.every((s) =>
-      (s.status === "active") === (["EUROSTAT", "ECB"].includes(s.publisher_code) && s.computed_from === null)
-    ),
+    others.every((s) => (s.status === "active") === ["EUROSTAT", "ECB"].includes(s.publisher_code)),
     "Only FRED, Eurostat and the ECB are collected so far",
   );
 
@@ -114,13 +112,15 @@ Deno.test("Series computed by Spock list their inputs, and Series of companies a
 
   const computed = series.filter((s) => s.computed_from !== null).map((s) => s.label);
   assertEquals(computed, [
-    "Real compensation per hour, France",
-    "Real compensation per hour, European Union",
-    "Hyperscaler capital spending (all seven companies)",
-    "Profitability of AI model companies (Anthropic)",
-    "Profitability of AI model companies (CoreWeave)",
+    "Real compensation per hour (computed by Spock), France",
+    "Real compensation per hour (computed by Spock), European Union",
+    "Hyperscaler capital spending (all seven companies, computed by Spock)",
+    "Profitability of AI model companies (Anthropic, computed by Spock)",
+    "Profitability of AI model companies (CoreWeave, computed by Spock)",
   ]);
-  const total = series.find((s) => s.label === "Hyperscaler capital spending (all seven companies)")!;
+  const total = series.find((s) =>
+    s.label === "Hyperscaler capital spending (all seven companies, computed by Spock)"
+  )!;
   assertEquals(total.computed_from.length, 7);
   assertEquals(
     series.filter((s) => s.region_code === null).map((s) => s.label),
@@ -132,11 +132,11 @@ Deno.test("Series computed by Spock list their inputs, and Series of companies a
       "Hyperscaler capital spending (Oracle)",
       "Hyperscaler capital spending (CoreWeave)",
       "Hyperscaler capital spending (Nvidia)",
-      "Hyperscaler capital spending (all seven companies)",
+      "Hyperscaler capital spending (all seven companies, computed by Spock)",
       "Revenue of AI model companies (Anthropic)",
       "Revenue of AI model companies (CoreWeave)",
-      "Profitability of AI model companies (Anthropic)",
-      "Profitability of AI model companies (CoreWeave)",
+      "Profitability of AI model companies (Anthropic, computed by Spock)",
+      "Profitability of AI model companies (CoreWeave, computed by Spock)",
     ],
   );
 });
