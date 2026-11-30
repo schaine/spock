@@ -106,13 +106,18 @@ Deno.test("a Break whose reason Eurostat does not give is minor, so no chart sho
   assertEquals(data.filter((b) => b.importance === "major").length, 0);
 });
 
-/** A FRED Series' Breaks as a Visitor reads them, oldest first: "period importance". */
-async function fredBreaks(code: string): Promise<string[]> {
-  const { data: series, error } = await visitor.from("series").select("id").eq("publisher_code", "FRED")
+/** The id of a FRED Series, found by its Publisher's code, as a Visitor reads it. */
+async function fredSeriesId(code: string): Promise<number> {
+  const { data, error } = await visitor.from("series").select("id").eq("publisher_code", "FRED")
     .eq("publisher_series_code", code).single();
   if (error) throw error;
+  return data.id as number;
+}
+
+/** A FRED Series' Breaks as a Visitor reads them, oldest first: "period importance". */
+async function fredBreaks(code: string): Promise<string[]> {
   const { data, error: breaksError } = await visitor.from("breaks").select("period, importance")
-    .eq("series_id", series.id).order("period");
+    .eq("series_id", await fredSeriesId(code)).order("period");
   if (breaksError) throw breaksError;
   return data.map((b) => `${b.period} ${b.importance}`);
 }
@@ -157,7 +162,7 @@ Deno.test("the US Series carry the changes of method the Census Bureau documents
 });
 
 Deno.test("the BEA Series carry the changes of definition and of key prices that BEA did not carry back", async () => {
-  // Ticket #67: changes of definition from BEA's big revisions (1991 to 2023)
+  // Ticket #67: changes of definition from BEA's comprehensive rewrites of its history (1991 to 2023)
   // that start after a Series' first value, and new price measures for a
   // Series' own product. BEA's other method changes are left out (the Owner,
   // 2026-11-30).
@@ -205,16 +210,14 @@ Deno.test("the BEA Series carry the changes of definition and of key prices that
 
 Deno.test("the first night writes the software investment Break of 2013 in the Update log, in plain words", async () => {
   await resetCollectedData();
-  const { data: series, error } = await visitor.from("series").select("id").eq("publisher_code", "FRED")
-    .eq("publisher_series_code", "B985RA3Q086SBEA").single();
-  if (error) throw error;
+  const seriesId = await fredSeriesId("B985RA3Q086SBEA");
 
   await runNightAt(night("11-29"), { fred: {} });
 
-  const lines = (await seriesChangeLines()).filter((l) => l.series_id === series.id);
+  const lines = (await seriesChangeLines()).filter((l) => l.series_id === seriesId);
   assertEquals(
     lines.map((l) => l.sentence).find((s) => s.includes("2013")),
-    "Break in Business investment in IT equipment and software (software), United States, from 2013 Q1: From this year, BEA counts more kinds of computer workers, such as web developers and database administrators, when it measures the software that businesses write for themselves (its 2023 revision)",
+    "Break in Business investment in IT equipment and software (software), United States, from 2013 Q1: From this year, BEA counts more kinds of computer workers, such as web developers and database administrators, when it measures the software that businesses write for themselves (introduced by BEA in 2023)",
   );
 });
 
