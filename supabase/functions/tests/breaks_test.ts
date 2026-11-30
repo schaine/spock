@@ -1,4 +1,4 @@
-// Breaks (tickets #24 and #65): dates at which a Series changes method, so values
+// Breaks (tickets #24, #65 and #67): dates at which a Series changes method, so values
 // before and after are not strictly comparable. Tested as a whole: nightly
 // runs fed with saved Publisher answers, and what a Visitor reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
@@ -86,8 +86,9 @@ Deno.test("every Break falls inside its Series' history, with values before and 
 
   const { data: breaks, error } = await visitor.from("breaks").select("series_id, period");
   if (error) throw error;
-  // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24) and 28 of FRED's (ticket #65).
-  assertEquals(breaks.length, 57);
+  // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24), 28 of FRED's from the Census
+  // Bureau (ticket #65), and 32 of FRED's from BEA and the Federal Reserve (ticket #67).
+  assertEquals(breaks.length, 89);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
@@ -153,6 +154,75 @@ Deno.test("the US Series carry the changes of method the Census Bureau documents
     "2020-01-01 minor",
     "2024-01-01 minor",
   ]);
+});
+
+Deno.test("the BEA Series carry the changes of definition and of key prices that BEA did not carry back", async () => {
+  // Ticket #67: changes of definition from BEA's big revisions (1991 to 2023)
+  // that start after a Series' first value, and new price measures for a
+  // Series' own product. BEA's other method changes are left out (the Owner,
+  // 2026-11-30).
+  assertEquals(await fredBreaks("DSPIC96"), [
+    "1971-01-01 major", // disasters (2009 revision)
+    "1973-01-01 minor", // state and local taxes and benefit programs (1999)
+    "1976-01-01 minor", // insurance by government enterprises (2009)
+    "1979-01-01 minor", // mutual funds (2023)
+    "1987-01-01 minor", // software originals become research and development (2018)
+    "1991-01-01 minor", // farm inventories (2003)
+    "1998-01-01 major", // federal mass transit benefits (2003)
+    "2002-01-01 major", // dividends of real estate investment trusts (2023)
+    "2007-01-01 minor", // return on capital in own-account software and research (2018)
+  ]);
+  assertEquals(await fredBreaks("PSAVERT"), [
+    "1971-01-01 minor",
+    "1973-01-01 major",
+    "1976-01-01 minor",
+    "1979-01-01 major",
+    "1987-01-01 major",
+    "1990-01-01 minor", // Indian tribal governments (2003)
+    "1991-01-01 major",
+    "1998-01-01 major",
+    "2002-01-01 major",
+    "2007-01-01 minor",
+  ]);
+  assertEquals(await fredBreaks("PCECC96"), [
+    "1959-01-01 minor", // services of mutual funds and securities dealers (1991 and 1999)
+    "1973-01-01 minor",
+    "1990-01-01 minor",
+  ]);
+  assertEquals(await fredBreaks("PCEC96"), []);
+  // Information processing equipment: medical scanners and mobile phones.
+  assertEquals(await fredBreaks("Y034RA3Q086SBEA"), ["2002-01-01 major", "2014-01-01 major", "2018-01-01 major"]);
+  // Software.
+  assertEquals(await fredBreaks("B985RA3Q086SBEA"), [
+    "1987-01-01 minor",
+    "1997-01-01 major",
+    "2007-01-01 major",
+    "2013-01-01 major",
+  ]);
+  // Information industry: cloud computing prices.
+  assertEquals(await fredBreaks("RVAI"), ["2016-01-01 minor"]);
+});
+
+Deno.test("the first night writes the software investment Break of 2013 in the Update log, in plain words", async () => {
+  await resetCollectedData();
+  const { data: series, error } = await visitor.from("series").select("id").eq("publisher_code", "FRED")
+    .eq("publisher_series_code", "B985RA3Q086SBEA").single();
+  if (error) throw error;
+
+  await runNightAt(night("11-29"), { fred: {} });
+
+  const lines = (await seriesChangeLines()).filter((l) => l.series_id === series.id);
+  assertEquals(
+    lines.map((l) => l.sentence).find((s) => s.includes("2013")),
+    "Break in Business investment in IT equipment and software (software), United States, from 2013 Q1: From this year, BEA counts more kinds of computer workers, such as web developers and database administrators, when it measures the software that businesses write for themselves (its 2023 revision)",
+  );
+});
+
+Deno.test("the Federal Reserve's Series carry its changes of reporting forms and of survey panel", async () => {
+  // Ticket #67. All banks moved to new Call Report forms in March 2001.
+  assertEquals(await fredBreaks("DRCCLACBS"), ["2001-01-01 major"]);
+  // The lending survey's panel grew by 20 smaller banks; the July 2012 survey was the first after it.
+  assertEquals(await fredBreaks("DRTSCILM"), ["2012-07-01 minor"]);
 });
 
 Deno.test("the first night writes the US unemployment rate's Break in the Update log, in plain words", async () => {
