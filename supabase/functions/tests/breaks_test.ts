@@ -1,4 +1,4 @@
-// Breaks (ticket #24): dates at which a Series changes method, so values
+// Breaks (tickets #24 and #65): dates at which a Series changes method, so values
 // before and after are not strictly comparable. Tested as a whole: nightly
 // runs fed with saved Publisher answers, and what a Visitor reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
@@ -9,6 +9,7 @@ import {
   night,
   resetCollectedData,
   runNightAt,
+  unrateSeriesId,
   visitor,
 } from "./harness.ts";
 
@@ -85,8 +86,8 @@ Deno.test("every Break falls inside its Series' history, with values before and 
 
   const { data: breaks, error } = await visitor.from("breaks").select("series_id, period");
   if (error) throw error;
-  // The known Breaks of the collected Series (ticket #24), all of them Eurostat's.
-  assertEquals(breaks.length, 29);
+  // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24) and 28 of FRED's (ticket #65).
+  assertEquals(breaks.length, 57);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
@@ -102,4 +103,66 @@ Deno.test("a Break whose reason Eurostat does not give is minor, so no chart sho
   if (error) throw error;
   assertEquals(data.length, 12);
   assertEquals(data.filter((b) => b.importance === "major").length, 0);
+});
+
+/** A FRED Series' Breaks as a Visitor reads them, oldest first: "period importance". */
+async function fredBreaks(code: string): Promise<string[]> {
+  const { data: series, error } = await visitor.from("series").select("id").eq("publisher_code", "FRED")
+    .eq("publisher_series_code", code).single();
+  if (error) throw error;
+  const { data, error: breaksError } = await visitor.from("breaks").select("period, importance")
+    .eq("series_id", series.id).order("period");
+  if (breaksError) throw breaksError;
+  return data.map((b) => `${b.period} ${b.importance}`);
+}
+
+Deno.test("the US Series carry the changes of method the Census Bureau documents, labelled by the size of their step", async () => {
+  // The 1994 redesign of the Current Population Survey, and the population
+  // revisions the survey's technical paper 77 dates (ticket #65).
+  assertEquals(await fredBreaks("UNRATE"), ["1994-01-01 minor"]);
+  assertEquals(await fredBreaks("LNS14024887"), ["1994-01-01 major"]);
+  assertEquals(await fredBreaks("UNEMPLOY"), [
+    "1994-01-01 minor",
+    "1997-01-01 minor",
+    "1999-01-01 minor",
+    "2003-01-01 minor",
+    "2004-01-01 minor",
+    "2012-01-01 major",
+  ]);
+  // A new industry classification, earlier figures not revised.
+  assertEquals(await fredBreaks("LNU04032237"), ["2009-01-01 minor"]);
+  // The footnotes of the Census Bureau's table H-4 that change how income is collected or weighted.
+  assertEquals(await fredBreaks("GINIALLRH"), [
+    "1971-01-01 minor",
+    "1972-01-01 minor",
+    "1974-01-01 minor",
+    "1979-01-01 minor",
+    "1984-01-01 minor",
+    "1985-01-01 minor",
+    "1987-01-01 minor",
+    "1992-01-01 minor",
+    "1993-01-01 major",
+    "1994-01-01 minor",
+    "1995-01-01 major",
+    "1999-01-01 minor",
+    "2000-01-01 minor",
+    "2009-01-01 minor",
+    "2010-01-01 minor",
+    "2013-01-01 minor",
+    "2017-01-01 major",
+    "2020-01-01 minor",
+    "2024-01-01 minor",
+  ]);
+});
+
+Deno.test("the first night writes the US unemployment rate's Break in the Update log, in plain words", async () => {
+  await resetCollectedData();
+  const seriesId = await unrateSeriesId();
+
+  await runNightAt(night("11-29"), { fred: {} });
+
+  const lines = (await seriesChangeLines()).filter((l) => l.series_id === seriesId);
+  assertEquals(lines.map((l) => l.sentence), [
+    "Break in Unemployment rate, United States, from January 1994: From this month, the survey asks its questions with a new computer-based questionnaire and tighter definitions (the 1994 redesign of the Current Population Survey)",
+  ]);
 });
