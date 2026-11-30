@@ -31,7 +31,9 @@ async function eurostatSeries() {
 /** Each Eurostat Series' Update log sentences, by the name of its saved answer. */
 async function sentencesByAnswer() {
   const answers = new Map((await eurostatSeries()).map((s) => [s.id, s.answer]));
-  const { data, error } = await visitor.from("update_log").select("sentence, series_id").order("id");
+  // Break lines have their own tests (breaks_test.ts).
+  const { data, error } = await visitor.from("update_log").select("sentence, series_id").is("details->break_id", null)
+    .order("id");
   if (error) throw error;
   const lines: Record<string, string[]> = {};
   for (const line of data) {
