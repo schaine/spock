@@ -17,7 +17,7 @@ program but no contact email: the Owner's email must never be written in this re
 
 What they hold, and what the collector must handle:
 
-- Each filing repeats earlier periods, sometimes with a restated figure (Meta's 2021 Q1: 4,272 million dollars filed
+- Each filing repeats earlier periods, sometimes with a revised figure (Meta's 2021 Q1: 4,272 million dollars filed
   in 2021, 4,303 in 2022) or rounded differently (CoreWeave's 2025 figures, to the thousand in 2025 and to the million
   in 2026). The latest filed counts.
 - Some companies file the quarter alone (Microsoft, Amazon, Oracle's first quarter), others only the year so far

@@ -88,7 +88,7 @@ Deno.test("a quarter filed only within the year so far is worked out by subtract
   assertEquals(values.Nvidia["2022-07-01"], undefined);
 });
 
-Deno.test("a company's restated figure replaces the one it first filed", async () => {
+Deno.test("a company's revised figure replaces the one it first filed", async () => {
   await resetCollectedData();
 
   await runNightAt(night("12-01"), { fred: {}, sec: SEC_FULL_HISTORIES });
@@ -201,7 +201,7 @@ Deno.test("without the contact email setting, nothing is sent to the SEC and the
   });
 });
 
-Deno.test("when the SEC refuses a request, the Owner's error names the company but never the contact email", async () => {
+Deno.test("when the SEC refuses a request, the Owner's error names the company's CIK but never the contact email", async () => {
   await resetCollectedData();
 
   await runNightAt(night("12-01"), {

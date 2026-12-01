@@ -30,7 +30,7 @@ export const secCollector: Collector = {
     if (typeof cik !== "string" || !/^\d{1,10}$/.test(cik)) {
       throw new Error(`The SEC Series ${tag} has no CIK in its options.`);
     }
-    const company = `CIK ${cik}`;
+    const cikLabel = `CIK ${cik}`;
     const url = `${CONCEPT_URL}CIK${cik.padStart(10, "0")}/us-gaap/${encodeURIComponent(tag)}.json`;
 
     let response: Response;
@@ -39,7 +39,7 @@ export const secCollector: Collector = {
     } catch (error) {
       throw new PublisherError(
         { kind: "publisher_unreachable" },
-        `The SEC could not be reached for ${tag} of ${company}: ${error instanceof Error ? error.message : error}`,
+        `The SEC could not be reached for ${tag} of ${cikLabel}: ${error instanceof Error ? error.message : error}`,
       );
     }
     const text = await response.text();
@@ -48,14 +48,14 @@ export const secCollector: Collector = {
       // a program that does not say who it is.
       throw new PublisherError(
         { kind: "publisher_answered", status: response.status },
-        `The SEC answered ${response.status} for ${tag} of ${company}: ${text.slice(0, 300)}`,
+        `The SEC answered ${response.status} for ${tag} of ${cikLabel}: ${text.slice(0, 300)}`,
       );
     }
     const observations = readAnswer(text);
     if (typeof observations === "string") {
       throw new PublisherError(
         { kind: "unexpected_answer" },
-        `The SEC's answer for ${tag} of ${company} ${observations}.`,
+        `The SEC's answer for ${tag} of ${cikLabel} ${observations}.`,
       );
     }
     return observations;
@@ -94,8 +94,8 @@ const isAQuarter = (days: number) => days >= 80 && days <= 100;
  * nine months). A quarter that can be neither read nor worked out is left out.
  */
 function quarters(facts: Fact[]): Observation[] | string {
-  // Every filing repeats earlier periods: the latest filed is the company's
-  // latest figure, restatements included.
+  // Every filing repeats earlier periods, sometimes revised: the latest
+  // filed is the company's latest figure.
   const latest = new Map<string, Fact>();
   for (const fact of facts) {
     const key = `${fact.start}/${fact.end}`;

@@ -4,11 +4,18 @@
 
 -- 1. The total's inputs say which company each is, so the computation never
 --    depends on the order of the list.
+--    Each company is found by its CIK (docs/research/starter-indicators.md).
 update public.series t set computed_from = (
-  select jsonb_agg(i || jsonb_build_object('role', lower(c.name)) order by k)
+  select jsonb_agg(i || jsonb_build_object('role', case i -> 'options' ->> 'cik'
+      when '789019' then 'microsoft'
+      when '1652044' then 'alphabet'
+      when '1018724' then 'amazon'
+      when '1326801' then 'meta'
+      when '1341439' then 'oracle'
+      when '1769628' then 'coreweave'
+      when '1045810' then 'nvidia'
+    end) order by k)
   from jsonb_array_elements(t.computed_from) with ordinality as e (i, k)
-  join public.series c on c.publisher_code = i ->> 'publisher' and c.publisher_series_code = i ->> 'code'
-    and c.publisher_options = i -> 'options'
 )
 where t.indicator_number = 20 and t.publisher_series_code = 'hyperscaler_total';
 

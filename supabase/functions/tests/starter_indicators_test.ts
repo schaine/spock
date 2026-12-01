@@ -6,7 +6,9 @@ import { FRED_FULL_HISTORIES, night, resetCollectedData, runNightAt, type SavedA
 async function listedSeries() {
   const { data, error } = await visitor
     .from("series")
-    .select("id, publisher_code, publisher_series_code, region_code, label, wave, status, computed_from")
+    .select(
+      "id, indicator_number, publisher_code, publisher_series_code, region_code, label, wave, status, computed_from",
+    )
     .order("id");
   if (error) throw error;
   return data;
@@ -84,8 +86,7 @@ Deno.test("every FRED, Eurostat and ECB Series and hyperscaler capital spending 
   // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts,
   // real pay per hour (computed by Spock from Eurostat) in real_pay_per_hour_test.ts,
   // hyperscaler capital spending (SEC) in hyperscaler_capital_spending_test.ts.
-  const hyperscaler = (s: { publisher_code: string; label: string }) =>
-    s.publisher_code === "SEC" && s.label.startsWith("Hyperscaler capital spending");
+  const hyperscaler = (s: { indicator_number: number }) => s.indicator_number === 20;
   assert(
     others.every((s) => (s.status === "active") === (["EUROSTAT", "ECB"].includes(s.publisher_code) || hyperscaler(s))),
     "Only FRED, Eurostat, the ECB and hyperscaler capital spending are collected so far",
