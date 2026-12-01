@@ -1,4 +1,4 @@
-// Breaks (tickets #24, #65 and #67): dates at which a Series changes method, so values
+// Breaks (tickets #24, #65, #67 and #69): dates at which a Series changes method, so values
 // before and after are not strictly comparable. Tested as a whole: nightly
 // runs fed with saved Publisher answers, and what a Visitor reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
@@ -87,8 +87,9 @@ Deno.test("every Break falls inside its Series' history, with values before and 
   const { data: breaks, error } = await visitor.from("breaks").select("series_id, period");
   if (error) throw error;
   // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24), 28 of FRED's from the Census
-  // Bureau (ticket #65), and 32 of FRED's from BEA and the Federal Reserve (ticket #67).
-  assertEquals(breaks.length, 89);
+  // Bureau (ticket #65), 32 of FRED's from BEA and the Federal Reserve (ticket #67), and 26 of FRED's
+  // from BLS (ticket #69).
+  assertEquals(breaks.length, 115);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
@@ -127,14 +128,7 @@ Deno.test("the US Series carry the changes of method the Census Bureau documents
   // revisions the survey's technical paper 77 dates (ticket #65).
   assertEquals(await fredBreaks("UNRATE"), ["1994-01-01 minor"]);
   assertEquals(await fredBreaks("LNS14024887"), ["1994-01-01 major"]);
-  assertEquals(await fredBreaks("UNEMPLOY"), [
-    "1994-01-01 minor",
-    "1997-01-01 minor",
-    "1999-01-01 minor",
-    "2003-01-01 minor",
-    "2004-01-01 minor",
-    "2012-01-01 major",
-  ]);
+  // UNEMPLOY's Breaks, with BLS's yearly ones (ticket #69), are checked in the BLS test below.
   // A new industry classification, earlier figures not revised.
   assertEquals(await fredBreaks("LNU04032237"), ["2009-01-01 minor"]);
   // The footnotes of the Census Bureau's table H-4 that change how income is collected or weighted.
@@ -226,6 +220,48 @@ Deno.test("the Federal Reserve's Series carry its changes of reporting forms and
   assertEquals(await fredBreaks("DRCCLACBS"), ["2001-01-01 major"]);
   // The lending survey's panel grew by 20 smaller banks; the July 2012 survey was the first after it.
   assertEquals(await fredBreaks("DRTSCILM"), ["2012-07-01 minor"]);
+});
+
+Deno.test("the BLS Series carry the yearly population updates and the changes of method BLS did not carry back", async () => {
+  // Ticket #65's Breaks of the number of unemployed people, then BLS's January population updates from 2005
+  // on (ticket #69), each labelled by the size of that month's step.
+  assertEquals(await fredBreaks("UNEMPLOY"), [
+    "1994-01-01 minor",
+    "1997-01-01 minor",
+    "1999-01-01 minor",
+    "2003-01-01 minor",
+    "2004-01-01 minor",
+    "2005-01-01 minor",
+    "2006-01-01 minor",
+    "2007-01-01 major",
+    "2008-01-01 minor",
+    "2009-01-01 major",
+    "2010-01-01 minor",
+    "2011-01-01 major",
+    "2012-01-01 major",
+    "2013-01-01 minor",
+    "2014-01-01 minor",
+    "2015-01-01 minor",
+    "2016-01-01 major",
+    "2017-01-01 minor",
+    "2018-01-01 minor",
+    "2019-01-01 minor",
+    "2020-01-01 minor",
+    "2021-01-01 major",
+    "2022-01-01 minor",
+    "2023-01-01 minor",
+    "2024-01-01 minor",
+    "2025-01-01 minor",
+    "2026-01-01 minor",
+  ]);
+  // Productivity and costs: hours worked converted from hours paid with new ratios (1989), then measured from
+  // all employees' hours (2006); real pay deflated with the research consumer price index from 1978.
+  assertEquals(await fredBreaks("OPHNFB"), ["1989-01-01 minor", "2006-04-01 minor"]);
+  assertEquals(await fredBreaks("COMPRNFB"), ["1978-01-01 major", "1989-01-01 minor", "2006-04-01 major"]);
+  // BLS carried every other change back over these Series' whole history.
+  for (const code of ["PAYEMS", "USINFO", "CES6054000001", "CES6054150001", "JTSJOL", "JTU5100JOL", "PRS85006173"]) {
+    assertEquals(await fredBreaks(code), [], code);
+  }
 });
 
 Deno.test("the first night writes the US unemployment rate's Break in the Update log, in plain words", async () => {
