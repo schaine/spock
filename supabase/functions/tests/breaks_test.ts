@@ -224,7 +224,8 @@ Deno.test("the Federal Reserve's Series carry its changes of reporting forms and
 
 Deno.test("the BLS Series carry the yearly population updates and the changes of method BLS did not carry back", async () => {
   // Ticket #65's Breaks of the number of unemployed people, then BLS's January population updates from 2005
-  // on (ticket #69), each labelled by the size of that month's step.
+  // on (ticket #69). From 2005, and for 2012, they are labelled by BLS's measured effect on the number of
+  // unemployed people, never more than 105,000 against a usual move of 119,500 (ADR 0006).
   assertEquals(await fredBreaks("UNEMPLOY"), [
     "1994-01-01 minor",
     "1997-01-01 minor",
@@ -233,21 +234,21 @@ Deno.test("the BLS Series carry the yearly population updates and the changes of
     "2004-01-01 minor",
     "2005-01-01 minor",
     "2006-01-01 minor",
-    "2007-01-01 major",
+    "2007-01-01 minor",
     "2008-01-01 minor",
-    "2009-01-01 major",
+    "2009-01-01 minor",
     "2010-01-01 minor",
-    "2011-01-01 major",
-    "2012-01-01 major",
+    "2011-01-01 minor",
+    "2012-01-01 minor",
     "2013-01-01 minor",
     "2014-01-01 minor",
     "2015-01-01 minor",
-    "2016-01-01 major",
+    "2016-01-01 minor",
     "2017-01-01 minor",
     "2018-01-01 minor",
     "2019-01-01 minor",
     "2020-01-01 minor",
-    "2021-01-01 major",
+    "2021-01-01 minor",
     "2022-01-01 minor",
     "2023-01-01 minor",
     "2024-01-01 minor",
