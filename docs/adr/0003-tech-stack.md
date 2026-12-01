@@ -46,7 +46,7 @@ one place.
 - **Daily data collection** is a Supabase Cron job calling an Edge Function, not a Cloudflare Cron Trigger. Cloudflare's free plan allows 10 ms of CPU time per run; a Supabase Edge Function allows 2 s, which large statistical files need.
 - **Cloudflare Workers Free plan at launch.** The free plan allows 10 ms of CPU time per request, and Cloudflare's docs say server-rendered pages often use 10 to 20 ms. Pages therefore send data and let the browser draw charts, keeping server work small. If requests fail on that limit, the Owner moves to Workers Paid ($5 per month), which the Owner accepted in advance.
 - **Supabase Free plan.** A free project is paused after a week of low database activity; the daily data collection is expected to keep it active.
-- **Designs** come from Claude Design through its handoff bundle to Claude Code.
+- **Designs**: screens are built directly in code from the spec and the design system in `design-system/` (exported from Claude Design, PR #73), without mockups. Each pull request that changes a screen shows computer and phone screenshots, and a preview link once one exists, so the Owner judges the look before merging. Changed by the Owner on 2026-11-30; this line first said designs came from Claude Design through its handoff bundle to Claude Code.
 
 ## Considered options
 
