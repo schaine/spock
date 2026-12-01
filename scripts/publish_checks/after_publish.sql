@@ -1,7 +1,8 @@
 -- Fails the publish run if what the migrations should have created is not
 -- in the Spock project: the collection tables, the 26 Indicators, the 25
--- FRED, 72 Eurostat and 5 ECB Series collected every night, the two industries
--- and the two Cron jobs of the nightly collection.
+-- FRED, 72 Eurostat, 5 ECB and 8 SEC Series collected every night (the
+-- seven hyperscalers and their total), the two industries, the hyperscaler
+-- quarters' status and the two Cron jobs of the nightly collection.
 do $$
 declare
   missing text[] := '{}';
@@ -16,6 +17,9 @@ begin
       missing := missing || ('table ' || table_name);
     end if;
   end loop;
+  if to_regclass('public.hyperscaler_quarters') is null then
+    missing := missing || 'view hyperscaler_quarters'::text;
+  end if;
 
   -- Nested: Postgres reads the whole condition at once, so the table must
   -- be known to exist before the second test mentions it.
@@ -34,6 +38,10 @@ begin
     end if;
     if (select count(*) from public.series where publisher_code = 'ECB' and status = 'active') <> 5 then
       missing := missing || 'some of the 5 ECB Series'::text;
+    end if;
+    if (select count(*) from public.series where publisher_code = 'SEC' and indicator_number = 20 and status = 'active')
+      <> 8 then
+      missing := missing || 'some of the 8 SEC Series of hyperscaler capital spending'::text;
     end if;
   end if;
 

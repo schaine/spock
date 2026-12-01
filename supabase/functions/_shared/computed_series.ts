@@ -32,6 +32,19 @@ export const computations: Record<string, (inputs: InputValues) => Observation[]
       ([compensation, hours, currentPrices, constantPrices]) =>
         Math.round((compensation * 1e6) / (hours * 1e3) / (currentPrices / constantPrices) * 100) / 100,
     ),
+  /**
+   * Indicator 20: the seven hyperscalers' capital spending added up, in
+   * million dollars. A quarter appears only once all seven have reported
+   * (decision 24), so the total never seems to drop because a company is
+   * late. Rounded to the dollar, which keeps the sum's floating-point
+   * leftovers from showing as Revisions.
+   */
+  hyperscaler_total: (inputs) =>
+    combine(
+      inputs,
+      ["microsoft", "alphabet", "amazon", "meta", "oracle", "coreweave", "nvidia"],
+      (companies) => Math.round(companies.reduce((sum, value) => sum + value, 0) * 1e6) / 1e6,
+    ),
 };
 
 /**
