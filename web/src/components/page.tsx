@@ -9,14 +9,3 @@ export function Page({ title, children }: { title: string; children?: ReactNode 
     </main>
   );
 }
-
-export function TextLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="text-tertiary-ink underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      {children}
-    </a>
-  );
-}

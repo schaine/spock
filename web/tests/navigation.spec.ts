@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the navigation bar shows Data and Sources and marks the current page", async ({ page }) => {
+test("the navigation dock shows Data and Sources and marks the current page", async ({ page }) => {
   await page.goto("/data");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
@@ -21,5 +21,5 @@ test("Spock opens on the Data page, titled Data", async ({ page }) => {
 
 test("there is no footer", async ({ page }) => {
   await page.goto("/sources");
-  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
 });
