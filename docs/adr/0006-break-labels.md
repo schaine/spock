@@ -1,8 +1,8 @@
-# A Break is labelled by the Publisher's measured effect when there is one, otherwise by the step at its date
+# A Break is labelled by the effect its maker measured when there is one, otherwise by the step at its date
 
-Each Break is labelled **major** or **minor**, so a chart reader is warned when a jump at the date of a change of method could be taken for a real change. When the Publisher measures the effect of the change itself, the label compares that effect with the Series' usual move (the median move from one period to the next): major when the effect is at least twice the usual move. Otherwise, the label compares the step in the Series at the Break's date with the usual move, by the same threshold. A Break whose reason the Publisher does not give is always minor.
+Each Break is labelled **major** or **minor**, so a Visitor is warned when a jump at the date of a change of method could be taken for a real change. When the body that makes the Series (such as BLS, behind FRED) measures the effect of the change itself, the label compares that effect with the Series' usual move (the median move from one period to the next): major when the effect is at least twice the usual move. Otherwise, the label compares the step in the Series at the Break's date with the usual move, by the same threshold. A Break whose reason is not given is always minor.
 
-We chose this because the step at a date mixes the change of method with the economy. In January 2009, the number of unemployed people rose by 772,000 while BLS measured the effect of its population update at −42,000. Labelling that Break by the step called it major and told readers to distrust a jump that was real.
+We chose this because the step at a date mixes the change of method with the economy. In January 2009, the number of unemployed people rose by 772,000 while BLS measured the effect of its population update at −42,000. Labelling that Break by the step called it major and told Visitors to distrust a jump that was real.
 
 Approved by the Owner, `schaine`, on 2026-12-01 (ticket #69).
 

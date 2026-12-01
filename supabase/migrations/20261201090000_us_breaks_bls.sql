@@ -13,8 +13,8 @@
 -- Jobs (CES) and job openings (JOLTS) have none: BLS carries its yearly
 -- benchmarks and its industry reclassifications back over the whole history.
 -- A Series is found by its Publisher's code, because ids differ between
--- databases. Label (ADR 0006): "major" when the Publisher's measured effect
--- of the change, or the step at the Break when the Publisher measures none,
+-- databases. Label (ADR 0006): "major" when BLS's measured effect of the
+-- change, or the step at the Break when BLS measures none,
 -- is at least twice the Series' usual move from one period to the next (the
 -- median); "minor" otherwise. A Break on a Series' first value is left out.
 with explanations (key, explanation) as (values
@@ -86,8 +86,11 @@ join public.series s on s.publisher_code = 'FRED' and s.publisher_series_code = 
 -- major by its step (13093 → 12797, 2.5×): BLS measured the effect of the
 -- Census 2010 population estimates at 42,000 more unemployed people (0.4×),
 -- in the Employment Situation release of 3 February 2012.
+-- Its explanation gains that effect, as the yearly Breaks above carry theirs,
+-- so a Visitor sees why it is minor.
 update public.breaks b
-set importance = 'minor'
+set importance = 'minor',
+  explanation = 'From this month, the survey''s figures are weighted to population estimates based on the 2010 Census; earlier figures were not recomputed (BLS: 42,000 more unemployed people)'
 from public.series s
 where b.series_id = s.id
   and s.publisher_code = 'FRED' and s.publisher_series_code = 'UNEMPLOY'
