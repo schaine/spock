@@ -1,9 +1,10 @@
-/* Spock — Tailwind CSS 4 + shadcn/ui theme. Copy into the app's CSS entry file
-   (e.g. src/styles/app.css). Load the fonts in the document <head>:
+/* Spock — Tailwind CSS 4 + shadcn/ui theme. The web app imports this file
+   (web/src/styles/app.css) after `@import "tailwindcss";`, so there is one
+   copy only. Change it together with tokens.json. Fonts load in the document
+   <head> (web/src/routes/__root.tsx):
    <link rel="preconnect" href="https://fonts.googleapis.com">
    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Urbanist:wght@300;500;600&display=swap">
 */
-@import "tailwindcss";
 
 @theme {
   /* Neutrals: cool greys on the cyan's hue (195°), lightest to darkest */

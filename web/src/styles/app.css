@@ -1,0 +1,7 @@
+/* The design system's theme is imported, not copied, so the two cannot drift
+   apart (#74). Tailwind is imported here because only the web app has it
+   installed. */
+@import "tailwindcss";
+@import "../../../design-system/code/app.css";
+
+@source "../";

@@ -12,4 +12,4 @@ The headline card for one Watched relationship: its question, its Divergence or 
 - Optional Flag banner.
 - Chart: headline Indicator `black` 2 px, second `grey` 2 px, the gap filled `gap-wash`; end dots and end labels; dashed gridlines; episode bands.
 - Footer: `CollapsibleTrigger` as a secondary cta ("Show supporting Indicators" / "Hide supporting Indicators", `showIcon={false}`), source line. `CollapsibleContent` holds supporting Chart cards in a 2-column grid.
-- Data-coverage notice and, for FRED data, the attribution at the bottom.
+- Data-coverage notice. No FRED attribution: it sits at the top of the Sources page.

@@ -1,19 +1,18 @@
 # Navigation dock
 
-The floating pill at the bottom centre of every page: wordmark, the dashboards, the period, and for the Owner, Insights and the account.
+The floating pill at the bottom centre of every page: wordmark, the pages (the dashboards and Sources), and for the Owner, Insights and the account. No period selector: Region and period sit at the top of the Data dashboard.
 
-**Base:** shadcn `NavigationMenu` (`NavigationMenuList`, `NavigationMenuLink`) plus a `Popover` for the period.
+**Base:** shadcn `NavigationMenu` (`NavigationMenuList`, `NavigationMenuItem`, `NavigationMenuLink`), in `web/src/components/ui/navigation-menu.tsx`.
 
 **Placement:** `fixed bottom-6 left-1/2 -translate-x-1/2 z-50` (`dock-offset` 24 px). Pages get `pb-32` so the last card is never hidden behind it.
 
 **Style:** `inline-flex items-center gap-1.5 h-15 px-2.5 rounded-full bg-card shadow-overlay`.
 
 - Wordmark "Spock" `font-display` 24 px, 600.
-- Items: Phosphor regular icon 20 px + label, `h-11 px-3.5 rounded-full text-label-1 text-muted-foreground hover:bg-muted hover:text-foreground`; current page `bg-muted text-foreground` with `aria-current="page"`. Signals = `Pulse`, Data = `Table`, Insights = `Notepad`.
+- Items: Phosphor regular icon 20 px + label, `h-11 px-3.5 rounded-full text-label-1 text-muted-foreground hover:bg-muted hover:text-foreground`; current page `bg-muted text-foreground` with `aria-current="page"`. Signals = `Pulse`, Data = `Table`, Sources = `BookOpenText`, Insights = `Notepad`.
 - Groups separated by `w-px h-6 bg-hairline`.
-- Period selector: `CalendarBlank` + "Since 1995" + `CaretDown`, opens the period choices.
 - Owner only: a 44 px `rounded-full bg-black text-white` avatar with initials, `aria-label="Account"`.
 
-**Visitor vs Owner:** Visitors see Signals, Data and the period. The login is never linked for Visitors; the Owner reaches it by URL.
+**Visitor vs Owner:** Visitors see Signals, Data and Sources (Signals joins when its dashboard is built, #60). The login is never linked for Visitors; the Owner reaches it by URL.
 
 **Under 640 px:** labels hide, icons stay (each with `aria-label`); the dock spans the width minus 16 px margins.

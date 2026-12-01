@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+
+test("the navigation bar shows Data and Sources and marks the current page", async ({ page }) => {
+  await page.goto("/data");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Sources" })).not.toHaveAttribute("aria-current");
+
+  await nav.getByRole("link", { name: "Sources" }).click();
+  await expect(page).toHaveURL("/sources");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sources");
+  await expect(nav.getByRole("link", { name: "Sources" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Data" })).not.toHaveAttribute("aria-current");
+});
+
+test("Spock opens on the Data page, titled Data", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL("/data");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Data");
+});
+
+test("there is no footer", async ({ page }) => {
+  await page.goto("/sources");
+  await expect(page.locator("footer")).toHaveCount(0);
+});

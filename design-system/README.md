@@ -8,8 +8,8 @@ Two public screens: the **Signals dashboard** (main; nine Watched relationships 
 
 Stack: React 19 + TanStack Start, Tailwind CSS 4, shadcn/ui (fully restyled, same component API), TanStack React Charts.
 
-1. Copy `code/app.css` into the app's CSS entry file. It holds the Tailwind 4 `@theme` tokens, the shadcn/ui `:root` slots and the `@theme inline` mapping. It is the code twin of `tokens.json`; change both together.
-2. Load the fonts from Google Fonts in the root route's `<head>`: Newsreader (optical size, 400 and 600) and Urbanist (300 and 500). There are no font files to ship.
+1. The web app's CSS entry file (`web/src/styles/app.css`) imports `code/app.css` right after `@import "tailwindcss";`, so there is one copy only. It holds the Tailwind 4 `@theme` tokens, the shadcn/ui `:root` slots and the `@theme inline` mapping. It is the code twin of `tokens.json`; change both together.
+2. The fonts load from Google Fonts in the root route's `<head>` (`web/src/routes/__root.tsx`): Newsreader (optical size, 400 and 600) and Urbanist (300, 500 and 600). There are no font files to ship.
 3. Install shadcn/ui components as usual, then restyle them with the classes in each component's guidelines (`components/<Name>/README.md`). Keep shadcn's props and slot names; do not invent a new API.
 4. Never write a hex value in a component. Use the Tailwind classes the tokens generate: `bg-background`, `bg-card`, `bg-chip`, `text-muted-foreground`, `bg-accent`, `text-tertiary-ink`, `font-display text-heading-2`, `text-label-2`, `rounded-lg`, `shadow-card`, `shadow-overlay`.
 5. Charts read `--color-series-us|fr|eu|highlight`, `--color-heat-1…5` and `--color-episode` from CSS (`getComputedStyle(document.documentElement)`), so a token change restyles them. Rules in **Data visualisation**.
@@ -24,7 +24,7 @@ The previews in this system are plain HTML renderings for reference. Build the r
 - **Frequencies:** Monthly · Quarterly · Yearly, capitalised, separated by middle dots, in `label-2`.
 - **Sources** under every chart in `label-2`, muted: "Source: FRED / BLS", "Source: Eurostat". Values Spock derives say "Computed by Spock".
 - **Missing data is labelled, not hidden:** "Data coverage · Yearly data only · from 2010".
-- **FRED attribution**, required on any page or section showing FRED data, in `label-2` at the bottom: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
+- **FRED attribution** sits at the top of the Sources page, with a link to FRED's terms of use and to Spock's Terms page: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." No page has a footer or a FRED line at the bottom (Owner, 2026-12-01).
 - Interpretation belongs only in an Insight, written by the Owner.
 
 ## Visual foundations
@@ -39,7 +39,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 **Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
 
-**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar.
+**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard.
 
 **Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls; filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px.
 
@@ -47,7 +47,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 ## Iconography
 
-Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); regular 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `Notepad` Insights, `CalendarBlank` period). No emoji, no warning icons, and the Flag banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size.
+Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); regular 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `BookOpenText` Sources, `Notepad` Insights). No emoji, no warning icons, and the Flag banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size.
 
 ## Components
 

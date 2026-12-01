@@ -36,6 +36,21 @@ one place.
 | Edge Function key check | `@supabase/server` | 1.9.2 |
 | Test database cleanup | `postgres` (npm) | 4.1.1 |
 
+### Versions added with the web app (2026-12-01, ticket #75)
+
+Latest stable releases on npm that day, pinned in `web/package.json`. Small
+choices under `docs/agents/decisions.md` section 4.
+
+| Part | Choice | Version |
+| --- | --- | --- |
+| Framework (replace the line above) | TanStack Start, TanStack Router, Vite | 1.170.0, 1.170.46, 8.4.0 |
+| Vite's React plugin | `@vitejs/plugin-react` | 6.3.0 |
+| Tailwind CSS in Vite | `@tailwindcss/vite` | 4.3.5 |
+| shadcn/ui parts | `radix-ui`, `clsx`, `tailwind-merge` | 1.8.1, 2.1.1, 3.7.2 |
+| Icons (design system) | `@phosphor-icons/react` | 2.1.10 |
+| Browser test tool | Playwright (`@playwright/test`), Chromium | 1.65.1 |
+| Node.js in CI | Node.js | 22 |
+
 ## Where data is stored
 
 - Supabase project in the **West EU (Ireland)** region, `eu-west-1`, in the Owner's `sch-design` organization. It holds Indicators, Flags and Insights. The only personal data is the Owner's own login: Visitors have no accounts. Corrected on 2026-11-28: this line first said Paris (`eu-west-3`), but the project's settings show Ireland. Both are in the European Union, so the data-location rule holds.

@@ -62,3 +62,21 @@ jobs:
         run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Run the tests
         run: scripts/test.sh
+      # The web app: Spock opened in a real browser (Playwright), checking
+      # what a Visitor sees, on a computer and on a phone.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the web app
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Check the web app's types
+        working-directory: web
+        run: npm run check
+      - name: Run the browser tests
+        working-directory: web
+        run: npm test
