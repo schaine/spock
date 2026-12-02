@@ -47,7 +47,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 ## Iconography
 
-Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); regular 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `BookOpenText` Sources, `Notepad` Insights). No emoji, no warning icons, and the Flag banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size. The navigation dock does not carry it.
+Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); bold 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `BookOpenText` Sources, `Notepad` Insights). No emoji, no warning icons, and the Flag banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size. The navigation dock does not carry it.
 
 ## Components
 

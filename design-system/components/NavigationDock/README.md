@@ -9,7 +9,7 @@ The floating pill at the bottom centre of every page: the pages (the dashboards 
 **Style:** `inline-flex items-center gap-1.5 h-15 px-2.5 rounded-full bg-card shadow-overlay`.
 
 - No wordmark: the dock holds only the pages (Owner, 2026-12-02).
-- Items: Phosphor regular icon 20 px + label, `h-11 px-3.5 rounded-full text-label-1 text-muted-foreground hover:bg-muted hover:text-foreground`; current page `bg-muted text-foreground` with `aria-current="page"`. Signals = `Pulse`, Data = `Table`, Sources = `BookOpenText`, Insights = `Notepad`.
+- Items: Phosphor bold icon 20 px (`weight="bold"`) + label, `h-11 px-3.5 rounded-full text-label-1 text-muted-foreground hover:bg-muted hover:text-foreground`; current page `bg-muted text-foreground` with `aria-current="page"`. Signals = `Pulse`, Data = `Table`, Sources = `BookOpenText`, Insights = `Notepad`.
 - Groups separated by `w-px h-6 bg-hairline`.
 - Owner only: a 44 px `rounded-full bg-black text-white` avatar with initials, `aria-label="Account"`.
 

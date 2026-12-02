@@ -27,7 +27,7 @@ export function NavigationDock() {
             <NavigationMenuItem key={to}>
               <NavigationMenuLink asChild active={current}>
                 <Link to={to} aria-label={label} aria-current={current ? "page" : undefined}>
-                  <PageIcon size={20} aria-hidden="true" />
+                  <PageIcon size={20} weight="bold" aria-hidden="true" />
                   <span className="max-sm:hidden">{label}</span>
                 </Link>
               </NavigationMenuLink>
