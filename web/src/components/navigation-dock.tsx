@@ -18,15 +18,8 @@ export function NavigationDock() {
   return (
     <NavigationMenu
       aria-label="Main"
-      className="fixed bottom-6 left-1/2 z-50 h-15 -translate-x-1/2 rounded-full bg-card px-2.5 shadow-overlay max-sm:w-[calc(100%-2rem)] max-sm:justify-between"
+      className="fixed bottom-6 left-1/2 z-50 h-15 -translate-x-1/2 rounded-full bg-card px-2.5 shadow-overlay"
     >
-      <Link
-        to="/data"
-        className="px-3 font-display text-[24px] leading-none font-semibold tracking-[-0.02em] text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Spock
-      </Link>
-      <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-hairline max-sm:hidden" />
       <NavigationMenuList>
         {PAGES.map(({ to, label, icon: PageIcon }) => {
           const current = pathname === to || pathname.startsWith(`${to}/`);

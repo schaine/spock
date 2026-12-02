@@ -23,3 +23,10 @@ test("there is no footer", async ({ page }) => {
   await page.goto("/sources");
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
 });
+
+test("the navigation dock holds only the Data and Sources buttons, without the Spock name", async ({ page }) => {
+  await page.goto("/data");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByText("Spock")).toHaveCount(0);
+});
