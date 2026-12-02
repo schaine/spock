@@ -52,3 +52,20 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
   after a successful night".
 - Run the tests with `scripts/test.sh` after `supabase start`. CI runs them on
   every pull request (the `test` check).
+
+## Web app
+
+- The web app lives in `web/` (TanStack Start, React, Tailwind CSS,
+  shadcn/ui). Node packages are pinned to exact versions in
+  `web/package.json`.
+- Styles come only from the design system: `web/src/styles/app.css` imports
+  `design-system/code/app.css`; never copy tokens or write a hex value in a
+  component.
+- shadcn/ui components go in `web/src/components/ui/`, copied from shadcn's
+  source and restyled; keep shadcn's props and slot names.
+- Browser tests use the seam approved by the Owner (spec #71): Spock in a real
+  browser (Playwright), checking only what a Visitor sees, on a computer and on
+  a phone. Find elements by role and visible text, never by CSS class.
+- In `web/`: `npm run check` checks types, `npm test` builds Spock and runs the
+  browser tests. In a cloud session, set `PLAYWRIGHT_CHROMIUM_PATH` to the
+  pre-installed Chromium instead of downloading one.
