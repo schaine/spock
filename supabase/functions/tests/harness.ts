@@ -163,13 +163,37 @@ const ecbAnswerNameOf = (url: URL) => url.pathname.split("/").slice(-2).join("."
  */
 const NO_ECB_VALUES = "KEY,FREQ,TIME_PERIOD,OBS_VALUE\n";
 
-/** One request a Publisher received, and when, in milliseconds since the run started. */
+/**
+ * Every SEC Series' full history, as the SEC gave it (see
+ * `saved_answers/sec/README.md`), by the name of its saved answer: the
+ * company's CIK, then the tag, such as `789019.PaymentsToAcquirePropertyPlantAndEquipment`.
+ */
+export const SEC_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
+  [...Deno.readDirSync(new URL("./saved_answers/sec/", import.meta.url))]
+    .filter((f) => f.name.endsWith(".json"))
+    .map((f) => [f.name.slice(0, -".json".length), f.name]),
+);
+
+/** The name of an SEC answer: `789019.PaymentsToAcquirePropertyPlantAndEquipment`, from `/CIK0000789019/us-gaap/....json`. */
+const secAnswerNameOf = (url: URL) => {
+  const [cik, _taxonomy, file] = url.pathname.split("/").slice(-3);
+  return `${Number(cik.replace(/^CIK/, ""))}.${file.replace(/\.json$/, "")}`;
+};
+
+/** The SEC's answer for a Series a test is not about: no figures, so the Series stays quiet. */
+const NO_SEC_VALUES = '{"units":{"USD":[]}}';
+
+/** The contact email the tests store as the SEC_CONTACT_EMAIL setting. */
+export const TEST_SEC_CONTACT = "owner.contact@example.org";
+
+/** One request a Publisher received, its headers, and when, in milliseconds since the run started. */
 export interface PublisherRequest {
   url: URL;
   at: number;
+  headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
@@ -181,6 +205,15 @@ function withoutLatestEurostatPeriod(text: string): string {
   const latest = Math.max(...Object.keys(answer.value).map(Number));
   delete answer.value[latest];
   if (answer.status) delete answer.status[latest];
+  return JSON.stringify(answer);
+}
+
+/** A saved SEC answer as the SEC gave it before the company's latest filing: that filing's figures left out. */
+function withoutLatestSecFiling(text: string): string {
+  const answer = JSON.parse(text);
+  const facts: { filed: string; accn: string }[] = answer.units.USD;
+  const latest = facts.reduce((a, b) => (b.filed > a.filed ? b : a)).accn;
+  answer.units.USD = facts.filter((f) => f.accn !== latest);
   return JSON.stringify(answer);
 }
 
@@ -209,6 +242,8 @@ async function answerFor(
       body = withoutLatestEurostatPeriod(text);
     } else if (publisher === "ecb") {
       body = withoutLatestEcbPeriod(text);
+    } else if (publisher === "sec") {
+      body = withoutLatestSecFiling(text);
     } else {
       const full = JSON.parse(text);
       full.observations.pop();
@@ -230,8 +265,8 @@ async function answerFor(
  * `eurostat` maps the name of a Eurostat saved answer (see
  * `eurostatAnswerName`) to the answer Eurostat gives tonight; `ecb` maps the
  * name of an ECB saved answer (dataset, then key) to the answer the ECB gives
- * tonight. A Series they
- * leave out gets an answer with no values.
+ * tonight; `sec` maps the name of an SEC saved answer (CIK, then tag) to the
+ * answer the SEC gives tonight. A Series they leave out gets an answer with no values.
  */
 export async function runNightAt(
   isoMoment: string,
@@ -239,28 +274,44 @@ export async function runNightAt(
     fred: Record<string, SavedAnswer>;
     eurostat?: Record<string, SavedAnswer>;
     ecb?: Record<string, SavedAnswer>;
+    sec?: Record<string, SavedAnswer>;
   },
-  /** `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase. */
-  { withoutFredKey = false }: { withoutFredKey?: boolean } = {},
+  /**
+   * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
+   * `withoutSecContact`: the SEC_CONTACT_EMAIL setting is.
+   */
+  { withoutFredKey = false, withoutSecContact = false }: { withoutFredKey?: boolean; withoutSecContact?: boolean } = {},
 ): Promise<{ requests: PublisherRequest[] }> {
   const requests: PublisherRequest[] = [];
   let clock = 0;
-  const fakeFetch = async (input: string | URL | Request): Promise<Response> => {
-    const requestUrl = new URL(input instanceof Request ? input.url : input);
+  const fakeFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const request = new Request(input, init);
+    const requestUrl = new URL(request.url);
+    const record = () => requests.push({ url: requestUrl, at: clock, headers: request.headers });
+    if (requestUrl.hostname === "data.sec.gov") {
+      record();
+      // The SEC refuses requests that do not say who sends them.
+      if (!request.headers.get("user-agent")?.includes("@")) {
+        return new Response("Undeclared Automated Tool", { status: 403 });
+      }
+      const answer = saved.sec?.[secAnswerNameOf(requestUrl)];
+      if (answer === undefined) return new Response(NO_SEC_VALUES, { status: 200 });
+      return await answerFor("sec", answer, requestUrl);
+    }
     if (requestUrl.hostname === "ec.europa.eu") {
-      requests.push({ url: requestUrl, at: clock });
+      record();
       const answer = saved.eurostat?.[answerNameOf(requestUrl)];
       if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
       return await answerFor("eurostat", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
-      requests.push({ url: requestUrl, at: clock });
+      record();
       const answer = saved.ecb?.[ecbAnswerNameOf(requestUrl)];
       if (answer === undefined) return new Response(NO_ECB_VALUES, { status: 200 });
       return await answerFor("ecb", answer, requestUrl);
     }
     if (requestUrl.hostname !== "api.stlouisfed.org") throw new Error(`Unexpected request to ${requestUrl.hostname}`);
-    requests.push({ url: requestUrl, at: clock });
+    record();
     if (requestUrl.searchParams.get("api_key") !== TEST_FRED_KEY) {
       return new Response('{"error_code":400}', { status: 400 });
     }
@@ -272,7 +323,12 @@ export async function runNightAt(
     db: collection,
     now: new Date(isoMoment),
     fetch: fakeFetch as typeof fetch,
-    secret: (name) => (name === "FRED_API_KEY" && !withoutFredKey ? TEST_FRED_KEY : undefined),
+    secret: (name) =>
+      name === "FRED_API_KEY" && !withoutFredKey
+        ? TEST_FRED_KEY
+        : name === "SEC_CONTACT_EMAIL" && !withoutSecContact
+        ? TEST_SEC_CONTACT
+        : undefined,
     clock: () => clock,
     wait: (ms) => {
       clock += ms;
