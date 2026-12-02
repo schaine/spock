@@ -1,6 +1,7 @@
 -- Fails the publish run if what the migrations should have created is not
 -- in the Spock project: the collection tables, the 26 Indicators, the 25
--- FRED, 72 Eurostat, 5 ECB and 8 SEC Series collected every night (the
+-- FRED, 72 Eurostat (plus the 2 Series of real pay per hour Spock computes
+-- from Eurostat's figures), 5 ECB and 8 SEC Series collected every night (the
 -- seven hyperscalers and their total), the two industries, the hyperscaler
 -- quarters' status and the two Cron jobs of the nightly collection.
 do $$
@@ -33,8 +34,13 @@ begin
     if (select count(*) from public.series where publisher_code = 'FRED' and status = 'active') <> 25 then
       missing := missing || 'some of the 25 FRED Series'::text;
     end if;
-    if (select count(*) from public.series where publisher_code = 'EUROSTAT' and status = 'active') <> 72 then
+    if (select count(*) from public.series
+        where publisher_code = 'EUROSTAT' and status = 'active' and computed_from is null) <> 72 then
       missing := missing || 'some of the 72 Eurostat Series'::text;
+    end if;
+    if (select count(*) from public.series
+        where publisher_code = 'EUROSTAT' and status = 'active' and computed_from is not null) <> 2 then
+      missing := missing || 'some of the 2 Series of real pay per hour'::text;
     end if;
     if (select count(*) from public.series where publisher_code = 'ECB' and status = 'active') <> 5 then
       missing := missing || 'some of the 5 ECB Series'::text;
