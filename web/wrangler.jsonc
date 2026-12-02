@@ -8,10 +8,7 @@
   // The newest date the pinned Wrangler supports; a newer one stops the tests.
   "compatibility_date": "2026-11-30",
   "main": "@tanstack/react-start/server-entry",
-  "observability": {
-    "enabled": true
-  },
-  // Previews need no settings of their own: Spock has no Cloudflare
-  // bindings, variables or secrets yet.
+  // Cloudflare's Previews guide asks for this block; it stays empty while
+  // Spock has no Cloudflare bindings, variables or secrets.
   "previews": {}
 }

@@ -25,8 +25,8 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
 - **Merge a pull request:** open the PR link Claude gives me. Check that all
   checks are green (✅). Read the summary at the top and look at the
   screenshots. Open the **preview link** that Cloudflare posts in a comment
-  on the pull request: it is Spock with this pull request's changes, on my
-  computer or my phone. If it matches what I asked, click **Squash and
+  on the pull request (once issue #92 is done): it is Spock with this pull
+  request's changes, on my computer or my phone. If it matches what I asked, click **Squash and
   merge**. GitHub then deletes the branch by itself. If a check is red (❌),
   do not merge: ask Claude to fix it.
 - **Spock online:** each merge into `main` publishes Spock at its address
