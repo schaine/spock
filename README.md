@@ -24,15 +24,30 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
   it goes on. I only tell it to go on without the docs if I accept the risk.
 - **Merge a pull request:** open the PR link Claude gives me. Check that all
   checks are green (✅). Read the summary at the top and look at the
-  screenshots. If it matches what I asked, click **Squash and merge**.
-  GitHub then deletes the branch by itself. If a check is red (❌), do not
-  merge: ask Claude to fix it.
+  screenshots. Open the **preview link** that Cloudflare posts in a comment
+  on the pull request (once issue #92 is done): it is Spock with this pull
+  request's changes, on my computer or my phone. If it matches what I asked, click **Squash and
+  merge**. GitHub then deletes the branch by itself. If a check is red (❌),
+  do not merge: ask Claude to fix it.
+- **Spock online:** each merge into `main` publishes Spock at its address
+  (see "Spock online" below) within a few minutes. Nothing to do.
 - **Series problems:** every morning, a GitHub job opens an issue assigned
   to me when a Series has failed 3 nights in a row or is late, keeps it up
   to date, and closes it with a "back to normal" comment when it recovers.
   To start a fix, I open a session on that issue.
 - Sessions can stay open and be resumed later. Several can run at the same
   time, one per ticket.
+
+## Spock online
+
+Spock's address: not yet known. It appears once Cloudflare is connected to
+this repository (issue #92).
+
+Cloudflare Workers hosts Spock for free (ADR 0003). Cloudflare's GitHub
+connection builds the `web/` folder: a merge into `main` publishes Spock,
+and any other branch gets its own preview link, posted on its pull request.
+Its settings are in `web/wrangler.jsonc` and in the Cloudflare dashboard
+(**Workers & Pages** → **spock** → **Settings** → **Build**).
 
 ## Running the tests
 

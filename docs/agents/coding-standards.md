@@ -66,6 +66,11 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
 - Browser tests use the seam approved by the Owner (spec #71): Spock in a real
   browser (Playwright), checking only what a Visitor sees, on a computer and on
   a phone. Find elements by role and visible text, never by CSS class.
+- Spock runs on Cloudflare Workers. `web/wrangler.jsonc` holds its Worker
+  settings; Cloudflare's GitHub connection builds and publishes it (ADR 0003).
+  `vite dev` and `vite preview` run in Cloudflare's own runtime, so the
+  browser tests check what Visitors get. Keep `compatibility_date` no newer
+  than the pinned Wrangler supports, or the tests cannot start.
 - In `web/`: `npm run check` checks types, `npm test` builds Spock and runs the
   browser tests. In a cloud session, set `PLAYWRIGHT_CHROMIUM_PATH` to the
   pre-installed Chromium instead of downloading one.

@@ -1,0 +1,14 @@
+{
+  // Spock on Cloudflare Workers (ADR 0003). Cloudflare's GitHub connection
+  // (Workers Builds) publishes `main` with `wrangler deploy`, and gives every
+  // other branch a Preview with `wrangler preview`. The name must match the
+  // Worker's name in the Cloudflare dashboard, or builds fail.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spock",
+  // The newest date the pinned Wrangler supports; a newer one stops the tests.
+  "compatibility_date": "2026-11-30",
+  "main": "@tanstack/react-start/server-entry",
+  // Cloudflare's Previews guide asks for this block; it stays empty while
+  // Spock has no Cloudflare bindings, variables or secrets.
+  "previews": {}
+}

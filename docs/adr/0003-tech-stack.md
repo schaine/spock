@@ -51,6 +51,16 @@ choices under `docs/agents/decisions.md` section 4.
 | Browser test tool | Playwright (`@playwright/test`), Chromium | 1.65.1 |
 | Node.js in CI | Node.js | 22 |
 
+### Versions added to publish Spock (2026-12-02, ticket #76)
+
+Latest stable releases on npm that day, pinned in `web/package.json`. Small
+choices under `docs/agents/decisions.md` section 4.
+
+| Part | Choice | Version |
+| --- | --- | --- |
+| Cloudflare's Vite plugin | `@cloudflare/vite-plugin` | 1.70.2 |
+| Hosting (replace 4.165.0 in the Stack table) | Wrangler | 4.170.0 |
+
 ## Where data is stored
 
 - Supabase project in the **West EU (Ireland)** region, `eu-west-1`, in the Owner's `sch-design` organization. It holds Indicators, Flags and Insights. The only personal data is the Owner's own login: Visitors have no accounts. Corrected on 2026-11-28: this line first said Paris (`eu-west-3`), but the project's settings show Ireland. Both are in the European Union, so the data-location rule holds.
@@ -60,6 +70,7 @@ choices under `docs/agents/decisions.md` section 4.
 
 - **Daily data collection** is a Supabase Cron job calling an Edge Function, not a Cloudflare Cron Trigger. Cloudflare's free plan allows 10 ms of CPU time per run; a Supabase Edge Function allows 2 s, which large statistical files need.
 - **Cloudflare Workers Free plan at launch.** The free plan allows 10 ms of CPU time per request, and Cloudflare's docs say server-rendered pages often use 10 to 20 ms. Pages therefore send data and let the browser draw charts, keeping server work small. If requests fail on that limit, the Owner moves to Workers Paid ($5 per month), which the Owner accepted in advance.
+- **Publishing the web app** goes through Cloudflare's GitHub connection (Workers Builds), not a GitHub job. Cloudflare builds `web/` on each push: `main` is published with `wrangler deploy`, any other branch becomes a Preview with `wrangler preview`, and Cloudflare posts the preview link on the pull request. No Cloudflare key is stored in GitHub. The free plan allows 3,000 build minutes a month, one build at a time, and 100 Previews per Worker (the oldest is deleted first). Preview links are public but not indexed by search engines; Spock holds only public data. Request logs (Workers Logs) are left off, so Cloudflare keeps no log of Visitors' requests. Cloudflare's GitHub connection publishes the web app separately from the GitHub job that publishes the database and Edge Functions, in no fixed order: a change where the web app needs a new migration must work with the old database for a few minutes. Chosen by Claude on 2026-12-02 (section 4: free, and easy to undo by disconnecting the repository in Cloudflare), from Cloudflare's docs read that day: [Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [Builds limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/), [Previews](https://developers.cloudflare.com/workers/previews/) and [TanStack Start](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/).
 - **Supabase Free plan.** A free project is paused after a week of low database activity; the daily data collection is expected to keep it active.
 - **Designs**: screens are built directly in code from the spec and the design system in `design-system/` (exported from Claude Design, PR #73), without mockups. Each pull request that changes a screen shows computer and phone screenshots, and a preview link once one exists, so the Owner judges the look before merging. Changed by the Owner on 2026-11-30; this line first said designs came from Claude Design through its handoff bundle to Claude Code.
 
