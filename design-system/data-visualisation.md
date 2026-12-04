@@ -10,6 +10,9 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 4. **Flags are a banner above the chart**, never a mark on it. The chart does not change when a Flag fires.
 5. **Missing or limited data is labelled** in a Data-coverage notice under the chart.
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows; the Region chips above the chart are the legend.
+7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
+8. **Motion only when something changes.** Animate when the data changes (a new Region, period or Indicator) or in answer to the user (hover, focus), never on first load. Keep it short: 80–150 ms for hover and focus, 200–400 ms for a data change. When the device asks for reduced motion, charts change instantly.
+9. **SVG by default, Canvas for dense charts.** Draw marks in SVG. Switch a chart's marks to TanStack Charts' Canvas renderer only when it draws thousands of marks (for example a dense heatmap); axes, labels and tooltips stay in SVG or HTML on top.
 
 ## Series: monochrome, one highlight
 
