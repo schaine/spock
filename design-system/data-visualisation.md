@@ -11,8 +11,56 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 5. **Missing or limited data is labelled** in a Data-coverage notice under the chart.
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows; the Region chips above the chart are the legend.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
-8. **Motion only when something changes.** Animate when the data changes (a new Region, period or Indicator) or in answer to the user (hover, focus), never on first load. Keep it short: 80–150 ms for hover and focus, 200–400 ms for a data change. When the device asks for reduced motion, charts change instantly.
+8. **Motion is feedback, not decoration.** Every chart animation follows **Motion and interaction** below.
 9. **SVG by default, Canvas for dense charts.** Draw marks in SVG. Switch a chart's marks to TanStack Charts' Canvas renderer only when it draws thousands of marks (for example a dense heatmap); axes, labels and tooltips stay in SVG or HTML on top.
+
+## Motion and interaction
+
+Motion confirms what the user did and helps the eye follow the data. It never performs. Approved by the Owner on 2026-12-04; sources: NN/g (animation duration, animation in UX, microinteractions, tooltips), WCAG 2.2 (2.2.2, 2.3.3), MDN `prefers-reduced-motion`, Bostock "Object Constancy", TanStack Charts motion and tooltip docs.
+
+### Principles
+
+1. **Every motion answers a user action or a real change on screen.** Nothing moves for show.
+2. **Motion keeps object constancy.** On a data change, the same line moves to its new place, keyed by a stable id (Region, Indicator), never by array index. Switching to an unrelated Indicator cross-fades instead of morphing.
+3. **One movement at a time per card.**
+4. **The more frequent, the shorter and subtler.** Hover is near-instant; a period change can take longer.
+
+### Timing and easing
+
+| Situation | Duration |
+| --- | --- |
+| Feedback: hover, press, a chip switched on | ~100 ms (the cta's 120 ms is in range) |
+| Data change: Region, period, Indicator | 200–300 ms |
+| Element entering / leaving | 300 ms / 200 ms |
+| Absolute maximum | 400 ms |
+
+- Moving and entering elements use ease-out; leaving elements use ease-in. Never linear.
+- TanStack Charts' `motion()` defaults to a 1,100 ms tween: always set Spock's durations explicitly.
+
+### Micro-interactions on charts
+
+- **Cursor:** on pointer devices, a thin vertical crosshair follows the pointer and snaps to the nearest date; a shared tooltip lists every Region's value on that date. No show delay.
+- **Touch:** tap a point to pin its tooltip; tap elsewhere to close.
+- **Keyboard:** the same tooltip by keyboard: arrow keys move date to date, Home and End jump to the ends, Escape closes.
+- **The tooltip is extra, never essential.** The latest value stays in the card header.
+- **Region on or off:** the chip fills in ~100 ms; the line fades in or out while the y-axis rescales in the same movement; the other lines slide, never jump.
+- **Period change:** lines and axes move together to the new range (200–300 ms).
+- **Hover highlight:** hovering a Region chip or a line lightens the other lines so the focused one stands out. Check TanStack Charts supports it before building; it is not documented as a built-in.
+- **Historical episodes:** hovering a band darkens it slightly and shows its name and dates.
+- **Numbers do not roll.** A changed header value cross-fades; no counting animation.
+- **Watched relationship panel:** the supporting charts unfold with a height animation (~250 ms).
+
+### What never moves
+
+- **Flags never pulse, shake or flash.** A Flag banner that appears after a user action fades in (~200 ms).
+- **Nothing loops.** No pulsing latest-value dot, no animation that runs on its own. Only exception: the Loading skeleton's subtle pulse while data loads, which stops under reduced motion.
+- **No scroll-triggered animation and no parallax.**
+- **First load:** the Loading skeleton fades into the chart (~200 ms). Lines do not draw themselves.
+
+### Reduced motion
+
+- When the device asks for reduced motion (`prefers-reduced-motion: reduce`), nothing moves or scales: changes are instant or, at most, a short fade (≤150 ms). Keep TanStack Charts' `respectReducedMotion` at its default (`true`) and apply the same rule to the rest of the interface.
+- Canvas charts (rule 9) do not animate: TanStack Charts' motion renderer is SVG only. They change instantly.
 
 ## Series: monochrome, one highlight
 
