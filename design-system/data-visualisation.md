@@ -14,6 +14,33 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 8. **Motion only when something changes.** Animate when the data changes (a new Region, period or Indicator) or in answer to the user (hover, focus), never on first load. Keep it short: 80–150 ms for hover and focus, 200–400 ms for a data change. When the device asks for reduced motion, charts change instantly.
 9. **SVG by default, Canvas for dense charts.** Draw marks in SVG. Switch a chart's marks to TanStack Charts' Canvas renderer only when it draws thousands of marks (for example a dense heatmap); axes, labels and tooltips stay in SVG or HTML on top.
 
+## Choosing a chart form
+
+Lines over time and grouped bars are the two forms in use (see Chart card). Use this routine before proposing any other form. It follows the decision tree of *From Data to Viz* (data-to-viz.com, Yan Holtz and Conor Healy), filtered through Spock's rules.
+
+1. **Start from the message.** Write the one question the chart answers, in plain words ("Are young people hit first?"). The form serves that question, not the other way round.
+2. **Name the data's shape.** How many Indicators (one, two, more)? How many Regions? Over time, or at one date?
+3. **Find the branch** in the table below and take its candidate forms.
+4. **Filter the candidates** through the rules on this page: monochrome with one highlight, readable at 375 px, Regions never stacked.
+5. **Recommend one form**, with the one or two forms you dropped and why. A form not yet in this design system is a product decision: propose it to the Owner before building it, and add it here once approved.
+
+| Data shape | Candidates | Spock's choice |
+| --- | --- | --- |
+| One Indicator, one to three Regions, over time | Line, area, heatmap | **Line** (rule 1) |
+| Two or more Indicators, one Region, over time (a Watched relationship) | Overlaid lines, connected scatter | **Overlaid lines** (rule 3). Connected scatter is the candidate for a pair whose path tells the story, such as W5's job openings against unemployment (the Beveridge curve). |
+| One Indicator, three Regions, compared year by year | Grouped bars, lollipop | **Grouped bars** (Chart card) |
+| One Indicator, three Regions, two dates ("2019 against now") | Slope chart, grouped bars | Grouped bars until a slope chart is approved |
+| Latest values ranked across Regions | Bars, lollipop | Bars, when ranking is added |
+| Many Indicators or Regions across time, at a glance | Heatmap, small multiples | Heatmap with the `--color-heat-1…5` ramp, or small multiples (the same small chart repeated, one per Region) |
+| Parts that add up to a whole (for example, employment split by industry) | Stacked bars, stacked area | Stacked bars, only for true shares |
+
+**Don't use:**
+
+- **Stacked area or stream graphs for Regions.** Regions do not add up to a total, and France is inside the European Union, so stacking counts France twice.
+- **Maps.** Three Regions are too few to be worth a map.
+- **Pie, doughnut, treemap, word cloud, spider, chord, network or Sankey diagrams.** Few Indicators have their shape, and none stays readable on a 375 px screen.
+- **The poster's colour coding.** *From Data to Viz* colours its charts by purpose (distribution, ranking, evolution and so on). Spock's charts stay black, grey and silver.
+
 ## Series: monochrome, one highlight
 
 Charts are black, grey and silver, like the reference dashboard. Cyan appears once at most per chart, to put one value forward.
