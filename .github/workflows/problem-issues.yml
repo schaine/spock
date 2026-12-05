@@ -2,7 +2,8 @@ name: problem-issues
 
 # Every morning, after the 05:30 retry of the nightly collection, opens,
 # updates or closes the GitHub issues of Series problems (failing or late),
-# assigned to schaine. Reads only what any Visitor can read, so it needs no
+# assigned to schaine, and opens the issue comparing a company's first
+# machine-readable report with its prospectus. Reads only what any Visitor can read, so it needs no
 # Spock key; it writes issues with GitHub's built-in token. Can also be
 # started by hand from the Actions tab ("Run workflow").
 on:

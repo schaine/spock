@@ -8,6 +8,12 @@ export interface SeriesToCollect {
   publisherSeriesCode: string;
   /** Extra request options, such as Eurostat filters. */
   publisherOptions: Record<string, unknown>;
+  /**
+   * True while the company has filed no machine-readable report yet (its
+   * figures come from a document, such as Anthropic's prospectus): the
+   * Publisher not knowing the figure then means "not filed yet", not a failure.
+   */
+  awaitingFirstReport?: boolean;
 }
 
 /** One dated value, as the Publisher gives it today. */

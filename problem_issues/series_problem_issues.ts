@@ -6,20 +6,13 @@
 // public data, so it needs no Spock key; GitHub's built-in token lets it
 // write issues.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
+import { type GitHub, GitHubIssues } from "./github.ts";
 
 export interface ProblemIssuesInput {
   /** A database client with a Visitor's rights (the publishable key). */
   status: SupabaseClient;
-  github: {
-    /** "owner/name". */
-    repository: string;
-    /** GitHub's built-in token for the workflow run. */
-    token: string;
-    fetch: typeof fetch;
-  };
+  github: GitHub;
 }
-
-const OWNER = "schaine";
 
 type Problem = "failing" | "late";
 
@@ -56,7 +49,10 @@ interface Issue {
 export async function updateProblemIssues({ status, github }: ProblemIssuesInput): Promise<void> {
   const allSeries = await readStatus(status);
   const issues = new GitHubIssues(github);
-  const problemIssues = await issues.listProblemIssues();
+  const problemIssues: Issue[] = (await issues.listJobIssues()).flatMap((i) => {
+    const key = readMarker(i.body);
+    return key ? [{ ...i, key }] : [];
+  });
 
   for (const series of allSeries) {
     const key = problemKey(series);
@@ -65,7 +61,7 @@ export async function updateProblemIssues({ status, github }: ProblemIssuesInput
     const title = issueTitle(series);
     const body = issueBody(series, key);
     if (!issue) {
-      problemIssues.push(await issues.open(title, body, key));
+      problemIssues.push({ ...await issues.open(title, body), key });
     } else if (issue.state === "open" && (issue.body !== body || issue.title !== title)) {
       await issues.edit(issue.number, { title, body });
     }
@@ -192,67 +188,4 @@ function readMarker(body: string): ProblemKey | null {
   const found = body.match(/<!-- spock-series-problem series=(\d+) problem=(failing|late) since=(\S+) -->/);
   if (!found) return null;
   return { seriesId: Number(found[1]), problem: found[2] as Problem, since: found[3] };
-}
-
-/** The few calls the job makes to GitHub's REST API. */
-class GitHubIssues {
-  constructor(private readonly github: ProblemIssuesInput["github"]) {}
-
-  private async call(method: string, path: string, body?: unknown): Promise<unknown> {
-    const response = await this.github.fetch(`https://api.github.com/repos/${this.github.repository}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.github.token}`,
-        accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`GitHub answered ${response.status} to ${method} ${path}.`);
-    }
-    return await response.json();
-  }
-
-  /** The issues this job opened, open or closed. Anyone can open an issue on a public repo: theirs are ignored. */
-  async listProblemIssues(): Promise<Issue[]> {
-    const found: Issue[] = [];
-    for (let page = 1;; page++) {
-      const listed = await this.call("GET", `/issues?state=all&per_page=100&page=${page}`) as {
-        number: number;
-        title: string;
-        body: string | null;
-        state: "open" | "closed";
-        user: { type: string } | null;
-        pull_request?: unknown;
-      }[];
-      for (const item of listed) {
-        const key = item.body ? readMarker(item.body) : null;
-        // The workflow's built-in token writes as a bot account; a person
-        // cannot, so a copy of the hidden line in a person's issue is ignored.
-        if (key && !item.pull_request && item.user?.type === "Bot") {
-          found.push({ number: item.number, title: item.title, body: item.body ?? "", state: item.state, key });
-        }
-      }
-      if (listed.length < 100) return found;
-    }
-  }
-
-  async open(title: string, body: string, key: ProblemKey): Promise<Issue> {
-    const created = await this.call("POST", "/issues", { title, body, assignees: [OWNER] }) as { number: number };
-    return { number: created.number, title, body, state: "open", key };
-  }
-
-  async edit(
-    number: number,
-    changes: { title?: string; body?: string; state?: "closed"; state_reason?: "completed" },
-  ): Promise<void> {
-    await this.call("PATCH", `/issues/${number}`, changes);
-  }
-
-  async comment(number: number, body: string): Promise<void> {
-    await this.call("POST", `/issues/${number}/comments`, { body });
-  }
 }

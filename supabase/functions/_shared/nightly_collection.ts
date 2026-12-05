@@ -4,7 +4,7 @@
 // writes the Update log and updates the check status in one transaction.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { collectors } from "./collectors/index.ts";
-import { type CollectorTools, type Observation, PublisherError } from "./collectors/collector.ts";
+import { type CollectorTools, type Observation, PublisherError, type SeriesToCollect } from "./collectors/collector.ts";
 import { computations, type ComputedInput, type InputValues } from "./computed_series.ts";
 
 export interface NightlyRunInput extends CollectorTools {
@@ -23,6 +23,9 @@ interface SeriesRow {
   publisher_options: Record<string, unknown>;
   /** Set for a Series computed by Spock: the Publisher figures it is computed from. */
   computed_from: ComputedInput[] | null;
+  /** Set while the Series' figures come from a document, until the company's first machine-readable report. */
+  entered_from: string | null;
+  first_report_at: string | null;
   series_checks: { last_success_at: string | null } | null;
 }
 
@@ -57,7 +60,8 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
   const { data, error } = await db
     .from("series")
     .select(
-      "id, publisher_code, publisher_series_code, publisher_options, computed_from, series_checks(last_success_at)",
+      "id, publisher_code, publisher_series_code, publisher_options, computed_from, entered_from, first_report_at, " +
+        "series_checks(last_success_at)",
     )
     .eq("status", "active")
     .order("id");
@@ -107,13 +111,12 @@ function pacedFetch(
 
 function collect(
   publisher: string,
-  publisherSeriesCode: string,
-  publisherOptions: Record<string, unknown>,
+  series: SeriesToCollect,
   toolsFor: (publisher: string) => CollectorTools,
 ): Promise<Observation[]> {
   const collector = collectors[publisher];
   if (!collector) throw new Error(`No collector for the Publisher ${publisher}.`);
-  return collector.collect({ publisherSeriesCode, publisherOptions }, toolsFor(publisher));
+  return collector.collect(series, toolsFor(publisher));
 }
 
 /**
@@ -124,6 +127,7 @@ function collect(
 async function compute(
   publisherSeriesCode: string,
   inputs: ComputedInput[],
+  awaitingFirstReport: boolean,
   toolsFor: (publisher: string) => CollectorTools,
 ): Promise<Observation[]> {
   const computation = computations[publisherSeriesCode];
@@ -131,7 +135,11 @@ async function compute(
   const values: InputValues = {};
   for (const input of inputs) {
     try {
-      values[input.role] = await collect(input.publisher, input.code, input.options, toolsFor);
+      values[input.role] = await collect(
+        input.publisher,
+        { publisherSeriesCode: input.code, publisherOptions: input.options, awaitingFirstReport },
+        toolsFor,
+      );
     } catch (problem) {
       // The Owner needs to know which input failed; the public reason stays the Publisher's.
       const message = `Input ${input.role} (${input.code}): ${problem instanceof Error ? problem.message : problem}`;
@@ -152,10 +160,19 @@ async function checkSeries(
   toolsFor: (publisher: string) => CollectorTools,
 ) {
   try {
+    const awaitingFirstReport = series.entered_from !== null && series.first_report_at === null;
     const values = series.computed_from
-      ? await compute(series.publisher_series_code, series.computed_from, toolsFor)
-      : await collect(series.publisher_code, series.publisher_series_code, series.publisher_options, toolsFor);
-    const { error } = await db.rpc("record_successful_check", {
+      ? await compute(series.publisher_series_code, series.computed_from, awaitingFirstReport, toolsFor)
+      : await collect(series.publisher_code, {
+        publisherSeriesCode: series.publisher_series_code,
+        publisherOptions: series.publisher_options,
+        awaitingFirstReport,
+      }, toolsFor);
+    // The first machine-readable figures switch the Series to them (spec #15, story 16).
+    const recording = awaitingFirstReport && values.length > 0
+      ? "record_first_report_check"
+      : "record_successful_check";
+    const { error } = await db.rpc(recording, {
       p_series_id: series.id,
       p_values: values,
       p_checked_at: now.toISOString(),

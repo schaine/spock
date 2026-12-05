@@ -43,6 +43,8 @@ export const secCollector: Collector = {
       );
     }
     const text = await response.text();
+    // Until a company's first report, the SEC has no such figure for it.
+    if (response.status === 404 && series.awaitingFirstReport) return [];
     if (!response.ok) {
       // The SEC answers 404 for a figure the company never tagged, and 403 to
       // a program that does not say who it is.

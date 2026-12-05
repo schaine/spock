@@ -178,8 +178,9 @@ Deno.test("every request to the SEC declares the contact email from Supabase's p
   const { requests } = await runNightAt(night("12-01"), { fred: {}, sec: SEC_FULL_HISTORIES });
 
   const sec = requests.filter((r) => r.url.hostname === "data.sec.gov");
+  const capitalSpending = sec.filter((r) => r.url.pathname.includes("/us-gaap/PaymentsToAcquire"));
   // Seven companies, then the same seven again as the total's inputs.
-  assertEquals(sec.length, 14);
+  assertEquals(capitalSpending.length, 14);
   assert(sec.every((r) => r.headers.get("user-agent") === "Spock owner.contact@example.org"));
 });
 
