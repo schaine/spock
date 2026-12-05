@@ -8,6 +8,9 @@
   // The newest date the pinned Wrangler supports; a newer one stops the tests.
   "compatibility_date": "2026-11-30",
   "main": "@tanstack/react-start/server-entry",
+  // Turns on the preview links. Without it, a new Worker may build Previews
+  // but give them no address (the dashboard's "Preview URLs are disabled").
+  "preview_urls": true,
   // Cloudflare's Previews guide asks for this block; it stays empty while
   // Spock has no Cloudflare bindings, variables or secrets.
   "previews": {}
