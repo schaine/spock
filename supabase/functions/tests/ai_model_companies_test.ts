@@ -6,7 +6,6 @@
 // GitHub, and what a Visitor or the Owner reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import {
-  enterDocumentFigures,
   fakeGitHub,
   night,
   owner,
@@ -28,10 +27,12 @@ const NOT_FILED_YET: SavedAnswer = { status: 404, body: "<Error><Code>NoSuchKey<
 const BEFORE_FIRST_REPORT = { [ANTHROPIC_REVENUE]: NOT_FILED_YET, [ANTHROPIC_OPERATING_INCOME]: NOT_FILED_YET };
 
 /**
- * Anthropic's first quarterly report, as the SEC would give it: the quarter
- * to 30 September 2026 and the nine months to that day, against a year
- * earlier. Written here: the report does not exist yet, so there is no real
- * answer to save. Same shape as CoreWeave's saved answers.
+ * Anthropic's first report, as the SEC would give it: the quarter to 30
+ * September 2026 and the nine months to that day, against a year earlier,
+ * taken from the prospectus's figures. Written here: the report does not exist yet, so there is no real
+ * answer to save. Same shape as CoreWeave's saved answers. Its 2026 Q3
+ * revenue (16,964) differs from the prospectus's (16,956), as a restated
+ * figure might, so the Owner's comparison shows both.
  */
 function firstReport(figures: { start: string; end: string; millions: number }[]): SavedAnswer {
   return {
@@ -54,25 +55,18 @@ function firstReport(figures: { start: string; end: string; millions: number }[]
 }
 const FIRST_REPORT = {
   [ANTHROPIC_REVENUE]: firstReport([
-    { start: "2025-07-01", end: "2025-09-30", millions: 1380 },
+    { start: "2025-07-01", end: "2025-09-30", millions: 1382 },
     { start: "2026-07-01", end: "2026-09-30", millions: 16964 },
-    { start: "2025-01-01", end: "2025-09-30", millions: 2500 },
-    { start: "2026-01-01", end: "2026-09-30", millions: 33200 },
+    { start: "2025-01-01", end: "2025-09-30", millions: 2545 },
+    { start: "2026-01-01", end: "2026-09-30", millions: 33250 },
   ]),
   [ANTHROPIC_OPERATING_INCOME]: firstReport([
-    { start: "2025-07-01", end: "2025-09-30", millions: -1900 },
+    { start: "2025-07-01", end: "2025-09-30", millions: -3089 },
     { start: "2026-07-01", end: "2026-09-30", millions: -567 },
-    { start: "2025-01-01", end: "2025-09-30", millions: -5200 },
-    { start: "2026-01-01", end: "2026-09-30", millions: -1300 },
+    { start: "2025-01-01", end: "2025-09-30", millions: -5224 },
+    { start: "2026-01-01", end: "2026-09-30", millions: -1260 },
   ]),
 };
-
-/**
- * Stand-ins for the figures the agent enters from Anthropic's prospectus
- * (issue #97 brings the real ones): revenue in million dollars, by quarter.
- * 2026 Q3 differs from the report above, as a rounded prospectus figure would.
- */
-const PROSPECTUS_REVENUE = { "2026-04-01": 11560, "2026-07-01": 16960 };
 
 /** A company's Series of an Indicator, as a Visitor reads it. */
 async function seriesOf(indicator: 25 | 26, company: "Anthropic" | "CoreWeave") {
@@ -180,18 +174,30 @@ Deno.test("a figure the SEC does not know for CoreWeave is still a failed check"
   assertEquals(check.failure_reason, "SEC answered 404");
 });
 
-Deno.test("Anthropic's prospectus figures are shown labelled with their source and a link", async () => {
+Deno.test("Anthropic's prospectus figures are shown, labelled from the prospectus with a link, and its margin is computed from them", async () => {
   await resetCollectedData();
   const revenue = await seriesOf(25, "Anthropic");
-  await enterDocumentFigures(revenue.id, PROSPECTUS_REVENUE);
+  const margin = await seriesOf(26, "Anthropic");
 
   await runNightAt(night("12-01"), { fred: {}, sec: BEFORE_FIRST_REPORT });
 
   assertEquals(revenue.entered_from, "anthropic_prospectus");
+  // The prospectus's quarterly table, in million dollars.
+  const prospectus = (value: number) => ({ value, from: "from the prospectus", link: PROSPECTUS_LINK });
   assertEquals(await shownOf(revenue.id), {
-    "2026-04-01": { value: 11560, from: "from the prospectus", link: PROSPECTUS_LINK },
-    "2026-07-01": { value: 16960, from: "from the prospectus", link: PROSPECTUS_LINK },
+    "2025-01-01": prospectus(376),
+    "2025-04-01": prospectus(787),
+    "2025-07-01": prospectus(1382),
+    "2025-10-01": prospectus(2040),
+    "2026-01-01": prospectus(4731),
+    "2026-04-01": prospectus(11555),
+    "2026-07-01": prospectus(16956),
   });
+  // Operating income ÷ revenue: 2025 Q1, −935 ÷ 376; 2026 Q2, a profit: 974 ÷ 11,555; 2026 Q3, −567 ÷ 16,956.
+  const margins = await shownOf(margin.id);
+  assertEquals(margins["2025-01-01"], prospectus(-248.67));
+  assertEquals(margins["2026-04-01"], prospectus(8.43));
+  assertEquals(margins["2026-07-01"], prospectus(-3.34));
   // Not the SEC's values: the nightly run leaves them as they are.
   assertEquals(await valuesOf(revenue.id), {});
 });
@@ -201,16 +207,15 @@ Deno.test("Anthropic's first machine-readable report switches its Series to it, 
   const github = fakeGitHub();
   const revenue = await seriesOf(25, "Anthropic");
   const margin = await seriesOf(26, "Anthropic");
-  await enterDocumentFigures(revenue.id, PROSPECTUS_REVENUE);
   await runNightAt(night("12-08"), { fred: {}, sec: BEFORE_FIRST_REPORT });
 
   // Anthropic files its report on 9 December.
   await runNightAt(night("12-09"), { fred: {}, sec: FIRST_REPORT });
 
   assert((await seriesOf(25, "Anthropic")).first_report_at !== null);
-  assertEquals(await valuesOf(revenue.id), { "2025-07-01": 1380, "2026-07-01": 16964 });
-  // −567 ÷ 16,964 = −3.34%; a year earlier, −1,900 ÷ 1,380 = −137.68%.
-  assertEquals(await valuesOf(margin.id), { "2025-07-01": -137.68, "2026-07-01": -3.34 });
+  assertEquals(await valuesOf(revenue.id), { "2025-07-01": 1382, "2026-07-01": 16964 });
+  // −567 ÷ 16,964 = −3.34%; a year earlier, −3,089 ÷ 1,382 = −223.52%.
+  assertEquals(await valuesOf(margin.id), { "2025-07-01": -223.52, "2026-07-01": -3.34 });
   assertEquals(await sentencesOf(revenue.id), [
     "Revenue of AI model companies (Anthropic): now collected from its reports to the SEC, in place of Anthropic's prospectus of 19 November 2026",
     "History loaded: 2025 Q3 to 2026 Q3",
@@ -220,11 +225,10 @@ Deno.test("Anthropic's first machine-readable report switches its Series to it, 
     "Profitability of AI model companies (Anthropic, computed by Spock): now collected from its reports to the SEC, in place of Anthropic's prospectus of 19 November 2026",
   );
   // The report's figure replaces the prospectus's; a quarter only the prospectus gives stays, labelled.
-  assertEquals(await shownOf(revenue.id), {
-    "2025-07-01": { value: 1380, from: null, link: null },
-    "2026-04-01": { value: 11560, from: "from the prospectus", link: PROSPECTUS_LINK },
-    "2026-07-01": { value: 16964, from: null, link: null },
-  });
+  const shown = await shownOf(revenue.id);
+  assertEquals(shown["2025-07-01"], { value: 1382, from: null, link: null });
+  assertEquals(shown["2026-04-01"], { value: 11555, from: "from the prospectus", link: PROSPECTUS_LINK });
+  assertEquals(shown["2026-07-01"], { value: 16964, from: null, link: null });
 
   await runProblemIssuesJob(github);
 
@@ -235,8 +239,9 @@ Deno.test("Anthropic's first machine-readable report switches its Series to it, 
   assertEquals(issue.state, "open");
   assert(issue.body.includes(`[Anthropic's prospectus of 19 November 2026](${PROSPECTUS_LINK})`), issue.body);
   assert(issue.body.includes("### Revenue of AI model companies (Anthropic)"), issue.body);
-  assert(issue.body.includes("| 2026 Q3 | 16960 million dollars | 16964 million dollars |"), issue.body);
-  assert(issue.body.includes("| 2026 Q2 | 11560 million dollars | not in the reports yet |"), issue.body);
+  assert(issue.body.includes("| 2026 Q3 | 16956 million dollars | 16964 million dollars |"), issue.body);
+  assert(issue.body.includes("| 2026 Q2 | 11555 million dollars | not in the reports yet |"), issue.body);
+  assert(issue.body.includes("| 2026 Q3 | -3.34% | -3.34% |"), issue.body);
   assert(issue.body.includes("### Profitability of AI model companies (Anthropic, computed by Spock)"), issue.body);
 });
 
@@ -244,7 +249,6 @@ Deno.test("after the switch, later nights and mornings neither switch again nor 
   await resetCollectedData();
   const github = fakeGitHub();
   const revenue = await seriesOf(25, "Anthropic");
-  await enterDocumentFigures(revenue.id, PROSPECTUS_REVENUE);
   await runNightAt(night("12-09"), { fred: {}, sec: FIRST_REPORT });
   await runProblemIssuesJob(github);
 
