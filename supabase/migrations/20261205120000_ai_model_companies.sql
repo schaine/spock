@@ -31,7 +31,13 @@ alter table public.series
   -- When the Publisher's first machine-readable figures arrived, and the
   -- Series switched to them.
   add column first_report_at timestamptz,
-  add constraint series_first_report_needs_document check (first_report_at is null or entered_from is not null);
+  -- The last day the first report can be filed: if nothing has come by
+  -- then, the Series is late and the Owner gets the usual problem issue.
+  -- Without it, a report filed under another tag would go unnoticed.
+  add column first_report_expected_by date,
+  add constraint series_first_report_needs_document check (
+    (first_report_at is null and first_report_expected_by is null) or entered_from is not null
+  );
 
 -- Figures entered from a Series' document, kept apart from the Publisher's
 -- values: the collection never changes or withdraws them, and a Publisher's
@@ -119,5 +125,94 @@ where indicator_number = 26 and publisher_series_code = 'operating_margin';
 update public.series set status = 'active',
   decimals = case indicator_number when 25 then 0 else 1 end,
   usual_gap = interval '3 months',
-  entered_from = case publisher_options ->> 'cik' when '2130357' then 'anthropic_prospectus' end
+  entered_from = case publisher_options ->> 'cik' when '2130357' then 'anthropic_prospectus' end,
+  -- Anthropic's prospectus covers up to 30 September 2026, so its first
+  -- report is its annual report for 2026 (form 10-K), due 90 days after the
+  -- year ends for a newly listed company, 31 March 2027, plus the 15 days
+  -- the SEC grants a company that asks for them (form 12b-25).
+  first_report_expected_by = case publisher_options ->> 'cik' when '2130357' then date '2027-04-15' end
 where indicator_number in (25, 26) and publisher_code = 'SEC';
+
+-- 5. Same as 20261129200000_series_names_and_periods.sql, plus a Series
+--    still waiting for its first report: late from the day after it was
+--    expected, so a report filed under another tag does not go unnoticed.
+create or replace function public.update_series_problem(p_series_id bigint, p_checked_at timestamptz)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_check public.series_checks;
+  v_series record;
+  v_problem text;
+begin
+  select * into strict v_check from public.series_checks where series_id = p_series_id for update;
+
+  select s.frequency, s.usual_gap, s.first_report_expected_by, p.name as publisher, public.label(s) as label,
+    (select max(v.period) from public.series_values v where v.series_id = s.id) as latest_period
+  into strict v_series
+  from public.series s
+  join public.publishers p on p.code = s.publisher_code
+  where s.id = p_series_id;
+
+  -- A failure is the more urgent problem: it is reported even while late.
+  v_problem := case
+    when v_check.consecutive_failed_nights >= 3 then 'failing'
+    -- Due one usual gap after the last new value; late 1.5 gaps after that.
+    when p_checked_at > v_check.last_new_value_at + v_series.usual_gap + v_series.usual_gap * 1.5 then 'late'
+    -- Still waiting for its first report after the last day it could be filed.
+    when v_series.latest_period is null
+      and (p_checked_at at time zone 'Europe/Paris')::date > v_series.first_report_expected_by then 'late'
+  end;
+
+  if v_problem is not distinct from v_check.problem then
+    null; -- Already reported: one line per problem, not one per night.
+  elsif v_problem = 'failing' then
+    insert into public.update_log (logged_at, kind, series_id, sentence, details)
+    values (p_checked_at, 'missed_check', p_series_id,
+      format('Missed check: %s could not be read for %s, %s nights in a row',
+        v_series.publisher, v_series.label, v_check.consecutive_failed_nights),
+      jsonb_build_object('problem', 'failing', 'since', v_check.failing_since,
+        'failed_nights', v_check.consecutive_failed_nights));
+  elsif v_problem = 'late' and v_series.latest_period is null then
+    insert into public.update_log (logged_at, kind, series_id, sentence, details)
+    values (p_checked_at, 'missed_check', p_series_id,
+      format('Missed check: no first report from %s for %s; it was expected by %s',
+        v_series.publisher, v_series.label, to_char(v_series.first_report_expected_by, 'FMDD FMMonth YYYY')),
+      jsonb_build_object('problem', 'late', 'since', p_checked_at,
+        'first_report_expected_by', v_series.first_report_expected_by));
+  elsif v_problem = 'late' then
+    insert into public.update_log (logged_at, kind, series_id, sentence, details)
+    values (p_checked_at, 'missed_check', p_series_id,
+      format('Missed check: no new value from %s for %s since %s; the latest is %s',
+        v_series.publisher, v_series.label,
+        to_char(v_check.last_new_value_at at time zone 'Europe/Paris', 'FMDD FMMonth YYYY'),
+        public.format_period(v_series.latest_period, v_series.frequency)),
+      jsonb_build_object('problem', 'late', 'since', p_checked_at,
+        'last_new_value_at', v_check.last_new_value_at));
+  elsif v_problem is null then
+    insert into public.update_log (logged_at, kind, series_id, sentence, details)
+    values (p_checked_at, 'missed_check', p_series_id,
+      format('Back to normal: %s, from %s', v_series.label, v_series.publisher),
+      jsonb_build_object('problem', 'back_to_normal', 'ended', v_check.problem));
+  end if;
+
+  update public.series_checks
+  set problem = v_problem,
+    problem_since = case
+      when v_problem is not distinct from v_check.problem then v_check.problem_since
+      when v_problem = 'failing' then v_check.failing_since
+      when v_problem = 'late' then p_checked_at
+    end,
+    -- A late Series is noted at once; a failing one after more than a week,
+    -- since a short outage leaves its figure current.
+    not_updated_since = case
+      when v_problem = 'late' or p_checked_at > v_check.failing_since + interval '7 days'
+        then v_check.last_new_value_at
+    end
+  where series_id = p_series_id;
+end;
+$$;
+
+-- Same as 20261129120000_missed_checks.sql, with the Series named by `label`.
+

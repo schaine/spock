@@ -273,3 +273,41 @@ Deno.test("after the switch, Anthropic's figures missing at the SEC is a failed 
   if (error) throw error;
   assertEquals(check.failure_reason, "SEC answered 404");
 });
+
+Deno.test("no first report from Anthropic by 15 April 2027: its Series are late, and the Owner gets a problem issue", async () => {
+  await resetCollectedData();
+  const github = fakeGitHub();
+  // 23:30 in Paris (summer time).
+  const parisNight = (day: string) => `2027-${day}T21:30:00Z`;
+
+  await runNightAt(parisNight("04-15"), { fred: {}, sec: BEFORE_FIRST_REPORT });
+  await runProblemIssuesJob(github);
+  assertEquals(github.issues, []);
+
+  await runNightAt(parisNight("04-16"), { fred: {}, sec: BEFORE_FIRST_REPORT });
+  await runProblemIssuesJob(github);
+
+  const revenue = await seriesOf(25, "Anthropic");
+  assertEquals(await sentencesOf(revenue.id), [
+    "Missed check: no first report from SEC for Revenue of AI model companies (Anthropic); it was expected by 15 April 2027",
+  ]);
+  const titles = github.issues.map((i) => i.title).sort();
+  assertEquals(titles, [
+    "Late Series: Profitability of AI model companies (Anthropic, computed by Spock), from SEC",
+    "Late Series: Revenue of AI model companies (Anthropic), from SEC",
+  ]);
+  const issue = github.issues.find((i) => i.title.includes("Revenue"))!;
+  assert(
+    issue.body.includes("the company's first machine-readable report was expected by 15 April 2027, and none has come"),
+    issue.body,
+  );
+
+  // The report comes at last: back to normal, and the issue is closed.
+  await runNightAt(parisNight("04-20"), { fred: {}, sec: FIRST_REPORT });
+  await runProblemIssuesJob(github);
+
+  assertEquals(issue.state, "closed");
+  assert(
+    (await sentencesOf(revenue.id)).includes("Back to normal: Revenue of AI model companies (Anthropic), from SEC"),
+  );
+});

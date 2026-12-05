@@ -36,6 +36,8 @@ interface SeriesStatus {
   failureReason: string | null;
   lastNewValueAt: string | null;
   lastSuccessAt: string | null;
+  /** Set while the Series waits for the company's first machine-readable report. */
+  firstReportExpectedBy: string | null;
 }
 
 interface Issue {
@@ -95,7 +97,7 @@ async function readStatus(db: SupabaseClient): Promise<SeriesStatus[]> {
   const { data, error } = await db
     .from("series")
     .select(
-      "id, publisher_series_code, label, publishers(name), " +
+      "id, publisher_series_code, label, first_report_expected_by, first_report_at, publishers(name), " +
         "series_checks(problem, problem_since, consecutive_failed_nights, failure_reason, last_new_value_at, " +
         "last_success_at)",
     )
@@ -117,6 +119,7 @@ async function readStatus(db: SupabaseClient): Promise<SeriesStatus[]> {
       failureReason: check?.failure_reason ?? null,
       lastNewValueAt: check?.last_new_value_at ?? null,
       lastSuccessAt: check?.last_success_at ?? null,
+      firstReportExpectedBy: row.first_report_at ? null : row.first_report_expected_by,
     };
   });
 }
@@ -155,6 +158,11 @@ function issueBody(series: SeriesStatus, key: ProblemKey): string {
       `- **Problem:** its check has failed ${series.failedNights} nights in a row`,
       `- **Reason:** ${series.failureReason ?? "not recorded"}`,
     );
+  } else if (!series.lastNewValueAt && series.firstReportExpectedBy) {
+    lines.push(
+      `- **Problem:** the company's first machine-readable report was expected by ` +
+        `${parisDate(series.firstReportExpectedBy)}, and none has come`,
+    );
   } else {
     const lastNewValue = series.lastNewValueAt ? parisDate(series.lastNewValueAt) : "Spock started collecting it";
     lines.push(`- **Problem:** no new value has come since ${lastNewValue}`);
@@ -172,6 +180,9 @@ function issueBody(series: SeriesStatus, key: ProblemKey): string {
     key.problem === "failing"
       ? "For the agent: the full technical error is in `series_checks.last_error`, readable only with Spock's " +
         "secret key."
+      : !series.lastNewValueAt && series.firstReportExpectedBy
+      ? "For the agent: check the company's filings at the SEC. If it has filed its report, its figures may be " +
+        "tagged differently from what the Series asks for."
       : "For the agent: check whether the Publisher has released a new value, changed its release calendar, or " +
         "moved or closed the Series.",
     "",
