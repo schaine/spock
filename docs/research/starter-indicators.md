@@ -920,6 +920,11 @@ separately listed company again.
     and $26.1 billion (twelve months to 2026-09-30);
   - operating loss of $1.3 billion for the nine months to 2026-09-30,
     against $5.2 billion a year earlier (Indicator 26);
+  - a quarterly table (pages 165 and 166) gives revenue and operating
+    income (loss) for each quarter from 2025 Q1 to 2026 Q3; Spock entered
+    these on 2026-12-05 (ticket #26). Revenue went from $376 million
+    (2025 Q1) to $16,956 million (2026 Q3); the only operating profit was
+    $974 million in 2026 Q2;
   - purchases of property and equipment were small: $2 million, $15 million
     and $131 million for 2023 to 2025, and $925 million for the nine months
     to 2026-09-30, plus $1,955 million of prepayments for leased assets.
