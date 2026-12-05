@@ -3,6 +3,7 @@
 // browser holds anyway, and writes issues with GitHub's built-in token: no
 // key is stored for this job.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { updateFirstReportIssues } from "./first_report_issues.ts";
 import { updateProblemIssues } from "./series_problem_issues.ts";
 
 function setting(name: string): string {
@@ -11,9 +12,11 @@ function setting(name: string): string {
   return value;
 }
 
-await updateProblemIssues({
+const job = {
   status: createClient(setting("SUPABASE_URL"), setting("SUPABASE_PUBLISHABLE_KEY"), {
     auth: { persistSession: false },
   }),
   github: { repository: setting("GITHUB_REPOSITORY"), token: setting("GITHUB_TOKEN"), fetch },
-});
+};
+await updateProblemIssues(job);
+await updateFirstReportIssues(job);

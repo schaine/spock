@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import postgres from "npm:postgres@4.1.1";
 import { runNightlyCollection } from "../_shared/nightly_collection.ts";
 import { updateProblemIssues } from "../../../problem_issues/series_problem_issues.ts";
+import { updateFirstReportIssues } from "../../../problem_issues/first_report_issues.ts";
 
 const env = (name: string): string => {
   const value = Deno.env.get(name);
@@ -30,6 +31,30 @@ export async function resetCollectedData(): Promise<void> {
   const sql = postgres(env("SUPABASE_DB_URL"), { onnotice: () => {} });
   try {
     await sql`truncate public.series_values, public.series_checks, public.update_log restart identity`;
+    // Undo what tests entered or switched (see `enterDocumentFigures`).
+    await sql`update public.series set first_report_at = null where first_report_at is not null`;
+    for (const { seriesId, period } of enteredByTests.splice(0)) {
+      await sql`delete from public.document_figures where series_id = ${seriesId} and period = ${period}`;
+    }
+  } finally {
+    await sql.end();
+  }
+}
+
+const enteredByTests: { seriesId: number; period: string }[] = [];
+
+/**
+ * Enters figures from a Series' document, as the agent does in a migration
+ * (decision 23 of docs/research/starter-indicators.md). The next
+ * `resetCollectedData` takes them out again.
+ */
+export async function enterDocumentFigures(seriesId: number, figures: Record<string, number>): Promise<void> {
+  const sql = postgres(env("SUPABASE_DB_URL"), { onnotice: () => {} });
+  try {
+    for (const [period, value] of Object.entries(figures)) {
+      await sql`insert into public.document_figures (series_id, period, value) values (${seriesId}, ${period}, ${value})`;
+      enteredByTests.push({ seriesId, period });
+    }
   } finally {
     await sql.end();
   }
@@ -438,8 +463,7 @@ export function fakeGitHub() {
  * status as a Visitor, against the stand-in GitHub.
  */
 export async function runProblemIssuesJob(github: ReturnType<typeof fakeGitHub>): Promise<void> {
-  await updateProblemIssues({
-    status: visitor,
-    github: { repository: REPO, token: TEST_GITHUB_TOKEN, fetch: github.fetch },
-  });
+  const job = { status: visitor, github: { repository: REPO, token: TEST_GITHUB_TOKEN, fetch: github.fetch } };
+  await updateProblemIssues(job);
+  await updateFirstReportIssues(job);
 }

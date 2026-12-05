@@ -10,6 +10,14 @@ Publisher.
   (`{ withoutLatest: "..." }` in `harness.ts`): the same answer without the figures of its latest filing, its report
   for 2026 Q3 filed on 12 November 2026. About 130 KB in all.
 
+- `1769628.RevenueFromContractWithCustomerExcludingAssessedTax.json` and `1769628.OperatingIncomeLoss.json`:
+  CoreWeave's revenue and operating income (Indicators 25 and 26), as the SEC gave them on 5 December 2026, made the
+  same way. Picked up by `SEC_FULL_HISTORIES` too. About 8 KB.
+
+Anthropic has filed no machine-readable figures yet: on 5 December 2026 the SEC answered 404 ("NoSuchKey") for both
+its tags, which the tests give as `NOT_FILED_YET` in `ai_model_companies_test.ts`. Its first report does not exist
+yet either, so the test writes that answer itself (`FIRST_REPORT`), in the shape of CoreWeave's.
+
 How they were made, on 2026-12-01: downloaded with `curl` from the API, which needs no key, and saved unchanged. They
 are not trimmed, so that the tests load each company's full history. The request declared a User-Agent naming the
 program but no contact email: the Owner's email must never be written in this repository (decision 3 of

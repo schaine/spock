@@ -76,7 +76,7 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED, Eurostat and ECB Series and hyperscaler capital spending are collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED, Eurostat, ECB and SEC Series is collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
@@ -85,11 +85,11 @@ Deno.test("every FRED, Eurostat and ECB Series and hyperscaler capital spending 
   const others = series.filter((s) => s.publisher_code !== "FRED");
   // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts,
   // real pay per hour (computed by Spock from Eurostat) in real_pay_per_hour_test.ts,
-  // hyperscaler capital spending (SEC) in hyperscaler_capital_spending_test.ts.
-  const hyperscaler = (s: { indicator_number: number }) => s.indicator_number === 20;
+  // hyperscaler capital spending (SEC) in hyperscaler_capital_spending_test.ts,
+  // AI model companies (SEC) in ai_model_companies_test.ts.
   assert(
-    others.every((s) => (s.status === "active") === (["EUROSTAT", "ECB"].includes(s.publisher_code) || hyperscaler(s))),
-    "Only FRED, Eurostat, the ECB and hyperscaler capital spending are collected so far",
+    others.every((s) => (s.status === "active") === ["EUROSTAT", "ECB", "SEC"].includes(s.publisher_code)),
+    "Only FRED, Eurostat, the ECB and the SEC are collected so far",
   );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.

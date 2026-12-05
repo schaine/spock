@@ -1256,6 +1256,11 @@ questions.
 23. **Anthropic's prospectus figures** (25, 26) are entered once by hand, by
     the agent, labelled "from the prospectus" with a link, until its first
     machine-readable report takes over.
+    Added by the Owner on 2026-12-05 (ticket #26): after the switch, a
+    prospectus figure stays on screen, labelled, for any quarter the reports
+    do not give; and if no machine-readable report has come by 15 April
+    2027 (the 2026 annual report's deadline with its 15-day extension), its
+    Series are late and the Owner gets the usual problem issue.
 24. **Adding up hyperscalers (20)**: each company's quarter counts in the
     calendar quarter in which it ends; a quarter's total appears only once
     all seven have reported.

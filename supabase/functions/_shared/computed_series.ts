@@ -45,6 +45,18 @@ export const computations: Record<string, (inputs: InputValues) => Observation[]
       ["microsoft", "alphabet", "amazon", "meta", "oracle", "coreweave", "nvidia"],
       (companies) => Math.round(companies.reduce((sum, value) => sum + value, 0) * 1e6) / 1e6,
     ),
+  /**
+   * Indicator 26: an AI model company's operating income ÷ its revenue, as a
+   * percentage of revenue. Rounded to a hundredth of a percent, which keeps
+   * floating-point leftovers from showing as Revisions. A quarter without
+   * revenue has no margin.
+   */
+  operating_margin: (inputs) =>
+    combine(
+      inputs,
+      ["operating_income", "revenue"],
+      ([operatingIncome, revenue]) => Math.round((operatingIncome / revenue) * 100 * 100) / 100,
+    ),
 };
 
 /**
