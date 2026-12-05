@@ -32,7 +32,7 @@ export function formatCheckedOn(at: Date): string {
 }
 
 /** Rates and percentages change in points; counts, money and indexes in per cent. */
-export function isRate(unit: string): boolean {
+function isRate(unit: string): boolean {
   return unit === "percent" || unit.startsWith("percent ");
 }
 

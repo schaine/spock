@@ -18,7 +18,7 @@ function DataDashboard() {
         </h2>
         <div className="mt-6 grid grid-cols-12 gap-6 max-md:gap-4">
           <div className="col-span-6 min-w-0 max-lg:col-span-12">
-            <IndicatorCard number={1} name="Unemployment rate" years={10} />
+            <IndicatorCard indicatorNumber={1} name="Unemployment rate" years={10} />
           </div>
         </div>
       </section>

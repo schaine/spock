@@ -4,11 +4,11 @@
 import type { Frequency } from "@/lib/format";
 import { visitorDatabase } from "@/lib/supabase";
 
-export const REGIONS = ["US", "EU", "FR"] as const;
+const REGIONS = ["US", "EU", "FR"] as const;
 export type Region = (typeof REGIONS)[number];
 
 /** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
-export interface ChartPoint {
+export interface LinePoint {
   date: Date;
   value: number | null;
 }
@@ -20,7 +20,7 @@ export interface RegionFigures {
   frequency: Frequency;
   /** The last successful check of the Series, if any. */
   checkedAt: Date | null;
-  points: ChartPoint[];
+  points: LinePoint[];
   latest: { period: Date; value: number } | null;
   /** The value one year before the latest one, if the Publisher gave it. */
   yearBefore: number | null;
@@ -45,7 +45,7 @@ interface SeriesRow {
 }
 
 /** The first day of this month, `years` years ago (10Y on 5 Dec 2026 starts on 1 Dec 2016). */
-export function periodStart(today: Date, years: number): Date {
+function periodStart(today: Date, years: number): Date {
   return new Date(Date.UTC(today.getUTCFullYear() - years, today.getUTCMonth(), 1));
 }
 
@@ -58,9 +58,9 @@ function addMonths(date: Date, months: number): Date {
 const MONTHS_BETWEEN: Partial<Record<Frequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
 
 /** Puts a null point where a period is missing, so the line is not joined across it. */
-function withGaps(values: { date: Date; value: number }[], frequency: Frequency): ChartPoint[] {
+function withGaps(values: { date: Date; value: number }[], frequency: Frequency): LinePoint[] {
   const step = MONTHS_BETWEEN[frequency];
-  const points: ChartPoint[] = [];
+  const points: LinePoint[] = [];
   for (const point of values) {
     const previous = points.at(-1);
     if (step && previous && point.date > addMonths(previous.date, step)) {
@@ -80,7 +80,8 @@ function valueAYearBefore(values: { date: Date; value: number }[], frequency: Fr
   return values.filter((v) => v.date.getTime() <= target).at(-1)?.value ?? null;
 }
 
-export async function loadIndicatorFigures(indicatorNumber: number, years: number, today = new Date()): Promise<IndicatorFigures> {
+export async function loadIndicatorFigures(indicatorNumber: number, years: number): Promise<IndicatorFigures> {
+  const today = new Date();
   const db = visitorDatabase();
   const series = await db
     .from("series")

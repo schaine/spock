@@ -1,7 +1,7 @@
 // One Indicator over time, with the Historical episodes shaded behind it
 // (spec #71, stories 24 to 26, 31 and 39), styled per
 // design-system/data-visualisation.md.
-import { type ChartPoint, crosshair, defineChart, lineY, rect, text } from "@tanstack/charts";
+import { type ChartPoint, crosshair, defineChart, dot, lineY, rect, text } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -23,7 +23,7 @@ const TOOLTIP_STYLE = {
   "--ts-chart-tooltip-border-radius": "var(--radius-md)",
   "--ts-chart-tooltip-shadow": "var(--shadow-overlay)",
   "--ts-chart-tooltip-padding": "8px 12px",
-  "--ts-chart-tooltip-font": "500 0.875rem/1.2 var(--font-ui)",
+  "--ts-chart-tooltip-font": "var(--text-label-2--font-weight) var(--text-label-2)/var(--text-label-2--line-height) var(--font-ui)",
 } as React.CSSProperties;
 
 interface Row {
@@ -43,6 +43,8 @@ function tokens() {
     episode: token("--color-episode"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
+    // label-2, in pixels, for the text the chart draws itself.
+    label2: Number.parseFloat(token("--text-label-2")) * Number.parseFloat(css.fontSize),
   };
 }
 
@@ -82,11 +84,11 @@ function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date
 
 export function IndicatorChart({ name, figures }: { name: string; figures: IndicatorFigures }) {
   const { start, end, regions } = figures;
+  const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   const definition = useMemo(() => {
     const colours = tokens();
     const [low, high] = valueDomain(regions);
-    const episodes = episodesBetween(start, end);
-    const unitOf = new Map(regions.map((r) => [r.region, r]));
+    const figuresOf = new Map(regions.map((r) => [r.region, r]));
 
     return defineChart({
       focus: "group-x",
@@ -97,7 +99,7 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
           title: points[0] ? formatPeriod(points[0].xValue as Date, figures.frequency) : "",
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
-            const region = unitOf.get(row.region);
+            const region = figuresOf.get(row.region);
             return row.value === null || !region
               ? []
               : [{ label: row.region, value: formatValue(row.value, region.unit, region.decimals) }];
@@ -117,8 +119,8 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
               text: (e) => episodeLabel(e, width - 48, start, end),
               anchor: "start",
               dx: 6,
-              dy: 10,
-              fontSize: 12,
+              dy: 11,
+              fontSize: colours.label2,
               fontWeight: 500,
               fill: colours.muted,
             }),
@@ -128,6 +130,18 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
             lineY(
               r.points.map((p) => ({ region: r.region, date: p.date, value: p.value })),
               { id: `line-${r.region}`, x: "date", y: "value", z: "region", ...lineStyle(r.region, colours) },
+            ),
+          ),
+          // The latest point: a 4 px dot in the line's colour (data-visualisation.md, Axes and grid).
+          ...regions.map((r) =>
+            decorative(
+              dot(r.latest ? [{ date: r.latest.period, value: r.latest.value }] : [], {
+                id: `latest-${r.region}`,
+                x: "date",
+                y: "value",
+                r: 2,
+                fill: lineStyle(r.region, colours).stroke,
+              }),
             ),
           ),
         ],
@@ -147,9 +161,9 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
         },
       }),
     });
-  }, [regions, start, end, figures.frequency]);
+  }, [regions, start, end, episodes, figures.frequency]);
 
-  const episodeNames = episodesBetween(start, end).map((e) => e.name);
+  const episodeNames = episodes.map((e) => e.name);
   return (
     <Chart
       definition={definition}

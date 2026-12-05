@@ -5,6 +5,7 @@ import { ArrowsOutSimple, Info } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
+import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +14,7 @@ import { loadIndicatorFigures, type Region, type RegionFigures } from "@/lib/ind
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
-const CARD = "flex h-[29.5rem] flex-col gap-5 rounded-lg bg-card p-7 text-card-foreground shadow-card max-md:p-5";
+const CARD_SIZE = "h-[29.5rem] max-md:p-5";
 
 const FREQUENCY_LABEL: Record<Frequency, string> = {
   daily: "Daily",
@@ -27,18 +28,23 @@ const FREQUENCY_LABEL: Record<Frequency, string> = {
 // Region tags double as the chart's legend (Region tag).
 const SWATCH: Record<Region, string> = { US: "bg-series-us", EU: "bg-series-eu", FR: "bg-series-fr" };
 
-export function IndicatorCard({ number, name, years }: { number: number; name: string; years: number }) {
+export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumber: number; name: string; years: number }) {
   const titleId = useId();
   const figures = useQuery({
-    queryKey: ["indicator", number, years],
-    queryFn: () => loadIndicatorFigures(number, years),
+    queryKey: ["indicator", indicatorNumber, years],
+    queryFn: () => loadIndicatorFigures(indicatorNumber, years),
     retry: 1,
   });
 
   if (figures.isPending) return <CardSkeleton name={name} />;
 
   return (
-    <section aria-labelledby={titleId} className={CARD}>
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      // The skeleton fades into the card (data-visualisation.md, First load).
+      className={cn(CARD_SIZE, "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none")}
+    >
       <header className="flex items-start justify-between gap-3">
         <h3 id={titleId} className="font-display text-heading-3">
           {name}
@@ -64,13 +70,13 @@ export function IndicatorCard({ number, name, years }: { number: number; name: s
         <>
           <ul className="grid grid-cols-3 gap-3">
             {figures.data.regions.map((r) => (
-              <LatestValue key={r.region} figures={r} />
+              <LatestValue key={r.region} regionFigures={r} />
             ))}
           </ul>
           <IndicatorChart name={name} figures={figures.data} />
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -88,9 +94,9 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
 }
 
 /** A Region's latest value, its period and its change over a year; "Checked on…" on pointing or tapping. */
-function LatestValue({ figures }: { figures: RegionFigures }) {
+function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const [open, setOpen] = useState(false);
-  const { region, latest, yearBefore, unit, decimals, frequency, checkedAt } = figures;
+  const { region, latest, yearBefore, unit, decimals, frequency, checkedAt } = regionFigures;
   const body = (
     <>
       <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
@@ -130,7 +136,7 @@ function LatestValue({ figures }: { figures: RegionFigures }) {
 /** The card's exact shape while its data loads (Loading skeleton). */
 function CardSkeleton({ name }: { name: string }) {
   return (
-    <div className={CARD} aria-busy="true">
+    <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
       <div className="flex gap-3">
@@ -139,6 +145,6 @@ function CardSkeleton({ name }: { name: string }) {
         <Skeleton className="h-7 w-13 rounded-full" />
       </div>
       <Skeleton className="w-full rounded-md" style={{ height: CHART_HEIGHT }} />
-    </div>
+    </Card>
   );
 }
