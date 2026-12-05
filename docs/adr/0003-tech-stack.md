@@ -76,7 +76,11 @@ choices under `docs/agents/decisions.md` section 4.
 
 Cards read the database straight from the Visitor's browser with the
 publishable key, so the Worker only sends the page and stays far under
-Cloudflare's free CPU limit.
+Cloudflare's free CPU limit. The key reaches the page when Spock is built:
+it is the build variable `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare
+(the Worker's Settings, Build, Variables and secrets), set for both
+Production and Preview, or previews cannot load data. Added by the Owner on
+2026-12-05.
 
 ## Where data is stored
 
