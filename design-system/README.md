@@ -22,8 +22,8 @@ The previews in this system are plain HTML renderings for reference. Build the r
 - **Questions as titles.** Each Watched relationship is a plain-language question: "Are workers getting their share of AI's gains?" Sections too: "Is AI arriving?", "Is AI replacing work?", "Who gets the gains?", "Are households and firms paying the price?"
 - **Glossary words, exactly, capitalised:** Indicator, Flag, Divergence, Pattern, Watched relationship, Insight, Owner, Visitor, Signals dashboard, Data dashboard, Region.
 - **Frequencies:** Monthly · Quarterly · Yearly, capitalised, separated by middle dots, in `label-2`.
-- **Sources** under every chart in `label-2`, muted: "Source: FRED / BLS", "Source: Eurostat". Values Spock derives say "Computed by Spock".
-- **Missing data is labelled, not hidden:** "Data coverage · Yearly data only · from 2010".
+- **Sources live on the Sources page,** not under charts: cards carry no "Source", "Computed by Spock" or "Data coverage" line (spec #71, grill decision). The Sources page says where each Series comes from, which values Spock computes, and what coverage is missing.
+- **Missing data is labelled, not hidden:** "No data for FR" on the card; the reason on the Sources page.
 - **FRED attribution** sits at the top of the Sources page, with a link to FRED's terms of use and to Spock's Terms page: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." No page has a footer or a FRED line at the bottom (Owner, 2026-12-01).
 - Interpretation belongs only in an Insight, written by the Owner.
 

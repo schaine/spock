@@ -8,7 +8,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled at the top in `label-2`, `muted-foreground`.
 3. **Watched relationship charts overlay two or more Indicators** on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
 4. **Flags are a banner above the chart**, never a mark on it. The chart does not change when a Flag fires.
-5. **Missing or limited data is labelled** in a Data-coverage notice under the chart.
+5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows; the Region chips above the chart are the legend.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
 8. **Motion is feedback, not decoration.** Every chart animation follows **Motion and interaction** below.

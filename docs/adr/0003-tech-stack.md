@@ -61,6 +61,23 @@ choices under `docs/agents/decisions.md` section 4.
 | Cloudflare's Vite plugin | `@cloudflare/vite-plugin` | 1.70.2 |
 | Hosting (replace 4.165.0 in the Stack table) | Wrangler | 4.170.0 |
 
+### Versions added with the first Indicator card (2026-12-05, ticket #77)
+
+Latest stable releases on npm that day, pinned in `web/package.json`. Small
+choices under `docs/agents/decisions.md` section 4.
+
+| Part | Choice | Version |
+| --- | --- | --- |
+| Charts (replace the line in the Stack table) | `@tanstack/charts`, with its React entry `@tanstack/charts/react`; `@tanstack/react-charts` is only a compatibility package | 1.5.0 |
+| Data fetching (replace the line in the Stack table) | TanStack Query | 5.108.5 |
+| Reading the database from the browser | `supabase-js` | 2.120.0 |
+| The cta's variants (design system) | `class-variance-authority` | 0.7.1 |
+| Loading the test database in browser tests | `postgres` (npm) | 4.2.0 |
+
+Cards read the database straight from the Visitor's browser with the
+publishable key, so the Worker only sends the page and stays far under
+Cloudflare's free CPU limit.
+
 ## Where data is stored
 
 - Supabase project in the **West EU (Ireland)** region, `eu-west-1`, in the Owner's `sch-design` organization. It holds Indicators, Flags and Insights. The only personal data is the Owner's own login: Visitors have no accounts. Corrected on 2026-11-28: this line first said Paris (`eu-west-3`), but the project's settings show Ireland. Both are in the European Union, so the data-location rule holds.
