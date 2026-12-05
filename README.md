@@ -24,10 +24,9 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
   it goes on. I only tell it to go on without the docs if I accept the risk.
 - **Merge a pull request:** open the PR link Claude gives me. Check that all
   checks are green (✅). Read the summary at the top and look at the
-  screenshots. Open the **preview link** that Cloudflare posts in a comment
-  on the pull request (once issue #92 is done): it is Spock with this pull
-  request's changes, on my computer or my phone. If it matches what I asked, click **Squash and
-  merge**. GitHub then deletes the branch by itself. If a check is red (❌),
+  screenshots. Open the **preview link** at the top of the description: it
+  is Spock with this pull request's changes, on my computer or my phone. If
+  it matches what I asked, click **Squash and merge**. GitHub then deletes the branch by itself. If a check is red (❌),
   do not merge: ask Claude to fix it.
 - **Spock online:** each merge into `main` publishes Spock at its address
   (see "Spock online" below) within a few minutes. Nothing to do.
@@ -45,7 +44,8 @@ like `https://<branch>-spock.aeroasset.workers.dev`.
 
 Cloudflare Workers hosts Spock for free (ADR 0003). Cloudflare's GitHub
 connection builds the `web/` folder: a merge into `main` publishes Spock,
-and any other branch gets its own preview link, posted on its pull request.
+and any other branch gets its own preview link, written at the top of its
+pull request.
 Its settings are in `web/wrangler.jsonc` and in the Cloudflare dashboard
 (**Workers & Pages** → **spock** → **Settings** → **Build**).
 
