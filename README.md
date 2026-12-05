@@ -40,8 +40,8 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
 
 ## Spock online
 
-Spock's address: not yet known. It appears once Cloudflare is connected to
-this repository (issue #92).
+Spock's address: <https://spock.aeroasset.workers.dev>. Preview links look
+like `https://<branch>-spock.aeroasset.workers.dev`.
 
 Cloudflare Workers hosts Spock for free (ADR 0003). Cloudflare's GitHub
 connection builds the `web/` folder: a merge into `main` publishes Spock,
