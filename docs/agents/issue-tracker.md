@@ -72,6 +72,13 @@ Some endpoints need an issue's `<id>`: its numeric **database id**, read with
   ```
 
   A PR that implements an issue has `Closes #<n>` in its body.
+- **Preview link**: every PR body starts with
+  `**Preview link:** <https://<preview>-spock.aeroasset.workers.dev>`, where
+  `<preview>` is the branch name with each `/` replaced by `-`
+  (`claude/admiring-cannon-ey4fql` → `claude-admiring-cannon-ey4fql`).
+  Cloudflare's own comment with the link does not always appear (#92). The
+  link works once the PR's "Workers Builds: spock" check has passed; tell the
+  owner if that check fails.
 - **Read a PR and its diff**:
 
   ```bash
