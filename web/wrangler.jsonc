@@ -8,6 +8,11 @@
   // The newest date the pinned Wrangler supports; a newer one stops the tests.
   "compatibility_date": "2026-11-30",
   "main": "@tanstack/react-start/server-entry",
+  // Keep Spock's address (spock.aeroasset.workers.dev) and the preview links
+  // switched on. A new Worker showed both off in the dashboard, so the
+  // defaults are not enough.
+  "workers_dev": true,
+  "preview_urls": true,
   // Cloudflare's Previews guide asks for this block; it stays empty while
   // Spock has no Cloudflare bindings, variables or secrets.
   "previews": {}
