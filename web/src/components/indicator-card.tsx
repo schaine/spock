@@ -3,7 +3,7 @@
 // own data, so "Reload data" reloads this card only.
 import { ArrowsOutSimple, Info } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
@@ -35,6 +35,10 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
     queryFn: () => loadIndicatorFigures(indicatorNumber, years),
     retry: 1,
   });
+  // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
+  useEffect(() => {
+    if (figures.error) console.error(`Couldn't load ${name}:`, figures.error);
+  }, [figures.error, name]);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
 
