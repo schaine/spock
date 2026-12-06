@@ -86,3 +86,20 @@ test("pointing at the chart, or tapping it on a phone, shows the values at that 
   else await page.mouse.move(x, y);
   await expect(page.getByRole("status").filter({ hasText: "Oct 2026" })).toContainText("4.4%");
 });
+
+test("on a computer the chart names each Region at the end of its line; on a phone the Region tags do", async ({ page, isMobile }) => {
+  const card = await openData(page);
+  const chart = card.getByRole("img", { name: /Unemployment rate/ });
+  for (const region of ["US", "EU", "FR"]) {
+    if (isMobile) await expect(chart.getByText(region, { exact: true })).toHaveCount(0);
+    else await expect(chart.getByText(region, { exact: true })).toBeVisible();
+  }
+});
+
+test("each Region tag shows a sample of its line, so it matches the chart", async ({ page }) => {
+  const card = await openData(page);
+  const region = (name: string) => card.getByRole("listitem").filter({ hasText: name });
+  await expect(region("US").getByRole("img", { name: "Solid black line" })).toBeVisible();
+  await expect(region("EU").getByRole("img", { name: "Dashed black line" })).toBeVisible();
+  await expect(region("FR").getByRole("img", { name: "Solid grey line" })).toBeVisible();
+});

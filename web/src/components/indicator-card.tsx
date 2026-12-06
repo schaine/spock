@@ -25,11 +25,31 @@ const FREQUENCY_LABEL: Record<Frequency, string> = {
   yearly: "Yearly",
 };
 
-// Region tags double as the chart's legend (Region tag).
-const SWATCH: Record<Region, string> = { US: "bg-series-us", EU: "bg-series-eu", FR: "bg-series-fr" };
+// Region tags double as the chart's legend (Region tag): each shows a sample of its line,
+// so EU's tag shows the black dashed line the chart draws, not the silver of its bars.
+const LINE_SAMPLE: Record<Region, string> = { US: "Solid black line", EU: "Dashed black line", FR: "Solid grey line" };
+
+function LineSample({ region }: { region: Region }) {
+  const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
+  return (
+    <svg role="img" aria-label={LINE_SAMPLE[region]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+      <line
+        x1="0"
+        y1="5"
+        x2="16"
+        y2="5"
+        stroke={stroke}
+        strokeWidth={region === "EU" ? 1.5 : 2}
+        strokeDasharray={region === "EU" ? "5 4" : undefined}
+      />
+    </svg>
+  );
+}
 
 export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumber: number; name: string; years: number }) {
   const titleId = useId();
+  // The line the mouse is on, so the chart can fade the other lines.
+  const [focusRegion, setFocusRegion] = useState<Region | null>(null);
   const figures = useQuery({
     queryKey: ["indicator", indicatorNumber, years],
     queryFn: () => loadIndicatorFigures(indicatorNumber, years),
@@ -77,7 +97,7 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
               <LatestValue key={r.region} regionFigures={r} />
             ))}
           </ul>
-          <IndicatorChart name={name} figures={figures.data} />
+          <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
         </>
       )}
     </Card>
@@ -104,7 +124,7 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const body = (
     <>
       <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
-        <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", SWATCH[region])} />
+        <LineSample region={region} />
         {region}
       </span>
       {latest && (
