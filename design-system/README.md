@@ -12,7 +12,7 @@ Stack: React 19 + TanStack Start, Tailwind CSS 4, shadcn/ui (fully restyled, sam
 2. The fonts load from Google Fonts in the root route's `<head>` (`web/src/routes/__root.tsx`): Newsreader (optical size, 400 and 600) and Urbanist (300, 500 and 600). There are no font files to ship.
 3. Install shadcn/ui components as usual, then restyle them with the classes in each component's guidelines (`components/<Name>/README.md`). Keep shadcn's props and slot names; do not invent a new API.
 4. Never write a hex value in a component. Use the Tailwind classes the tokens generate: `bg-background`, `bg-card`, `bg-chip`, `text-muted-foreground`, `bg-accent`, `text-tertiary-ink`, `font-display text-heading-2`, `text-label-2`, `rounded-lg`, `shadow-card`, `shadow-overlay`.
-5. Charts read `--color-series-us|fr|eu|highlight`, `--color-heat-1…5` and `--color-episode` from CSS (`getComputedStyle(document.documentElement)`), so a token change restyles them. Rules in **Data visualisation**.
+5. Charts read `--color-series-us|fr|eu|highlight`, `--color-heat-1…5` and `--color-episode` from CSS (`getComputedStyle(document.documentElement)`), so a token change restyles them. Rules in `data-visualisation.md`.
 
 The previews in this system are plain HTML renderings for reference. Build the real components from shadcn/ui.
 
@@ -43,7 +43,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 **Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls; filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px.
 
-**Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in **Data visualisation**.
+**Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in `data-visualisation.md`.
 
 ## Iconography
 

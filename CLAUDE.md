@@ -20,6 +20,9 @@ Spock is a macroeconomic intelligence platform that monitors key economic indica
 - Before writing or reviewing code, read `docs/agents/coding-standards.md`.
 - Every UI change must follow the design system in `design-system/`; read
   `design-system/README.md` first.
+- Before choosing or drawing a chart, read
+  `design-system/data-visualisation.md`. Its rules win over any general
+  charts skill.
 
 ## Agent skills
 
