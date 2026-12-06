@@ -106,7 +106,7 @@ export function IndicatorChart({
 }: {
   name: string;
   figures: IndicatorFigures;
-  /** The Region the Visitor points at, in the card header or on the chart: the other lines fade. */
+  /** The line the mouse is on: the other lines fade. */
   focusRegion?: Region | null;
   /** Called with the line the mouse is on, or null when it leaves the lines. */
   onFocusRegion?: (region: Region | null) => void;
@@ -134,7 +134,7 @@ export function IndicatorChart({
     const colours = tokens();
     const [low, high] = valueDomain(regions);
     const figuresOf = new Map(regions.map((r) => [r.region, r]));
-    // Fades a Region's line, latest point and name while the Visitor points at another one
+    // Fades a Region's line, latest point and name while the mouse is on another line
     // (Motion and interaction, Hover highlight).
     const strength = (region: Region) => (focusRegion && focusRegion !== region ? 0.2 : 1);
     const withLatest = regions.flatMap((r) => (r.latest ? [{ region: r.region, latest: r.latest }] : []));

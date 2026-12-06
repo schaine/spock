@@ -48,7 +48,7 @@ function LineSample({ region }: { region: Region }) {
 
 export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumber: number; name: string; years: number }) {
   const titleId = useId();
-  // The Region the Visitor points at, so the chart can fade the other lines.
+  // The line the mouse is on, so the chart can fade the other lines.
   const [focusRegion, setFocusRegion] = useState<Region | null>(null);
   const figures = useQuery({
     queryKey: ["indicator", indicatorNumber, years],
@@ -94,7 +94,7 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
         <>
           <ul className="grid grid-cols-3 gap-3">
             {figures.data.regions.map((r) => (
-              <LatestValue key={r.region} regionFigures={r} onFocusRegion={setFocusRegion} />
+              <LatestValue key={r.region} regionFigures={r} />
             ))}
           </ul>
           <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
@@ -118,10 +118,7 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
 }
 
 /** A Region's latest value, its period and its change over a year; "Checked on…" on pointing or tapping. */
-function LatestValue({
-  regionFigures,
-  onFocusRegion,
-}: { regionFigures: RegionFigures; onFocusRegion: (region: Region | null) => void }) {
+function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const [open, setOpen] = useState(false);
   const { region, latest, yearBefore, unit, decimals, frequency, checkedAt } = regionFigures;
   const body = (
@@ -148,20 +145,9 @@ function LatestValue({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           className={cn(column, "rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
-          // Pointing opens it and fades the other lines on a computer. On a phone, tapping
-          // (the trigger's own click and focus) does both, until the Visitor taps elsewhere.
-          onPointerEnter={(e) => {
-            if (e.pointerType !== "mouse") return;
-            setOpen(true);
-            onFocusRegion(region);
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "mouse") return;
-            setOpen(false);
-            onFocusRegion(null);
-          }}
-          onFocus={() => onFocusRegion(region)}
-          onBlur={() => onFocusRegion(null)}
+          // Pointing opens it on a computer; tapping (the trigger's own click) on a phone.
+          onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+          onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
         >
           {body}
         </PopoverTrigger>
