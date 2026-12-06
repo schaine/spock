@@ -60,7 +60,7 @@ const BREAK_SENTENCE = "Break in Share of firms using AI, United States, from 17
 const nightWith = async (answers: Record<string, SavedAnswer>, day = "2026-12-06") =>
   await runNightAt(parisNight(day), { fred: {}, census: { ...DECEMBER_FILES, ...answers } });
 
-Deno.test("the first night loads the share of US firms using AI from September 2023, both questions in one history", async () => {
+Deno.test("the first night loads the share of US firms using AI from September 2023, both questions in one Series", async () => {
   await resetCollectedData();
 
   await nightWith({});

@@ -11,7 +11,7 @@
 // on 2026-12-06).
 import { BTOS_FILES_URL, btosLayoutOf, readBtos } from "./btos.ts";
 import { type Collector, type Observation, PublisherError } from "./collector.ts";
-import { type Cell, NotAnExcelFile, readOnlySheet, type Rows } from "./xlsx.ts";
+import { NotAnExcelFile, plain, readOnlySheet, type Rows } from "./xlsx.ts";
 
 const FILES_URL = "https://www.census.gov/construction/c30/xlsx/";
 
@@ -83,9 +83,6 @@ function layoutOf(options: Record<string, unknown>, file: string): FileLayout {
   }
   return { title, unit, column };
 }
-
-/** One line of text, as a person reads it: footnote marks and line breaks are spacing. */
-const plain = (cell: Cell | undefined) => String(cell ?? "").replace(/\s+/g, " ").trim();
 
 /**
  * The column's values, oldest first, or why the file cannot be read. The

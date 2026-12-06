@@ -13,6 +13,9 @@ export type Cell = number | string;
 /** A sheet's rows, by row number (1 for the first), each mapping a column letter ("A") to its cell. */
 export type Rows = Map<number, Map<string, Cell>>;
 
+/** A cell as one line of text, as a person reads it: line breaks and repeated spaces are spacing. */
+export const plain = (cell: Cell | undefined) => String(cell ?? "").replace(/\s+/g, " ").trim();
+
 /** Why the file could not be read. */
 export class NotAnExcelFile extends Error {}
 

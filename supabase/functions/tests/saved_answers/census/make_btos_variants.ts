@@ -31,6 +31,11 @@ const emptied: Edit = (xml) => xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, "<
 /** Empties the current file's sheets other than the answers (2 to 6), for the small files. */
 const otherSheetsEmptied = Object.fromEntries([2, 3, 4, 5, 6].map((n) => [`xl/worksheets/sheet${n}.xml`, emptied]));
 
+/** Empties the archived file's sheets other than the answers (2 to 16), for the small files. */
+const originalOtherSheetsEmptied = Object.fromEntries(
+  Array.from({ length: 15 }, (_, i) => [`xl/worksheets/sheet${i + 2}.xml`, emptied]),
+);
+
 const NATIONAL = "National_2026-12-06.xlsx";
 const ORIGINAL = "ai_core_questions_2026-12-06.xlsx";
 const original = Deno.args[0];
@@ -50,7 +55,7 @@ await rewrite(
 await rewrite(NATIONAL, "other/National_without_2026-11-16.xlsx", { [ANSWERS]: withoutColumn("E") });
 // The question and its answers, no cycle: the answers for a test about another Series.
 await rewrite(NATIONAL, "other/National_no_cycles.xlsx", { ...otherSheetsEmptied, [ANSWERS]: then(onlyAiUse, noCycles) });
-await rewrite(ORIGINAL, "other/ai_core_questions_no_cycles.xlsx", { [ANSWERS]: then(onlyAiUse, noCycles) });
+await rewrite(ORIGINAL, "other/ai_core_questions_no_cycles.xlsx", { ...originalOtherSheetsEmptied, [ANSWERS]: then(onlyAiUse, noCycles) });
 // The question written as it was before the Census Bureau called AI "Super Intelligence".
 await rewrite(NATIONAL, "other/National_question_reworded.xlsx", { ...otherSheetsEmptied,
   [ANSWERS]: then(
@@ -63,6 +68,6 @@ await rewrite(NATIONAL, "other/National_text_for_a_share.xlsx", { ...otherSheets
   [ANSWERS]: then(onlyAiUse, replacing(/(<c r="F16"[^>]*><is><t>)[^<]*</, "$1S<")),
 });
 // The original question's last cycle (202520, column E) named 202524, the current file's first.
-await rewrite(ORIGINAL, "other/ai_core_questions_cycle_in_both_files.xlsx", {
+await rewrite(ORIGINAL, "other/ai_core_questions_cycle_in_both_files.xlsx", { ...originalOtherSheetsEmptied,
   [ANSWERS]: then(onlyAiUse, replacing(/(<c r="E1"[^>]*><is><t>)202520</, "$1202524<")),
 });

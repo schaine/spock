@@ -8,8 +8,10 @@
 // The files are laid out for people, not machines, so the reader checks the
 // layout it was written for and refuses any other: a changed file is a missed
 // check, never a guess.
+// Both real files (about 1.1 MB and 100 KB) read in about 50 ms: only the
+// sheet of answers is unzipped (measured on 2026-12-06).
 import { type Observation, PublisherError } from "./collector.ts";
-import { type Cell, NotAnExcelFile, openWorkbook, type Rows } from "./xlsx.ts";
+import { NotAnExcelFile, openWorkbook, plain, type Rows } from "./xlsx.ts";
 
 export const BTOS_FILES_URL = "https://www.census.gov/hfp/btos/downloads/";
 
@@ -50,22 +52,22 @@ export async function readBtos(
   download: (file: string) => Promise<Uint8Array<ArrayBuffer>>,
 ): Promise<Observation[]> {
   // Which file gave each cycle, so two files giving the same one are caught.
-  const sources = new Map<string, string>();
+  const fileOfCycle = new Map<string, string>();
   const observations: Observation[] = [];
   for (const layout of files) {
     const bytes = await download(layout.file);
-    let found: Map<string, number> | string;
+    let shares: Map<string, number> | string;
     try {
-      found = readAnswer(await (await openWorkbook(bytes)).sheet(layout.sheet), layout, answer);
+      shares = readAnswer(await (await openWorkbook(bytes)).sheet(layout.sheet), layout, answer);
     } catch (error) {
       if (!(error instanceof NotAnExcelFile)) throw error;
-      found = `is not the expected Excel file: ${error.message}`;
+      shares = `is not the expected Excel file: ${error.message}`;
     }
-    if (typeof found === "string") {
-      throw new PublisherError({ kind: "unexpected_answer" }, `The Census Bureau's ${layout.file} ${found}.`);
+    if (typeof shares === "string") {
+      throw new PublisherError({ kind: "unexpected_answer" }, `The Census Bureau's ${layout.file} ${shares}.`);
     }
-    for (const [cycle, value] of found) {
-      const other = sources.get(cycle);
+    for (const [cycle, value] of shares) {
+      const other = fileOfCycle.get(cycle);
       if (other) {
         // Each file measures it differently: neither figure can be chosen.
         throw new PublisherError(
@@ -73,15 +75,12 @@ export async function readBtos(
           `The Census Bureau's ${other} and ${layout.file} both give a figure for cycle ${cycle}.`,
         );
       }
-      sources.set(cycle, layout.file);
+      fileOfCycle.set(cycle, layout.file);
       observations.push({ period: collectionStart(cycle), value });
     }
   }
   return observations.sort((a, b) => a.period.localeCompare(b.period));
 }
-
-/** One line of text, as a person reads it: line breaks and double spaces are spacing. */
-const plain = (cell: Cell | undefined) => String(cell ?? "").replace(/\s+/g, " ").trim();
 
 /**
  * The share of businesses giving the answer, by cycle, or why the sheet
@@ -123,7 +122,11 @@ function readAnswer(rows: Rows, { sheet, question }: BtosFile, answer: string): 
   return values;
 }
 
-/** A cycle code: the year, then the fortnight of the year (01 to 26). */
+/**
+ * A cycle code: the year, then the fortnight of the year (01 to 26). The
+ * files' Data Dictionary says a year of 53 ISO weeks makes fortnight 26
+ * 21 days long, so there is never a 27th.
+ */
 function isCycle(code: string): boolean {
   const fortnight = Number(code.slice(4));
   return fortnight >= 1 && fortnight <= 26;
