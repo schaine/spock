@@ -127,11 +127,11 @@ const answerNameOf = (url: URL) =>
 const NO_VALUES = '{"observations":[]}';
 
 /**
- * Eurostat's answer for a Series a test is not about: the one Series the
+ * Eurostat's (or AMECO's) answer for a Series a test is not about: the one Series the
  * request asks for, with no values, as Eurostat answers for a period range
  * that has none.
  */
-function noEurostatValues(url: URL): string {
+function noJsonStatValues(url: URL, timeDimension = "time"): string {
   const options = requestOptions(url);
   const dimension = Object.fromEntries(
     options.map(([k, v]) => [k, { category: { index: { [v]: 0 }, label: { [v]: v } } }]),
@@ -140,9 +140,9 @@ function noEurostatValues(url: URL): string {
     version: "2.0",
     class: "dataset",
     value: {},
-    id: [...options.map(([k]) => k), "time"],
+    id: [...options.map(([k]) => k), timeDimension],
     size: [...options.map(() => 1), 0],
-    dimension: { ...dimension, time: { category: { index: {}, label: {} } } },
+    dimension: { ...dimension, [timeDimension]: { category: { index: {}, label: {} } } },
   });
 }
 
@@ -155,6 +155,17 @@ export const ECB_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
   [...Deno.readDirSync(new URL("./saved_answers/ecb/", import.meta.url))]
     .filter((f) => f.name.endsWith(".csv"))
     .map((f) => [f.name.slice(0, -".csv".length), f.name]),
+);
+
+/**
+ * Every AMECO Series' full history, as AMECO gave it (see
+ * `saved_answers/ameco/README.md`), by the name of its saved answer, named
+ * as Eurostat's: the dataset, then each option in alphabetical order.
+ */
+export const AMECO_FULL_HISTORIES: Record<string, string> = Object.fromEntries(
+  [...Deno.readDirSync(new URL("./saved_answers/ameco/", import.meta.url))]
+    .filter((f) => f.name.endsWith(".json"))
+    .map((f) => [f.name.slice(0, -".json".length), f.name]),
 );
 
 /** The name of an ECB answer: `CISS.D.US.Z0Z.4F.EC.SS_CIN.IDX`, from `/service/data/CISS/D.US...`. */
@@ -196,7 +207,7 @@ export interface PublisherRequest {
   headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb" | "sec";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
@@ -269,7 +280,9 @@ async function answerFor(
  * `eurostatAnswerName`) to the answer Eurostat gives tonight; `ecb` maps the
  * name of an ECB saved answer (dataset, then key) to the answer the ECB gives
  * tonight; `sec` maps the name of an SEC saved answer (CIK, then tag) to the
- * answer the SEC gives tonight. A Series they leave out gets an answer with no values.
+ * answer the SEC gives tonight; `ameco` maps the name of an AMECO saved
+ * answer (named as Eurostat's) to the answer AMECO gives tonight. A Series
+ * they leave out gets an answer with no values.
  */
 export async function runNightAt(
   isoMoment: string,
@@ -278,6 +291,7 @@ export async function runNightAt(
     eurostat?: Record<string, SavedAnswer>;
     ecb?: Record<string, SavedAnswer>;
     sec?: Record<string, SavedAnswer>;
+    ameco?: Record<string, SavedAnswer>;
   },
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
@@ -304,8 +318,14 @@ export async function runNightAt(
     if (requestUrl.hostname === "ec.europa.eu") {
       record();
       const answer = saved.eurostat?.[answerNameOf(requestUrl)];
-      if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
+      if (answer === undefined) return new Response(noJsonStatValues(requestUrl), { status: 200 });
       return await answerFor("eurostat", answer, requestUrl);
+    }
+    if (requestUrl.hostname === "webgate.ec.europa.eu") {
+      record();
+      const answer = saved.ameco?.[answerNameOf(requestUrl)];
+      if (answer === undefined) return new Response(noJsonStatValues(requestUrl, "TIME_PERIOD"), { status: 200 });
+      return await answerFor("ameco", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
       record();
