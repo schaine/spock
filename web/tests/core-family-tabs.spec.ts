@@ -123,6 +123,16 @@ test("real household consumption shows the quarterly US Series, though the month
   await expect(us).not.toContainText("Oct 2026");
 });
 
+test("a chart in a unit other than percent names its unit once, at the top of its scale", async ({ page }) => {
+  await openData(page, "/data?tab=finance-and-failures");
+  const card = page.getByRole("region", { name: "Business failures" });
+  // Once under France's latest value, once above the scale; the ticks are numbers only.
+  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(2);
+  // A rate needs no words: "%" is on every tick.
+  await openData(page);
+  await expect(page.getByRole("region", { name: "Unemployment rate", exact: true }).getByText("percent")).toHaveCount(0);
+});
+
 test("on a phone the tab row scrolls sideways, so every Core family stays one tap away", async ({ page, isMobile }) => {
   test.skip(!isMobile, "On a computer the five tabs fit on one row.");
   await openData(page);

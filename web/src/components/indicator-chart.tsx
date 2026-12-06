@@ -9,7 +9,7 @@ import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatNumberIn, formatPeriod, formatValue } from "@/lib/format";
+import { formatNumberIn, formatPeriod, formatValue, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
@@ -296,7 +296,7 @@ export function IndicatorChart({
               line: false,
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
               ticks: { count: 4, size: 0, format: (v: number) =>
-                  // Numbers only: the unit is under each latest value, and would crowd the plot here.
+                  // Numbers only: the unit's words sit once above the axis, and would crowd the plot on every tick.
                   formatNumberIn(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)),
               },
             },
@@ -307,13 +307,17 @@ export function IndicatorChart({
   }, [regions, start, end, episodes, tooltipFrequency, focusRegion, height]);
 
   const episodeNames = episodes.map((e) => e.name);
+  // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
+  const axisUnit = unitWords(regions[0]?.unit ?? "percent");
   return (
-    <div
-      ref={frame}
-      className="min-h-0 min-w-0 flex-1"
-      onPointerMove={followPointer}
-      onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
+      {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
+      <div
+        ref={frame}
+        className="min-h-0 min-w-0 flex-1"
+        onPointerMove={followPointer}
+        onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
+      >
       <Chart
         definition={definition}
         height={height}
@@ -333,6 +337,7 @@ export function IndicatorChart({
           pointsAtDate.current = points;
         }}
       />
+      </div>
     </div>
   );
 }
