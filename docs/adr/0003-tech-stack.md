@@ -78,8 +78,8 @@ Cards read the database straight from the Visitor's browser with the
 publishable key, so the Worker only sends the page and stays far under
 Cloudflare's free CPU limit. The database's address and publishable key are
 written in the code (`web/src/lib/supabase.ts`): both are public by design,
-and a Cloudflare build variable did not reach preview builds (pull request
-#102). Approved by the Owner on 2026-12-06.
+and a Cloudflare build variable did not reach preview builds (pull
+request #102). Approved by the Owner on 2026-12-06.
 
 ## Where data is stored
 
