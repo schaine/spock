@@ -1,11 +1,10 @@
 import { createFileRoute, type ErrorComponentProps, useRouter } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { IndicatorCard } from "@/components/indicator-card";
 import { Page } from "@/components/page";
 import { Cta } from "@/components/ui/cta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CORE_FAMILIES, type CoreFamilySlug, loadDataDashboardCards } from "@/lib/core-families";
-
-const isCoreFamily = (value: unknown): value is CoreFamilySlug => CORE_FAMILIES.some((f) => f.slug === value);
+import { CORE_FAMILIES, type CoreFamilySlug, isCoreFamily, loadDataDashboardCards } from "@/lib/core-families";
 
 export const Route = createFileRoute("/data")({
   head: () => ({ meta: [{ title: "Data · Spock" }] }),
@@ -60,7 +59,8 @@ function DataDashboard() {
 /** When the list of cards cannot be read, the page says so calmly and offers to try again. */
 function DataDashboardError({ error }: ErrorComponentProps) {
   const router = useRouter();
-  console.error("Couldn't load the Data dashboard:", error);
+  // The reason goes to the browser's console, for diagnosis; the page stays calm.
+  useEffect(() => console.error("Couldn't load the Data dashboard:", error), [error]);
   return (
     <Page title="Data">
       <div className="mt-8 flex flex-col items-start gap-4">

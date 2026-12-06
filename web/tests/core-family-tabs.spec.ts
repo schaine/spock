@@ -115,6 +115,14 @@ test("business failures show the quarterly Series, not the monthly one", async (
   await expect(card).toContainText("Quarterly");
 });
 
+test("real household consumption shows the quarterly US Series, though the monthly one was entered first", async ({ page }) => {
+  await openData(page, "/data?tab=households");
+  const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "US" });
+  await expect(us).toContainText("Q3 2026");
+  await expect(us).toContainText("16,960.654");
+  await expect(us).not.toContainText("Oct 2026");
+});
+
 test("on a phone the tab row scrolls sideways, so every Core family stays one tap away", async ({ page, isMobile }) => {
   test.skip(!isMobile, "On a computer the five tabs fit on one row.");
   await openData(page);

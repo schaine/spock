@@ -2,7 +2,7 @@
 // which Series each card draws in each Region (spec #71, stories 1 to 3, 7,
 // 50 and 52; ticket #78), read as any Visitor (ADR 0002).
 import type { Frequency } from "@/lib/format";
-import type { Region } from "@/lib/indicator-data";
+import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
 /** The Core families in priority order, with their short tab name and their name in the address. */
@@ -16,7 +16,10 @@ export const CORE_FAMILIES = [
 
 export type CoreFamilySlug = (typeof CORE_FAMILIES)[number]["slug"];
 
-export interface IndicatorCardSeries {
+export const isCoreFamily = (value: unknown): value is CoreFamilySlug => CORE_FAMILIES.some((f) => f.slug === value);
+
+/** One Indicator card: the Indicator, and the Series it draws. */
+export interface DashboardCard {
   number: number;
   name: string;
   /** The ids of the Series the card draws, one per Region at most. */
@@ -24,7 +27,7 @@ export interface IndicatorCardSeries {
 }
 
 /** The cards of each Core family, in the order of the research note (the Indicators' numbers). */
-export type DataDashboardCards = Record<CoreFamilySlug, IndicatorCardSeries[]>;
+export type DataDashboardCards = Record<CoreFamilySlug, DashboardCard[]>;
 
 interface SeriesRow {
   id: number;
@@ -83,7 +86,7 @@ export async function loadDataDashboardCards(): Promise<DataDashboardCards> {
   for (const indicator of indicators.data) {
     const family = CORE_FAMILIES.find((f) => f.name === indicator.core_family);
     const own = shownSeries.filter((s) => s.indicator_number === indicator.number);
-    const shown = (["US", "EU", "FR"] as const).flatMap((region) => {
+    const shown = REGIONS.flatMap((region) => {
       const s = seriesShown(own.filter((row) => row.region_code === region));
       return s ? [s.id] : [];
     });

@@ -41,7 +41,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 **Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard.
 
-**Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls; filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px.
+**Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls (the five Core family tabs too, scrolling sideways on a phone); filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px (inside the option in a track that scrolls).
 
 **Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in `data-visualisation.md`.
 

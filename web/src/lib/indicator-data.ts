@@ -4,7 +4,7 @@
 import { FREQUENCIES, type Frequency } from "@/lib/format";
 import { visitorDatabase } from "@/lib/supabase";
 
-const REGIONS = ["US", "EU", "FR"] as const;
+export const REGIONS = ["US", "EU", "FR"] as const;
 export type Region = (typeof REGIONS)[number];
 
 /** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
