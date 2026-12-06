@@ -75,3 +75,9 @@ rewrite(REAL, "other/privsatime_month_written_differently.xlsx", sheet=keep_rows
 rewrite(REAL, "other/privsatime_value_withheld.xlsx",
         sheet=then(keep_rows(10), lambda x: re.sub(r'<c r="J6" s="4"><v>\d+</v></c>',
                                                     '<c r="J6" s="4" t="inlineStr"><is><t>(S)</t></is></c>', x)))
+# August 2026's row (7) emptied, as if a blank row cut the months in two.
+rewrite(REAL, "other/privsatime_blank_row_among_months.xlsx",
+        sheet=then(keep_rows(10), lambda x: ROW.sub(lambda m: "" if m.group(1) == "7" else m.group(0), x)))
+# September 2026's data-centre cell (J6) left empty, between October's and August's figures.
+rewrite(REAL, "other/privsatime_figure_missing.xlsx",
+        sheet=then(keep_rows(10), lambda x: re.sub(r'<c r="J6" s="4"><v>\d+</v></c>', "", x)))

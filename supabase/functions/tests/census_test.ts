@@ -145,3 +145,11 @@ Deno.test("the Census Bureau out of reach is a failed check that says so", async
   const result = await check();
   assertEquals([result.failure_reason, result.consecutive_failed_nights], ["US Census Bureau could not be reached", 1]);
 });
+
+Deno.test("a blank row among the months is refused, never read as the end of the history", async () => {
+  await assertRefused("other/privsatime_blank_row_among_months.xlsx", "Jul-26");
+});
+
+Deno.test("a month without a figure between months with one is refused, never left as a silent gap", async () => {
+  await assertRefused("other/privsatime_figure_missing.xlsx", "Sep-26r");
+});

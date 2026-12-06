@@ -25,6 +25,9 @@ center" and two columns after it), which is enough for what they stand for:
 - `other/privsatime_month_written_differently.xlsx`: October 2026 written "October 2026p" instead of "Oct-26p".
 - `other/privsatime_value_withheld.xlsx`: September 2026's data-centre figure replaced by "(S)", the mark the Census
   Bureau uses for a figure it withholds.
+- `other/privsatime_blank_row_among_months.xlsx`: August 2026's row emptied, so a blank row cuts the months in two.
+- `other/privsatime_figure_missing.xlsx`: September 2026's data-centre cell left empty, between two months with a
+  figure.
 
 Some tests also give answers that are not in this folder: a web page in place of the file, an error status, or the
 Census Bureau out of reach. They stand for the Census Bureau going wrong, so there is no real answer to save.

@@ -4,6 +4,8 @@
 // The file is laid out for people, not machines, so the collector checks the
 // layout it was written for and refuses any other: a changed file is a missed
 // check, never a guess.
+// The real file (about 200 KB, a 1 MB sheet once unzipped) reads in about
+// 30 ms, well within the Edge Function's CPU limit (measured on 2026-12-06).
 import { type Collector, type Observation, PublisherError } from "./collector.ts";
 import { type Cell, NotAnExcelFile, readOnlySheet, type Rows } from "./xlsx.ts";
 
@@ -93,7 +95,11 @@ function readColumn(rows: Rows, { title, unit, column }: FileLayout): Observatio
 
   const observations: Observation[] = [];
   let expected: { year: number; month: number } | null = null;
-  for (let n = headerRow + 1; rows.has(n); n++) {
+  // The first month without a figure, once figures have started: the column
+  // must then stay empty down to its oldest month (January 2014 for data centres).
+  let emptySince: string | null = null;
+  let n = headerRow + 1;
+  for (; rows.has(n); n++) {
     const label = plain(rows.get(n)!.get("A"));
     const month = monthOf(label, expected);
     if (!month) {
@@ -103,10 +109,20 @@ function readColumn(rows: Rows, { title, unit, column }: FileLayout): Observatio
     }
     const cell = rows.get(n)!.get(letter);
     if (typeof cell === "string") return `has "${cell}" for ${label} in the column "${column}", not a number`;
-    if (cell !== undefined) {
+    if (cell === undefined) {
+      if (observations.length > 0) emptySince ??= label;
+    } else if (emptySince) {
+      return `has no figure for ${emptySince} in the column "${column}", yet one for ${label} further down`;
+    } else {
       observations.push({ period: `${month.year}-${String(month.month).padStart(2, "0")}-01`, value: cell });
     }
     expected = month.month === 1 ? { year: month.year - 1, month: 12 } : { year: month.year, month: month.month - 1 };
+  }
+  // The months end at an empty row; notes follow. A month further down means
+  // an empty row cut the months in two.
+  const later = numbers.find((row) => row > n && /^[A-Z][a-z]{2}-\d{2}/.test(plain(rows.get(row)!.get("A"))));
+  if (later !== undefined) {
+    return `has an empty row ${n} before "${plain(rows.get(later)!.get("A"))}" in row ${later}`;
   }
   return observations.reverse();
 }
