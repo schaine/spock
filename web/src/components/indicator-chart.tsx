@@ -298,7 +298,7 @@ export function IndicatorChart({
         height={CHART_HEIGHT}
         style={TOOLTIP_STYLE}
         // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
-        // under reduced motion. Being tested by the Owner before the Motion rules change.
+        // under reduced motion (data-visualisation.md, Motion and interaction).
         className={cn(
           "min-w-0 font-ui text-label-2 text-muted-foreground",
           "[&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] motion-reduce:[&_:is(path,circle,text)]:transition-none",

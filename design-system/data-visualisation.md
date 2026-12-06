@@ -52,13 +52,14 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 1. **Every motion answers a user action or a real change on screen.** Nothing moves for show.
 2. **Motion keeps object constancy.** On a data change, the same line moves to its new place, keyed by a stable id (Region, Indicator), never by array index. Switching to an unrelated Indicator cross-fades instead of morphing.
 3. **One movement at a time per card.**
-4. **The more frequent, the shorter and subtler.** Hover is near-instant; a period change can take longer.
+4. **The more frequent, the shorter and subtler.** Hover on a control is near-instant; a period change can take longer. Fading whole lines is the exception: at ~100 ms it reads as a jump, so it is slower (Hover highlight).
 
 ### Timing and easing
 
 | Situation | Duration |
 | --- | --- |
 | Feedback: hover, press, a chip switched on | ~100 ms (the cta's 120 ms is in range) |
+| Lines fading on hover (Hover highlight) | after the mouse rests 80 ms; fade out 250 ms ease-out, back in 150 ms ease-in-out |
 | Data change: Region, period, Indicator | 200–300 ms |
 | Element entering / leaving | 300 ms / 200 ms |
 | Absolute maximum | 400 ms |
@@ -74,7 +75,7 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 - **The tooltip is extra, never essential.** The latest value stays in the card header.
 - **Region on or off:** the chip fills in ~100 ms; the line fades in or out while the y-axis rescales in the same movement; the other lines slide, never jump.
 - **Period change:** lines and axes move together to the new range (200–300 ms).
-- **Hover highlight:** pointing at a line (the mouse within 16 px of it) fades the other lines, their latest points and names to 20% in ~100 ms, so the focused one stands out (#109). Pointing at a Region tag or the latest values in the card header does not: it only opens "Checked on…" (Owner, 2026-12-06). TanStack Charts has no built-in for this: the chart compares the pointer's height with each Region's point at the date under it.
+- **Hover highlight:** pointing at a line (the mouse within 16 px of it) fades the other lines, their latest points and names to 20%, so the focused one stands out (#109). The fade starts once the mouse has rested 80 ms on a line, so sweeping across the chart does not flicker; it takes 250 ms (ease-out), and the lines come back in 150 ms (Owner, 2026-12-06: ~100 ms felt instant). Pointing at a Region tag or the latest values in the card header does not: it only opens "Checked on…" (Owner, 2026-12-06). TanStack Charts has no built-in for this: the chart compares the pointer's height with each Region's point at the date under it.
 - **Historical episodes:** hovering a band darkens it slightly and shows its name and dates.
 - **Numbers do not roll.** A changed header value cross-fades; no counting animation.
 - **Watched relationship panel:** the supporting charts unfold with a height animation (~250 ms).
