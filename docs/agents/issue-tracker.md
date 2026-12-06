@@ -78,7 +78,10 @@ Some endpoints need an issue's `<id>`: its numeric **database id**, read with
   (`claude/admiring-cannon-ey4fql` → `claude-admiring-cannon-ey4fql`).
   Cloudflare's own comment with the link does not always appear (#92). The
   link works once the PR's "Workers Builds: spock" check has passed; tell the
-  owner if that check fails.
+  owner if that check fails. Cloud sessions cannot open preview links: if you
+  could not open it, say so plainly in the PR body and in your message, so
+  the owner opens it before merging. Screenshots of a screen show Spock's
+  real figures, never made-up test figures.
 - **Read a PR and its diff**:
 
   ```bash

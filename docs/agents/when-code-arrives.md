@@ -19,7 +19,10 @@ this in the same pull request as that code.
 5. Add a pointer to it in `CLAUDE.md`: "Before writing or reviewing code, read
    `docs/agents/coding-standards.md`."
 6. If the project has a visible interface, every PR that changes it shows
-   before/after screenshots in its body (the `/pr` skill does this).
+   before/after screenshots in its body (the `/pr` skill does this). The
+   screenshots show the project's real data, never made-up test figures. If
+   you could not open the PR's preview link yourself, say so plainly in the
+   PR body and in your message, so the owner opens it before merging.
 7. Hosting and releases are technical decisions: follow
    `docs/agents/decisions.md`, and prefer a setup where a merge to `main`
    publishes the new version and every PR gets a preview link the owner can

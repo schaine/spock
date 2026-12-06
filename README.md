@@ -62,6 +62,12 @@ supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edg
 scripts/test.sh
 ```
 
+The browser tests in `web/` read the same test database. Set
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_DB_URL` from
+`supabase status -o env` (as `scripts/test.sh` does), then run `npm test` in
+`web/`. In a cloud session, also set `PLAYWRIGHT_CHROMIUM_PATH` to the
+pre-installed Chromium.
+
 In a cloud session, if Docker Hub refuses the downloads ("429 Too Many
 Requests"), start the test database from GitHub's copies instead: put
 `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io` before `supabase start`.
