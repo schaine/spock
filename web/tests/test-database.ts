@@ -78,7 +78,7 @@ function flatValues(first: string, last: string, monthsApart: number, value: num
 }
 
 /** The first quarter of labour productivity per hour in each Region: the EU's comes last. */
-export const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-01" };
+const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-01" };
 
 /**
  * Other Series with saved values, found by their Publisher's code and options (ids differ between databases).

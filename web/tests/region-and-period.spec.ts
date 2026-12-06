@@ -73,7 +73,7 @@ test("MAX with one Region shows its full history", async ({ page }) => {
   await expect(chart).toHaveAccessibleName(/, US, Jan 1947 to /);
 });
 
-test("30Y reaches back past 1995, so the Internet wave is shown", async ({ page }) => {
+test("30Y shows the end of the Internet wave", async ({ page }) => {
   await openData(page);
   await page.getByRole("radio", { name: "30Y" }).click();
   await expect(page).toHaveURL("/data?period=30Y");

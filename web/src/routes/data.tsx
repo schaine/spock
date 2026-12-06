@@ -54,7 +54,7 @@ function DataDashboard() {
           value={regionChoice}
           // Choosing the selected option again keeps it: a choice is never empty.
           onValueChange={(value: string) =>
-            value && choose({ region: value === "All regions" ? undefined : (value as Region) })
+            value && choose({ region: isRegion(value) ? value : undefined })
           }
         >
           {REGION_CHOICES.map((choice) => (
@@ -67,7 +67,7 @@ function DataDashboard() {
           type="single"
           aria-label="Period"
           value={period}
-          onValueChange={(value: string) => value && choose({ period: value === "10Y" ? undefined : (value as Period) })}
+          onValueChange={(value: string) => isPeriod(value) && choose({ period: value === "10Y" ? undefined : value })}
         >
           {PERIODS.map((choice) => (
             <ToggleGroupItem key={choice} value={choice}>

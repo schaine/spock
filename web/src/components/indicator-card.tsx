@@ -127,9 +127,13 @@ export function IndicatorCard({
         <>
           {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
           <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
-            {figures.data.regions.map((r) => (
-              <LatestValue key={r.region} regionFigures={r} large={regionChoice !== "All regions"} />
-            ))}
+            {figures.data.regions.map((r) =>
+              regionChoice === "All regions" ? (
+                <LatestValue key={r.region} regionFigures={r} />
+              ) : (
+                <LargeLatestValue key={r.region} regionFigures={r} />
+              ),
+            )}
           </ul>
           <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
         </>
@@ -152,9 +156,8 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
 }
 
 /** A Region's latest value, its period and its change over a year. Plain text: nothing happens on pointing or tapping (Owner, 2026-12-06). */
-function LatestValue({ regionFigures, large }: { regionFigures: RegionFigures; large: boolean }) {
+function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
-  if (large) return <LargeLatestValue regionFigures={regionFigures} />;
   return (
     <li className="flex min-w-0 flex-col items-start gap-2">
       <RegionTag region={region} />
