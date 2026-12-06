@@ -77,11 +77,15 @@ function flatValues(first: string, last: string, monthsApart: number, value: num
   return values;
 }
 
+/** The first quarter of labour productivity per hour in each Region: the EU's comes last. */
+export const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-01" };
+
 /**
  * Other Series with saved values, found by their Publisher's code and options (ids differ between databases).
  * - The number of unemployed people in the United States: a supporting Series, never shown (spec #71, story 52).
  * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
  * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
+ * - Labour productivity per hour, quarterly to Q3 2026, starting at a different date in each Region (PRODUCTIVITY_STARTS).
  */
 const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
@@ -97,6 +101,17 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
   },
   { code: "PCEC96", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 16_990.1) },
   { code: "PCECC96", options: {}, values: flatValues("2014-01-01", "2026-07-01", 3, 16_960.654) },
+  { code: "OPHNFB", options: {}, values: flatValues(PRODUCTIVITY_STARTS.US, "2026-07-01", 3, 116.2) },
+  {
+    code: "namq_10_lp_ulc",
+    options: { geo: "FR", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
+    values: flatValues(PRODUCTIVITY_STARTS.FR, "2026-07-01", 3, 101.3),
+  },
+  {
+    code: "namq_10_lp_ulc",
+    options: { geo: "EU27_2020", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
+    values: flatValues(PRODUCTIVITY_STARTS.EU, "2026-07-01", 3, 103.8),
+  },
 ];
 
 /** An Indicator whose Series are all "coming soon" while the tests run: data-centre construction spending. */

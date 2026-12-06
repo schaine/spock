@@ -7,6 +7,17 @@ import { visitorDatabase } from "@/lib/supabase";
 export const REGIONS = ["US", "EU", "FR"] as const;
 export type Region = (typeof REGIONS)[number];
 
+/** The Region control: every Region, or one (spec #71, story 8). */
+export const REGION_CHOICES = ["All regions", ...REGIONS] as const;
+export type RegionChoice = (typeof REGION_CHOICES)[number];
+export const isRegion = (value: unknown): value is Region => REGIONS.some((r) => r === value);
+
+/** The period control (spec #71, story 9). */
+export const PERIODS = ["5Y", "10Y", "30Y", "MAX"] as const;
+export type Period = (typeof PERIODS)[number];
+export const isPeriod = (value: unknown): value is Period => PERIODS.some((p) => p === value);
+const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y": 10, "30Y": 30 };
+
 /** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
 export interface LinePoint {
   date: Date;
@@ -81,6 +92,31 @@ function valueAYearBefore(values: { date: Date; value: number }[], frequency: Fr
   return values.filter((v) => v.date.getTime() <= target).at(-1)?.value ?? null;
 }
 
+/** The first period a Series has a value for, or null when it has none. */
+async function firstPeriod(seriesId: number): Promise<Date | null> {
+  const rows = await visitorDatabase()
+    .from("values_shown")
+    .select("period")
+    .eq("series_id", seriesId)
+    .order("period")
+    .limit(1)
+    .overrideTypes<{ period: string }[], { merge: false }>();
+  if (rows.error) throw rows.error;
+  return rows.data[0] ? toDate(rows.data[0].period) : null;
+}
+
+/**
+ * The first day shown. MAX starts at the latest of the Regions' first dates, so every line covers
+ * the same years; a Region with no value is ignored, and one Region alone shows its full history
+ * (spec #71, stories 11 to 13).
+ */
+async function startOf(period: Period, series: SeriesRow[], today: Date): Promise<Date> {
+  if (period !== "MAX") return periodStart(today, YEARS_IN[period]);
+  const firsts = (await Promise.all(series.map((s) => firstPeriod(s.id)))).filter((d): d is Date => d !== null);
+  if (firsts.length === 0) return periodStart(today, YEARS_IN["10Y"]);
+  return new Date(Math.max(...firsts.map((d) => d.getTime())));
+}
+
 /** The database sends at most this many rows at once (`max_rows` in supabase/config.toml). */
 const PAGE_SIZE = 1000;
 
@@ -103,7 +139,12 @@ async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; v
   }
 }
 
-export async function loadIndicatorFigures(seriesIds: number[], years: number): Promise<IndicatorFigures> {
+/** What one card draws for the Region and period chosen. */
+export async function loadIndicatorFigures(
+  seriesIds: number[],
+  regionChoice: RegionChoice,
+  period: Period,
+): Promise<IndicatorFigures> {
   const today = new Date();
   const series = await visitorDatabase()
     .from("series")
@@ -112,10 +153,13 @@ export async function loadIndicatorFigures(seriesIds: number[], years: number): 
     .overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
 
-  const start = periodStart(today, years);
+  const shown = REGIONS.filter((region) => regionChoice === "All regions" || region === regionChoice).flatMap(
+    (region) => series.data.filter((row) => row.region_code === region),
+  );
+  const start = await startOf(period, shown, today);
   const regions = await Promise.all(
     REGIONS.flatMap((region) => {
-      const s = series.data.find((row) => row.region_code === region);
+      const s = shown.find((row) => row.region_code === region);
       return s ? [regionFigures(region, s, start)] : [];
     }),
   );

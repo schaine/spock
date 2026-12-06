@@ -33,7 +33,7 @@ The previews in this system are plain HTML renderings for reference. Build the r
 
 Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or Flags; form errors stay black and factual. Light theme only for the first build.
 
-**Type.** Newsreader (display) speaks for the numbers and the questions, like a financial paper; Urbanist (UI) runs the interface and stays out of the way. Newsreader tracks −2%, Urbanist −1%. Headings and labels sit at line-height 1; prose at 1.35. Metric values always use Newsreader 600 (`metric-1`, `metric-2`).
+**Type.** Newsreader (display) speaks for the numbers and the questions, like a financial paper; Urbanist (UI) runs the interface and stays out of the way. Newsreader tracks −2%, Urbanist −1%. Headings and labels sit at line-height 1; prose at 1.35. Metric values always use Newsreader 600 (`metric-0`, `metric-1`, `metric-2`).
 
 **Cards.** Everything sits in cards: `paper`, `radius-lg` (24 px), `shadow-card` (an opaque 1 px outline, a tight contact shadow and a short drop below, nothing above), padding 28 px (`p-7`). No borders between header, chart and footer: space separates them. Inside cards, dividers are dashed `hairline`. Inner blocks (banners, inputs, empty states) use `radius-md` (12 px); chips, row pills and segmented controls are fully rounded.
 
