@@ -18,11 +18,11 @@ export class NotAnExcelFile extends Error {}
 
 /** The rows of the workbook's only sheet. Throws `NotAnExcelFile` if it is not one, or holds several sheets. */
 export async function readOnlySheet(bytes: Uint8Array<ArrayBuffer>): Promise<Rows> {
-  const files = zipEntries(bytes);
+  const files = unzip(bytes);
   const read = async (name: string) => {
     const entry = files.get(name);
     if (!entry) throw new NotAnExcelFile(`it has no ${name}`);
-    return await entry();
+    return new TextDecoder().decode(await entry());
   };
 
   const workbook = await read("xl/workbook.xml");
@@ -94,8 +94,8 @@ function cells(xml: string, shared: string[]): Rows {
   return rows;
 }
 
-/** The archive's files, by name, each read only when asked for. */
-function zipEntries(bytes: Uint8Array<ArrayBuffer>): Map<string, () => Promise<string>> {
+/** The zip archive's files, by name, each unzipped only when asked for. */
+export function unzip(bytes: Uint8Array<ArrayBuffer>): Map<string, () => Promise<Uint8Array<ArrayBuffer>>> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The archive ends with its table of contents' position, after a comment of up to 65,535 bytes.
   let end = -1;
@@ -109,7 +109,7 @@ function zipEntries(bytes: Uint8Array<ArrayBuffer>): Map<string, () => Promise<s
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
-  const entries = new Map<string, () => Promise<string>>();
+  const entries = new Map<string, () => Promise<Uint8Array<ArrayBuffer>>>();
   for (let i = 0; i < count; i++) {
     if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) {
       throw new NotAnExcelFile("its table of contents is damaged");
@@ -128,11 +128,11 @@ function zipEntries(bytes: Uint8Array<ArrayBuffer>): Map<string, () => Promise<s
       }
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       const data = bytes.subarray(start, start + size);
-      if (method === 0) return decoder.decode(data);
+      if (method === 0) return data.slice();
       if (method !== 8) throw new NotAnExcelFile(`${name} is compressed in an unknown way (${method})`);
       try {
         const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-        return await new Response(stream).text();
+        return new Uint8Array(await new Response(stream).arrayBuffer());
       } catch {
         throw new NotAnExcelFile(`${name} cannot be unzipped`);
       }

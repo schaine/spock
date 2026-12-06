@@ -9,8 +9,8 @@ Files of the US Census Bureau's construction spending (Value of Construction Put
   needed, and saved unchanged (about 200 KB, not trimmed: the tests then read the whole real file).
 
 The files in `other/` are made from it, and from the same day's file of values not seasonally adjusted
-(`privtime.xlsx`), by `make_variants.py`: run `python3 make_variants.py <path to privtime.xlsx>` in this folder. The
-script edits the sheet's XML as text, so all it does not touch stays as the Census Bureau wrote it. Except the first,
+(`privtime.xlsx`), by `make_variants.ts`: run `deno run --allow-read --allow-write make_variants.ts <path to
+privtime.xlsx>` in this folder. The script edits the sheet's XML as text, so all it does not touch stays as the Census Bureau wrote it. Except the first,
 they keep only rows 1 to 10 and columns A to L (the title, the unit, the column names and six months, up to "Data
 center" and two columns after it), which is enough for what they stand for:
 
