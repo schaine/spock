@@ -18,7 +18,7 @@ export interface RegionFigures {
   unit: string;
   decimals: number;
   frequency: Frequency;
-  /** The last successful check of the Series, if any. */
+  /** The last successful check of the Series, if any; for "Not updated since…" (#81), no longer shown on its own. */
   checkedAt: Date | null;
   points: LinePoint[];
   latest: { period: Date; value: number } | null;

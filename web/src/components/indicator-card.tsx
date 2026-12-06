@@ -7,9 +7,8 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatCheckedOn, formatPeriod, formatValue, type Frequency } from "@/lib/format";
+import { formatChange, formatPeriod, formatValue, type Frequency } from "@/lib/format";
 import { loadIndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
 
@@ -117,12 +116,11 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
   );
 }
 
-/** A Region's latest value, its period and its change over a year; "Checked on…" on pointing or tapping. */
+/** A Region's latest value, its period and its change over a year. Plain text: nothing happens on pointing or tapping (Owner, 2026-12-06). */
 function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
-  const [open, setOpen] = useState(false);
-  const { region, latest, yearBefore, unit, decimals, frequency, checkedAt } = regionFigures;
-  const body = (
-    <>
+  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+  return (
+    <li className="flex flex-col items-start gap-2">
       <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
         <LineSample region={region} />
         {region}
@@ -136,23 +134,6 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
           </span>
         </>
       )}
-    </>
-  );
-  const column = "flex flex-col items-start gap-2 text-left";
-  if (!checkedAt) return <li className={column}>{body}</li>;
-  return (
-    <li>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          className={cn(column, "rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
-          // Pointing opens it on a computer; tapping (the trigger's own click) on a phone.
-          onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
-          onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
-        >
-          {body}
-        </PopoverTrigger>
-        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}>Checked on {formatCheckedOn(checkedAt)}</PopoverContent>
-      </Popover>
     </li>
   );
 }
