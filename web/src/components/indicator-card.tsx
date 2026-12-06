@@ -9,7 +9,13 @@ import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatChange, formatNumberIn, formatPeriod, type Frequency, unitWords } from "@/lib/format";
-import { loadIndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
+import {
+  loadIndicatorFigures,
+  type Period,
+  type Region,
+  type RegionChoice,
+  type RegionFigures,
+} from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
@@ -45,13 +51,33 @@ function LineSample({ region }: { region: Region }) {
   );
 }
 
-export function IndicatorCard({ name, seriesIds, years }: { name: string; seriesIds: number[]; years: number }) {
+/** A chip naming the Region, with a sample of its line: the chart's legend (Region tag). */
+function RegionTag({ region }: { region: Region }) {
+  return (
+    <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
+      <LineSample region={region} />
+      {region}
+    </span>
+  );
+}
+
+export function IndicatorCard({
+  name,
+  seriesIds,
+  regionChoice,
+  period,
+}: {
+  name: string;
+  seriesIds: number[];
+  regionChoice: RegionChoice;
+  period: Period;
+}) {
   const titleId = useId();
   // The line the mouse is on, so the chart can fade the other lines.
   const [focusRegion, setFocusRegion] = useState<Region | null>(null);
   const figures = useQuery({
-    queryKey: ["indicator", seriesIds, years],
-    queryFn: () => loadIndicatorFigures(seriesIds, years),
+    queryKey: ["indicator", seriesIds, regionChoice, period],
+    queryFn: () => loadIndicatorFigures(seriesIds, regionChoice, period),
     retry: 1,
   });
   // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
@@ -92,12 +118,22 @@ export function IndicatorCard({ name, seriesIds, years }: { name: string; series
             Reload data
           </Cta>
         </div>
+      ) : figures.data.regions.length === 0 ? (
+        // Only a single Region can have no Series: All regions shows a card only when one has data.
+        <div className="flex flex-1 items-center justify-center rounded-md text-center">
+          <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
+        </div>
       ) : (
         <>
-          <ul className="grid grid-cols-3 gap-3">
-            {figures.data.regions.map((r) => (
-              <LatestValue key={r.region} regionFigures={r} />
-            ))}
+          {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
+          <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
+            {figures.data.regions.map((r) =>
+              regionChoice === "All regions" ? (
+                <LatestValue key={r.region} regionFigures={r} />
+              ) : (
+                <LargeLatestValue key={r.region} regionFigures={r} />
+              ),
+            )}
           </ul>
           <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
         </>
@@ -124,10 +160,7 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
   return (
     <li className="flex min-w-0 flex-col items-start gap-2">
-      <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
-        <LineSample region={region} />
-        {region}
-      </span>
+      <RegionTag region={region} />
       {latest && (
         <>
           <span className="font-display text-metric-1 max-md:text-metric-2">
@@ -136,6 +169,30 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
           {/* The unit in small type, so a long one ("billion chained 2017 dollars, annual rate") fits the column. */}
           {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
           <span className="flex flex-col gap-0.5 text-label-2">
+            <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
+            {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
+          </span>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** The one Region chosen: its value in a larger figure, its unit beside it, then its period and change on one line. */
+function LargeLatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
+  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+  return (
+    <li className="flex min-w-0 flex-col items-start gap-2">
+      <RegionTag region={region} />
+      {latest && (
+        <>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-display text-metric-0 max-md:text-metric-1">
+              <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+            </span>
+            {unitWords(unit) && <span className="text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
+          </span>
+          <span className="flex gap-2 text-label-2">
             <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
             {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
           </span>

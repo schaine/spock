@@ -69,6 +69,11 @@
   --text-heading-3--letter-spacing: -0.02em;
   --text-heading-3--font-weight: 400;
 
+  --text-metric-0: 2rem;
+  --text-metric-0--line-height: 1;
+  --text-metric-0--letter-spacing: -0.02em;
+  --text-metric-0--font-weight: 600;
+
   --text-metric-1: 1.4375rem;
   --text-metric-1--line-height: 1;
   --text-metric-1--letter-spacing: -0.02em;
