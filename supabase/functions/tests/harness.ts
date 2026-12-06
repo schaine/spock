@@ -207,11 +207,17 @@ export interface PublisherRequest {
   headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
 }
+
+/**
+ * The Census Bureau's file for a Series a test is not about: its title and
+ * column names, no month, so the Series stays quiet.
+ */
+const CENSUS_NO_MONTHS = "other/privsatime_no_months.xlsx";
 
 /** A saved Eurostat answer without its latest period, as Eurostat gave it before its latest release. */
 function withoutLatestEurostatPeriod(text: string): string {
@@ -247,6 +253,12 @@ async function answerFor(
   if (typeof answer === "object" && "status" in answer) {
     return new Response(answer.body ?? "{}", { status: answer.status });
   }
+  if (publisher === "census" && typeof answer === "string") {
+    // An Excel file: bytes, not text.
+    const file = await Deno.readFile(new URL(`./saved_answers/census/${answer}`, import.meta.url));
+    const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    return new Response(file, { status: 200, headers: { "content-type": type } });
+  }
   let body: string;
   if (typeof answer === "string") {
     body = await readAnswer(publisher, answer);
@@ -258,6 +270,8 @@ async function answerFor(
       body = withoutLatestEcbPeriod(text);
     } else if (publisher === "sec") {
       body = withoutLatestSecFiling(text);
+    } else if (publisher === "census") {
+      throw new Error("Give the Census Bureau's file before its latest month by name: other/privsatime_without_...");
     } else {
       const full = JSON.parse(text);
       full.observations.pop();
@@ -281,7 +295,9 @@ async function answerFor(
  * name of an ECB saved answer (dataset, then key) to the answer the ECB gives
  * tonight; `sec` maps the name of an SEC saved answer (CIK, then tag) to the
  * answer the SEC gives tonight; `ameco` maps the name of an AMECO saved
- * answer (named as Eurostat's) to the answer AMECO gives tonight. A Series
+ * answer (named as Eurostat's) to the answer AMECO gives tonight; `census`
+ * maps the name of a Census Bureau file (`privsatime.xlsx`) to the saved file
+ * it gives tonight (see `saved_answers/census/README.md`). A Series
  * they leave out gets an answer with no values.
  */
 export async function runNightAt(
@@ -292,6 +308,7 @@ export async function runNightAt(
     ecb?: Record<string, SavedAnswer>;
     sec?: Record<string, SavedAnswer>;
     ameco?: Record<string, SavedAnswer>;
+    census?: Record<string, SavedAnswer>;
   },
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
@@ -326,6 +343,11 @@ export async function runNightAt(
       const answer = saved.ameco?.[answerNameOf(requestUrl)];
       if (answer === undefined) return new Response(noJsonStatValues(requestUrl, "TIME_PERIOD"), { status: 200 });
       return await answerFor("ameco", answer, requestUrl);
+    }
+    if (requestUrl.hostname === "www.census.gov") {
+      record();
+      const answer = saved.census?.[requestUrl.pathname.split("/").at(-1)!] ?? CENSUS_NO_MONTHS;
+      return await answerFor("census", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
       record();

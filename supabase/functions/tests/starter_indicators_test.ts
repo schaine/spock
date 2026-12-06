@@ -76,7 +76,7 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED, Eurostat, ECB and SEC Series is collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series and the Census construction file are collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
@@ -86,10 +86,13 @@ Deno.test("every FRED, Eurostat, ECB and SEC Series is collected; every other Se
   // Eurostat's and the ECB's are tested in eurostat_test.ts and ecb_test.ts,
   // real pay per hour (computed by Spock from Eurostat) in real_pay_per_hour_test.ts,
   // hyperscaler capital spending (SEC) in hyperscaler_capital_spending_test.ts,
-  // AI model companies (SEC) in ai_model_companies_test.ts, labour share (AMECO) in ameco_test.ts.
+  // AI model companies (SEC) in ai_model_companies_test.ts, labour share (AMECO) in ameco_test.ts,
+  // data-centre construction (the Census Bureau's file privsatime.xlsx) in census_test.ts.
+  const collected = (s: { publisher_code: string; publisher_series_code: string }) =>
+    ["EUROSTAT", "ECB", "SEC", "AMECO"].includes(s.publisher_code) || s.publisher_series_code === "privsatime.xlsx";
   assert(
-    others.every((s) => (s.status === "active") === ["EUROSTAT", "ECB", "SEC", "AMECO"].includes(s.publisher_code)),
-    "Only FRED, Eurostat, the ECB, the SEC and AMECO are collected so far",
+    others.every((s) => (s.status === "active") === collected(s)),
+    "Only FRED, Eurostat, the ECB, the SEC, AMECO and the Census Bureau's construction file are collected so far",
   );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.
