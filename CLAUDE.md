@@ -21,11 +21,10 @@ Spock is a macroeconomic intelligence platform that monitors key economic indica
 - Every UI change must follow the design system in `design-system/`; read
   `design-system/README.md` first.
 - Before choosing or drawing a chart, read
-  `design-system/data-visualisation.md`. Its rules win over any general
-  charts skill.
-- When `roast-my-chart` and `design-system/` disagree, the design system
-  wins. Known case: chart titles stay neutral questions, never a takeaway;
-  interpretation belongs only in an Insight.
+  `design-system/data-visualisation.md`. Its rules and `design-system/` win
+  over any general charts skill, `roast-my-chart` included: titles stay
+  neutral questions, never a takeaway (`design-system/README.md`, Content
+  fundamentals).
 
 ## Agent skills
 

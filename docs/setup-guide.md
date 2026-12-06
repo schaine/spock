@@ -823,8 +823,8 @@ each one.
 ## Final check
 
 - [ ] `CLAUDE.md` is under 50 lines and every file it names exists.
-- [ ] `.claude/skills/` holds every skill folder of the source except the six
-      left out, and none of those six.
+- [ ] `.claude/skills/` holds every skill folder of mattpocock/skills except
+      the six left out, and none of those six.
 - [ ] `.claude/skills/roast-my-chart/` and
       `.claude/skills/LICENSE-holtzy-dataviz-skills` are present and
       unchanged from holtzy/dataviz-skills, and no other skill of that repo.
