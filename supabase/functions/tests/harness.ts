@@ -127,11 +127,11 @@ const answerNameOf = (url: URL) =>
 const NO_VALUES = '{"observations":[]}';
 
 /**
- * Eurostat's answer for a Series a test is not about: the one Series the
+ * Eurostat's (or AMECO's) answer for a Series a test is not about: the one Series the
  * request asks for, with no values, as Eurostat answers for a period range
  * that has none.
  */
-function noEurostatValues(url: URL, timeDimension = "time"): string {
+function noJsonStatValues(url: URL, timeDimension = "time"): string {
   const options = requestOptions(url);
   const dimension = Object.fromEntries(
     options.map(([k, v]) => [k, { category: { index: { [v]: 0 }, label: { [v]: v } } }]),
@@ -252,7 +252,7 @@ async function answerFor(
     body = await readAnswer(publisher, answer);
   } else if ("withoutLatest" in answer) {
     const text = await readAnswer(publisher, answer.withoutLatest);
-    if (publisher === "eurostat" || publisher === "ameco") {
+    if (publisher === "eurostat") {
       body = withoutLatestEurostatPeriod(text);
     } else if (publisher === "ecb") {
       body = withoutLatestEcbPeriod(text);
@@ -318,13 +318,13 @@ export async function runNightAt(
     if (requestUrl.hostname === "ec.europa.eu") {
       record();
       const answer = saved.eurostat?.[answerNameOf(requestUrl)];
-      if (answer === undefined) return new Response(noEurostatValues(requestUrl), { status: 200 });
+      if (answer === undefined) return new Response(noJsonStatValues(requestUrl), { status: 200 });
       return await answerFor("eurostat", answer, requestUrl);
     }
     if (requestUrl.hostname === "webgate.ec.europa.eu") {
       record();
       const answer = saved.ameco?.[answerNameOf(requestUrl)];
-      if (answer === undefined) return new Response(noEurostatValues(requestUrl, "TIME_PERIOD"), { status: 200 });
+      if (answer === undefined) return new Response(noJsonStatValues(requestUrl, "TIME_PERIOD"), { status: 200 });
       return await answerFor("ameco", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
