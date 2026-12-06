@@ -71,8 +71,12 @@ _Avoid_: Period, era, precedent
 ### What Spock tells you
 
 **Flag**:
-A notice that one Indicator is moving unusually compared with its own history, or breaks a rule the Owner wrote for it. Each Flag carries a plain factual sentence, never an interpretation.
+A notice that one Indicator is moving unusually compared with its own history, or breaks a rule the Owner wrote for it. A Flag opens on a date and ends on a later one, and stays on record, dated, after it ends. Each Flag carries a plain factual sentence, never an interpretation.
 _Avoid_: Alert, alarm, warning
+
+**Usual range**:
+The values an Indicator took in 90% of its own history, leaving out its highest 5% and its lowest 5%. A Flag opens when the Indicator leaves its Usual range, in either direction.
+_Avoid_: Normal range, band, threshold
 
 **Divergence**:
 Two Indicators that normally move together drifting apart, such as productivity rising while real wages stay flat.
