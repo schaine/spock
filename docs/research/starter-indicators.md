@@ -1108,6 +1108,7 @@ Two lists: hosts the **daily data collection** must reach, and hosts a
 | `data.sec.gov` | SEC EDGAR company figures [V] |
 | `www.sec.gov` | SEC list matching companies to CIK numbers, and filings not yet in machine-readable form [U] |
 | `ec.europa.eu` | Eurostat API (`/eurostat/api/dissemination/...`) and AMECO (`/economy_finance/ameco/...`) [V] |
+| `webgate.ec.europa.eu` | AMECO's Statistics API (`/ecfin/redisstat/api/dissemination/...`), which the collector uses since ticket #27: AMECO moved to the Commission's Redisstat platform, a copy of Eurostat's [V] |
 | `data-api.ecb.europa.eu` | ECB API: lending survey, CISS [V] |
 | `www.uscourts.gov` | US business bankruptcy tables [V] |
 | `www.newyorkfed.org` | New York Fed unemployment expectations (decision 22) [U] |
