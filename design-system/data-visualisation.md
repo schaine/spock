@@ -7,7 +7,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled at the top in `label-2`, `muted-foreground`.
 3. **Watched relationship charts overlay two or more Indicators** on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
-4. **Flags are a banner above the chart**, never a mark on it. The chart does not change when a Flag fires.
+4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows; the Region chips above the chart are the legend.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
@@ -81,7 +81,7 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 
 ### What never moves
 
-- **Flags never pulse, shake or flash.** A Flag banner that appears after a user action fades in (~200 ms).
+- **Detection banners never pulse, shake or flash.** A banner that appears after a user action fades in (~200 ms).
 - **Nothing loops.** No pulsing latest-value dot, no animation that runs on its own. Only exception: the Loading skeleton's subtle pulse while data loads, which stops under reduced motion.
 - **No scroll-triggered animation and no parallax.**
 - **First load:** the Loading skeleton fades into the chart (~200 ms). Lines do not draw themselves.
@@ -104,7 +104,7 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 | The value put forward | `--color-series-highlight` (tertiary) | 6 px dot with a 1.5 px black outline | the bar filled cyan |
 
 - The highlight is always labelled in text next to it ("Peak · Apr 2020", "Max · 2024"): cyan alone is 1.5:1 on paper and cannot carry the meaning.
-- Choose what to highlight by a stated rule: the maximum, the latest value, or the Flagged period. One per chart.
+- Choose what to highlight by a stated rule: the maximum, the latest value, or the period of an open Unusual value. One per chart.
 - Regions differ by lightness and dash, so they survive greyscale print and colour-blind viewing. Region tags (chips with a series swatch) double as the legend.
 - Heatmaps and ranked fills use the five-step ramp `--color-heat-1` (chip) to `--color-heat-5` (dark-grey); outline the current cell 1.5 px `black`.
 

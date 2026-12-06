@@ -98,3 +98,5 @@ request #102). Approved by the Owner on 2026-12-06.
 
 - Cloudflare Workers Paid from day one ($5 per month): rejected until the free limit proves to be a real problem.
 - Pre-building the public pages once a day: rejected as an extra step that can break.
+
+Note of 2026-12-06: a "Flag" is now called an **Unusual value** (`GLOSSARY.md`, ADR 0007). This record keeps the word used at the time.

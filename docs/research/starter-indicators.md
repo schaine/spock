@@ -999,20 +999,22 @@ publishers give alongside the rate: FRED `UNEMPLOY` from 1948 [V], Eurostat
 vacancy rate, not a count [V], so W5 uses the vacancy rate divided by the
 unemployment rate there.
 
-**When a Divergence is flagged** (decision 9, option A): the distance
+**When a Divergence opens** (decision 9, option A): the distance
 between the two Indicators is wider than in 95% of its own history, and stays
 so for two releases in a row. "Its own history" means all past values of
-that same pair in that Region. The two-releases condition avoids flagging a
+that same pair in that Region. The two-releases condition avoids opening one on a
 single odd value.
 
-**When a Pattern is flagged:** each Indicator is judged against its own
+**When a Pattern opens:** each Indicator is judged against its own
 history, the same way; the Pattern fires when all of them (or a number the
 Owner agrees per Pattern) point the worrying way at the same time.
+
+**Completed by [ADR 0007](../adr/0007-how-unusual-values-divergences-and-patterns-open.md)** (2026-12-06, grill of issue #13): what is judged (the change over a year for most Indicators, the level for four), daily and yearly Series, the minimum history, Breaks, how each Watched relationship's gap is measured, the Pattern counts, Revisions and the first run. ADR 0007 wins where it is more precise than this section. The "Flag" of this note is now called an Unusual value.
 
 **Later option (C):** the Owner sets a threshold for a given Watched
 relationship, which then replaces the default above for that one.
 
-These are fixed, written-down rules, as ADR 0001 requires: Spock flags; the
+These are fixed, written-down rules, as ADR 0001 requires: Spock detects; the
 Owner explains, in an Insight.
 
 ### Industry detail
@@ -1281,6 +1283,12 @@ questions.
 
 The first pass's question "allow the hosts first?" was answered by adding the
 hosts to the cloud environment before this second pass.
+
+26. **How Unusual values, Divergences and Patterns open and end**
+    (2026-12-06, grill of issue #13): see
+    [ADR 0007](../adr/0007-how-unusual-values-divergences-and-patterns-open.md).
+    The Owner set rules for three young Indicators (22, 25, 26) until they
+    have 5 years of history: option C, for those three only.
 
 ## Open questions for the Owner
 

@@ -70,12 +70,12 @@ _Avoid_: Period, era, precedent
 
 ### What Spock tells you
 
-**Flag**:
-A notice that one Indicator is moving unusually compared with its own history, or breaks a rule the Owner wrote for it. A Flag opens on a date and ends on a later one, and stays on record, dated, after it ends. Each Flag carries a plain factual sentence, never an interpretation.
-_Avoid_: Alert, alarm, warning
+**Unusual value**:
+A notice that one Indicator is moving unusually compared with its own history, or breaks a rule the Owner wrote for it. An Unusual value opens on a date and ends on a later one, and stays on record, dated, after it ends. Each carries a plain factual sentence, never an interpretation.
+_Avoid_: Flag, outlier, anomaly, alert, alarm, warning
 
 **Usual range**:
-The values an Indicator took in 90% of its own history, leaving out its highest 5% and its lowest 5%. A Flag opens when the Indicator leaves its Usual range, in either direction.
+The values an Indicator took in 90% of its own history, leaving out its highest 5% and its lowest 5%. An Unusual value opens when the Indicator leaves its Usual range, in either direction.
 _Avoid_: Normal range, band, threshold
 
 **Divergence**:
@@ -95,7 +95,7 @@ A link between Indicators that Spock checks regularly for a Divergence or a Patt
 _Avoid_: Correlation, rule, hypothesis
 
 **Insight**:
-The Owner's written explanation of a Flag, a Divergence or a Pattern: what is happening, why it matters and what it might signal. Insights are dated, kept forever, and private to the Owner.
+The Owner's written explanation of an Unusual value, a Divergence or a Pattern: what is happening, why it matters and what it might signal. Insights are dated, kept forever, and private to the Owner.
 _Avoid_: Analysis, commentary, interpretation, summary
 
 ### Using Spock

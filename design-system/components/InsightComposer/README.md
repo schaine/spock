@@ -1,6 +1,6 @@
 # Insight composer
 
-Where the Owner writes an interpretation of a Flag or Divergence. Private: never rendered for Visitors.
+Where the Owner writes an interpretation of an Unusual value, a Divergence or a Pattern. Private: never rendered for Visitors.
 
 **Base:** shadcn `Card` + `Textarea` + `Label` + cta, `rounded-lg bg-card shadow-card` (no border class: the shadow carries a faint outline), `p-7`.
 

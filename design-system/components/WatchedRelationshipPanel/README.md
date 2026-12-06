@@ -9,7 +9,7 @@ The headline card for one Watched relationship: its question, its Divergence or 
 - Meta chips: id (`W1`) and kind (Divergence or Pattern) as chips; frequency in `text-label-2 text-muted-foreground`.
 - The question `font-display text-heading-2`; the Indicators compared `text-p-xl text-muted-foreground`.
 - Region switch top-right: a Segmented control (US · FR · EU).
-- Optional Flag banner.
+- Optional detection banner.
 - Chart: headline Indicator `black` 2 px, second `grey` 2 px, the gap filled `gap-wash`; end dots and end labels; dashed gridlines; episode bands.
 - Footer: `CollapsibleTrigger` as a secondary cta ("Show supporting Indicators" / "Hide supporting Indicators", `showIcon={false}`). `CollapsibleContent` holds supporting Chart cards in a 2-column grid.
 - No source line, Data-coverage notice or FRED attribution: they sit on the Sources page (spec #71, grill decision).

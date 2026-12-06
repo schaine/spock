@@ -7,7 +7,7 @@ Wraps one Indicator's chart with its name, frequency, latest values and Regions.
 ## Anatomy
 
 - Header row: Indicator name `font-display text-heading-3`; on the right, the frequency in `text-label-2 text-muted-foreground`, then the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
-- Optional **Flag banner** inside the padding, under the header.
+- Optional **detection banner** inside the padding, under the header.
 - Latest values: one column per Region shown (US, EU, FR), each headed by its Region tag (see Region tag), which also acts as the legend; then the value in `font-display text-metric-1`, its period in `text-label-2 text-muted-foreground` ("Oct 2026") and the change over a year in `text-label-2` ("+0.3 pts (1Y)", "−1.2% (1Y)"). Pointing at a column (tapping on a phone) opens a pop-over (`bg-popover rounded-md shadow-overlay px-3 py-2 text-label-2`): "Checked on 30 November 2026".
 - Chart: monochrome (see Data visualisation). Dashed `hairline` gridlines, episode bands, lines labelled at their end. At most one value put forward in `series-highlight` (cyan), labelled in text ("Peak · Apr 2020", "Max · 2024").
 - No footer: no "Source", "Computed by Spock" or "Data coverage" line under the chart (spec #71, grill decision). The Sources page carries them.
@@ -15,6 +15,6 @@ Wraps one Indicator's chart with its name, frequency, latest values and Regions.
 
 **Two chart forms:** lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
 
-**The consumer provides:** Indicator name, Regions, frequency, series, latest values, optional Flag sentence and highlighted value.
+**The consumer provides:** Indicator name, Regions, frequency, series, latest values, optional Unusual value sentence and highlighted value.
 
-**Don't:** put the Flag on the chart, colour Regions with hues, or highlight more than one value.
+**Don't:** put an Unusual value on the chart, colour Regions with hues, or highlight more than one value.

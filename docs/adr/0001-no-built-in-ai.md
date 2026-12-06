@@ -13,3 +13,5 @@ Approved by the Owner, `schaine`, on 2026-11-18, during the first grill (issue #
 
 - Flags carry only a plain factual sentence from a fixed template, never an interpretation.
 - Spock is no chatbot: Visitors cannot ask it questions.
+
+Note of 2026-12-06: a "Flag" is now called an **Unusual value** (`GLOSSARY.md`, ADR 0007). This record keeps the word used at the time.
