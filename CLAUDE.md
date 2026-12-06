@@ -23,6 +23,9 @@ Spock is a macroeconomic intelligence platform that monitors key economic indica
 - Before choosing or drawing a chart, read
   `design-system/data-visualisation.md`. Its rules win over any general
   charts skill.
+- When `roast-my-chart` and `design-system/` disagree, the design system
+  wins. Known case: chart titles stay neutral questions, never a takeaway;
+  interpretation belongs only in an Insight.
 
 ## Agent skills
 

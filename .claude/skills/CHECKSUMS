@@ -1,3 +1,4 @@
+ff8b8e403944b16a68198678e6320be9c1309726b82f3be733a9225b662e760d  .claude/skills/LICENSE-holtzy-dataviz-skills
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  .claude/skills/LICENSE-mattpocock-skills
 a8aa20158609ef39e2b308b6ba0660c91066838d07a867202e63a7744a88a3ed  .claude/skills/ask-matt/PHASE-BOUNDARIES.md
 1371f5ce005de0992a44b137748bfb960a56948aa9871b405fe9d90b24332e3c  .claude/skills/ask-matt/SKILL.md
@@ -34,6 +35,10 @@ f61c7d249e786a79ef289018901c348271e1798dd0b0bc5607b5c6f4d4a01ab9  .claude/skills
 9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d  .claude/skills/research/agents/openai.yaml
 33fbc28568e3146f20fd908b12998bc0ab30aa4f4c87288199a40793efa94696  .claude/skills/retro/SKILL.md
 cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c  .claude/skills/retro/agents/openai.yaml
+746453a02d9326e67bfdba12042d041d8cc6c9b3cc3a931b10bba3dda2c1ebe6  .claude/skills/roast-my-chart/LICENSE.txt
+94497ecf499123a3194adb784534875d9c1fc4f34979ab50bea95bfbc7947da2  .claude/skills/roast-my-chart/README.md
+017279269e9e6ebdab283359a31e86a243f3a32c45d381150eecf28849dddabe  .claude/skills/roast-my-chart/SKILL.md
+7ccc47780952eb963fd291710e3716dd88d7cebb291c18e9661ee2fe97d39d04  .claude/skills/roast-my-chart/references/caveats.md
 b01e05bfe8c323171275c6ceec78b12f1bd4c62dfd26c2cfe8be806d3883f1ed  .claude/skills/setup-matt-pocock-skills/SKILL.md
 9527de0110541c45712319025155aeab8dc7d77c6ed6e5e83271bab1851ab939  .claude/skills/setup-matt-pocock-skills/agents/openai.yaml
 593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9  .claude/skills/setup-matt-pocock-skills/domain.md
