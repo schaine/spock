@@ -151,7 +151,12 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
         >
           {body}
         </PopoverTrigger>
-        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}>Checked on {formatCheckedOn(checkedAt)}</PopoverContent>
+        {/* Focus stays where it is when the bubble opens or closes: Radix would otherwise move it
+            onto the Region's column on closing, and the browser drew the keyboard focus ring there
+            after a mouse had only passed over it. */}
+        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
+          Checked on {formatCheckedOn(checkedAt)}
+        </PopoverContent>
       </Popover>
     </li>
   );

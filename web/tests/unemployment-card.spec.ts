@@ -103,3 +103,14 @@ test("each Region tag shows a sample of its line, so it matches the chart", asyn
   await expect(region("EU").getByRole("img", { name: "Dashed black line" })).toBeVisible();
   await expect(region("FR").getByRole("img", { name: "Solid grey line" })).toBeVisible();
 });
+
+test("pointing at a Region's latest value and moving away leaves no focus ring on it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone has no pointer to move away");
+  const card = await openData(page);
+  const fr = card.getByRole("listitem").filter({ hasText: "FR" }).getByRole("button");
+  await fr.hover();
+  await expect(page.getByText("Checked on 29 November 2026")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByText("Checked on 29 November 2026")).toHaveCount(0);
+  await expect(fr).not.toBeFocused();
+});
