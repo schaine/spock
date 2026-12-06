@@ -58,6 +58,10 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
 - The web app lives in `web/` (TanStack Start, React, Tailwind CSS,
   shadcn/ui). Node packages are pinned to exact versions in
   `web/package.json`.
+- Values the browser needs that are public by design (the database's
+  address and publishable key) are written in the code, not in Cloudflare's
+  settings, so every build and preview works with no setup. Secret keys never
+  are.
 - Styles come only from the design system: `web/src/styles/app.css` imports
   `design-system/code/app.css`; never copy tokens or write a hex value in a
   component.
