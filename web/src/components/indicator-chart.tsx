@@ -8,8 +8,9 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { formatPeriod, formatValue } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
 
@@ -95,6 +96,9 @@ function spreadApart(ends: { region: Region; value: number }[], minGap: number) 
 /** How close, in pixels, the pointer must be to a line to put it forward. */
 const LINE_REACH = 16;
 
+/** How long the mouse rests on a line before the others fade, so sweeping across the chart does not flicker. */
+const REST_BEFORE_FADE = 80;
+
 /** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
 const END_LABELS_MIN_WIDTH = 480;
 
@@ -114,6 +118,30 @@ export function IndicatorChart({
   const { start, end, regions } = figures;
   // Each Region's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
+  // The line waiting for the mouse to rest on it, and its timer.
+  const pending = useRef<{ region: Region; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelPending = () => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+  };
+  useEffect(() => cancelPending, []);
+  /** Puts a line forward once the mouse has rested on it; brings every line back at once. */
+  const settleOn = (region: Region | null) => {
+    if (region === null || region === focusRegion) {
+      cancelPending();
+      if (region !== focusRegion) onFocusRegion?.(null);
+      return;
+    }
+    if (pending.current?.region === region) return;
+    cancelPending();
+    pending.current = {
+      region,
+      timer: setTimeout(() => {
+        pending.current = null;
+        onFocusRegion?.(region);
+      }, REST_BEFORE_FADE),
+    };
+  };
   // TanStack Charts does not put a line forward on hover by itself, so the nearest
   // line to the mouse, within reach, is found from the points at that date.
   const followPointer = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -126,8 +154,7 @@ export function IndicatorChart({
       const distance = Math.abs(point.y - y);
       if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { region: row.region, distance };
     }
-    const region = nearest?.region ?? null;
-    if (region !== focusRegion) onFocusRegion(region);
+    settleOn(nearest?.region ?? null);
   };
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   const definition = useMemo(() => {
@@ -264,14 +291,21 @@ export function IndicatorChart({
     <div
       className="min-w-0"
       onPointerMove={followPointer}
-      onPointerLeave={(e) => e.pointerType === "mouse" && onFocusRegion?.(null)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
     >
       <Chart
         definition={definition}
         height={CHART_HEIGHT}
         style={TOOLTIP_STYLE}
-        // The fade takes ~100 ms, and none under reduced motion (Motion and interaction).
-        className="min-w-0 font-ui text-label-2 text-muted-foreground [&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] [&_:is(path,circle,text)]:duration-100 [&_:is(path,circle,text)]:ease-out motion-reduce:[&_:is(path,circle,text)]:transition-none"
+        // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
+        // under reduced motion. Being tested by the Owner before the Motion rules change.
+        className={cn(
+          "min-w-0 font-ui text-label-2 text-muted-foreground",
+          "[&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] motion-reduce:[&_:is(path,circle,text)]:transition-none",
+          focusRegion
+            ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
+            : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
+        )}
         ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
         ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
         onFocusGroupChange={(points) => {
