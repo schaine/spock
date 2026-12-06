@@ -5,11 +5,11 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 ## Rules
 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
-2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled at the top in `label-2`, `muted-foreground`.
+2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled just above the plot in `label-2`, `muted-foreground`, so a peak never runs into the name.
 3. **Watched relationship charts overlay two or more Indicators** on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
 4. **Flags are a banner above the chart**, never a mark on it. The chart does not change when a Flag fires.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
-6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows; the Region chips above the chart are the legend.
+6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
 8. **Motion is feedback, not decoration.** Every chart animation follows **Motion and interaction** below.
 9. **SVG by default, Canvas for dense charts.** Draw marks in SVG. Switch a chart's marks to TanStack Charts' Canvas renderer only when it draws thousands of marks (for example a dense heatmap); axes, labels and tooltips stay in SVG or HTML on top.
@@ -74,7 +74,7 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 - **The tooltip is extra, never essential.** The latest value stays in the card header.
 - **Region on or off:** the chip fills in ~100 ms; the line fades in or out while the y-axis rescales in the same movement; the other lines slide, never jump.
 - **Period change:** lines and axes move together to the new range (200–300 ms).
-- **Hover highlight:** hovering a Region chip or a line lightens the other lines so the focused one stands out. Check TanStack Charts supports it before building; it is not documented as a built-in.
+- **Hover highlight:** pointing at a Region tag or its column in the card header (focusing it, or tapping it on a phone) fades the other lines to 20% in ~100 ms, so the focused one stands out. Built for the tags (#109). Hovering a line itself is not built yet: TanStack Charts does not document it as a built-in.
 - **Historical episodes:** hovering a band darkens it slightly and shows its name and dates.
 - **Numbers do not roll.** A changed header value cross-fades; no counting animation.
 - **Watched relationship panel:** the supporting charts unfold with a height animation (~250 ms).
@@ -105,12 +105,12 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 
 - The highlight is always labelled in text next to it ("Peak · Apr 2020", "Max · 2024"): cyan alone is 1.5:1 on paper and cannot carry the meaning.
 - Choose what to highlight by a stated rule: the maximum, the latest value, or the Flagged period. One per chart.
-- Regions differ by lightness and dash, so they survive greyscale print and colour-blind viewing. Region tags (chips with a series swatch) double as the legend.
+- Regions differ by lightness and dash, so they survive greyscale print and colour-blind viewing. Region tags (chips with a sample of their line, or a swatch above bars) double as the legend.
 - Heatmaps and ranked fills use the five-step ramp `--color-heat-1` (chip) to `--color-heat-5` (dark-grey); outline the current cell 1.5 px `black`.
 
 ## Axes and grid
 
-- Axis text `label-2`, `muted-foreground`; years on x, index or % on y.
+- Axis text `label-2`, `muted-foreground`, at full strength; years on x, index or % on y. Set the tick text size and opacity explicitly: TanStack Charts' default is 10–11 px at 76% opacity, too small and too pale (about 2.9:1).
 - Gridlines: `hairline`, 1 px, dashed 3/4, horizontal only; baseline `hairline` solid; the index-100 line `grey`, dashed 3/3.
 - Bars: 26 px wide in groups, 3 px top radius, 4 px between bars of a group.
 - **Bars always start at zero.** A bar's length is its value, so cutting the axis exaggerates differences. Lines may start elsewhere to show movement, as long as the y-axis is labelled.

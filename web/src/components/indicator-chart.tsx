@@ -9,7 +9,7 @@ import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
 import { useMemo } from "react";
-import { formatChange, formatPeriod, formatValue } from "@/lib/format";
+import { formatPeriod, formatValue } from "@/lib/format";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
 
@@ -83,14 +83,8 @@ function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date
   return bandWidth >= episode.name.length * 7 + 12 ? episode.name : episode.shortName;
 }
 
-// PROTOTYPE (roast of issue #77's chart): how the lines are named. Throwaway.
-//   A: Region name at the end of each line, chips keep the header.
-//   B: no labels on the chart; the chips are the key, and pointing at one lightens the other lines.
-//   C: Region name and latest value at the end of each line; the header row goes.
-export type Labelling = "A" | "B" | "C";
-
-/** Spreads end-of-line labels apart so they never touch (values in the y unit). */
-function dodge(ends: { region: Region; value: number }[], minGap: number) {
+/** Pushes end-of-line labels apart, in the y unit, so two close Regions' names never touch. */
+function spreadApart(ends: { region: Region; value: number }[], minGap: number) {
   const sorted = [...ends].sort((a, b) => a.value - b.value);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].value - sorted[i - 1].value < minGap) sorted[i] = { ...sorted[i], value: sorted[i - 1].value + minGap };
@@ -98,73 +92,60 @@ function dodge(ends: { region: Region; value: number }[], minGap: number) {
   return new Map(sorted.map((e) => [e.region, e.value]));
 }
 
+/** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
+const END_LABELS_MIN_WIDTH = 480;
+
 export function IndicatorChart({
   name,
   figures,
-  labelling = "A",
   focusRegion = null,
-}: { name: string; figures: IndicatorFigures; labelling?: Labelling; focusRegion?: Region | null }) {
+}: {
+  name: string;
+  figures: IndicatorFigures;
+  /** The Region the Visitor points at in the card header: the other lines fade. */
+  focusRegion?: Region | null;
+}) {
   const { start, end, regions } = figures;
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   const definition = useMemo(() => {
     const colours = tokens();
     const [low, high] = valueDomain(regions);
     const figuresOf = new Map(regions.map((r) => [r.region, r]));
-    // PROTOTYPE, variant C: the header row is gone, so the chart takes its height.
-    const height = labelling === "C" ? CHART_HEIGHT + 60 : CHART_HEIGHT;
-    const withLatest = regions.flatMap((r) => (r.latest ? [{ ...r, latest: r.latest }] : []));
+    // Fades a Region's line, latest point and name while the Visitor points at another one
+    // (Motion and interaction, Hover highlight).
+    const strength = (region: Region) => (focusRegion && focusRegion !== region ? 0.2 : 1);
+    const withLatest = regions.flatMap((r) => (r.latest ? [{ region: r.region, latest: r.latest }] : []));
 
-    // PROTOTYPE: labels at the end of the lines (variants A and C). Dropped under 480 px for A (rule 7).
+    // Each line named at its end, in its colour (data-visualisation.md, rule 6).
     const endLabels = (width: number) => {
-      if (labelling === "B" || (labelling === "A" && width < 480)) return [];
-      const plotHeight = height - 50;
-      const lineHeight = labelling === "C" ? colours.label1 + colours.label2 + 6 : colours.label1 + 4;
-      const placed = dodge(
+      if (width < END_LABELS_MIN_WIDTH) return [];
+      // The plot is the chart minus the x-axis and the episode names above it.
+      const plotHeight = CHART_HEIGHT - 50;
+      const placed = spreadApart(
         withLatest.map((r) => ({ region: r.region, value: r.latest.value })),
-        (lineHeight / plotHeight) * (high - low),
+        ((colours.label1 + 4) / plotHeight) * (high - low),
       );
       const rows = withLatest.map((r) => ({
         region: r.region,
         date: r.latest.period,
         value: placed.get(r.region) ?? r.latest.value,
-        name: labelling === "C" ? `${r.region} ${formatValue(r.latest.value, r.unit, r.decimals)}` : r.region,
-        change: r.yearBefore === null ? "" : formatChange(r.latest.value, r.yearBefore, r.unit, r.decimals),
-        colour: lineStyle(r.region, colours).stroke,
+        colour: `color-mix(in srgb, ${lineStyle(r.region, colours).stroke} ${strength(r.region) * 100}%, transparent)`,
       }));
-      const marks = [
+      return [
         decorative(
           text(rows, {
-            id: "end-name",
+            id: "end-labels",
             x: "date",
             y: "value",
-            text: "name",
+            text: "region",
             anchor: "start",
             dx: 8,
-            dy: labelling === "C" ? -colours.label2 / 2 - 1 : 0,
             fontSize: colours.label1,
             fontWeight: 600,
             fill: (row) => row.colour,
           }),
         ),
       ];
-      if (labelling === "C")
-        marks.push(
-          decorative(
-            text(rows, {
-              id: "end-change",
-              x: "date",
-              y: "value",
-              text: "change",
-              anchor: "start",
-              dx: 8,
-              dy: colours.label1 / 2 + 2,
-              fontSize: colours.label2,
-              fontWeight: 500,
-              fill: colours.muted,
-            }),
-          ),
-        );
-      return marks;
     };
 
     return defineChart({
@@ -213,7 +194,7 @@ export function IndicatorChart({
                 y: "value",
                 z: "region",
                 ...lineStyle(r.region, colours),
-                strokeOpacity: focusRegion && focusRegion !== r.region ? 0.2 : 1,
+                strokeOpacity: strength(r.region),
               },
             ),
           ),
@@ -226,6 +207,7 @@ export function IndicatorChart({
                 y: "value",
                 r: 2,
                 fill: lineStyle(r.region, colours).stroke,
+                fillOpacity: strength(r.region),
               }),
             ),
           ),
@@ -252,15 +234,16 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [regions, start, end, episodes, figures.frequency, labelling, focusRegion]);
+  }, [regions, start, end, episodes, figures.frequency, focusRegion]);
 
   const episodeNames = episodes.map((e) => e.name);
   return (
     <Chart
       definition={definition}
-      height={labelling === "C" ? CHART_HEIGHT + 60 : CHART_HEIGHT}
+      height={CHART_HEIGHT}
       style={TOOLTIP_STYLE}
-      className="min-w-0 font-ui text-label-2 text-muted-foreground"
+      // The fade takes ~100 ms, and none under reduced motion (Motion and interaction).
+      className="min-w-0 font-ui text-label-2 text-muted-foreground [&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] [&_:is(path,circle,text)]:duration-100 [&_:is(path,circle,text)]:ease-out motion-reduce:[&_:is(path,circle,text)]:transition-none"
       ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
       ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
     />
