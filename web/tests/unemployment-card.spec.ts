@@ -54,12 +54,13 @@ test("a card whose data fails shows Reload data, and clicking it loads the card"
   await expect(card.getByRole("listitem").filter({ hasText: "US" })).toContainText("4.4%");
 });
 
-test("each Region says when Spock last checked it, on pointing or tapping", async ({ page, isMobile }) => {
+test("a Region's latest value does nothing when pointed at or tapped", async ({ page, isMobile }) => {
   const card = await openData(page);
-  const fr = card.getByRole("listitem").filter({ hasText: "FR" }).getByRole("button");
+  const fr = card.getByRole("listitem").filter({ hasText: "FR" });
+  await expect(fr.getByRole("button")).toHaveCount(0);
   if (isMobile) await fr.tap();
   else await fr.hover();
-  await expect(page.getByText("Checked on 29 November 2026")).toBeVisible();
+  await expect(page.getByText(/Checked on/)).toHaveCount(0);
 });
 
 test("following the chart shows the date and each Region's value at that date", async ({ page }) => {
