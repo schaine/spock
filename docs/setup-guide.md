@@ -166,7 +166,8 @@ on without answers.
 │       ├── triage-labels.md
 │       ├── domain.md
 │       ├── decisions.md
-│       └── when-code-arrives.md
+│       ├── when-code-arrives.md
+│       └── charts.md
 └── scripts/
     ├── labels.sh
     └── skills-checksums.sh
@@ -304,8 +305,9 @@ Use this template. Replace `<…>`. Keep it under 50 lines.
   branch is deleted after the merge.
 - When the first application code is added, follow
   `docs/agents/when-code-arrives.md` in the same pull request.
-- When `roast-my-chart` disagrees with this project's design rules or
-  decisions, they win over its generic advice.
+- Before choosing or drawing a chart, read `docs/agents/charts.md`. Its
+  rules and this project's design rules win over any general charts skill,
+  `roast-my-chart` included.
 
 ## Agent skills
 
@@ -510,6 +512,69 @@ session does all of this in the same pull request as that code:
    PR gets a preview link the owner can open.
 8. Tell the owner, in plain English, what changed in their routine (for
    example: "a red cross on a PR now means a test failed; do not merge").
+
+### 4.6 `charts.md`
+
+How to choose a chart form, with two references: the FT Visual Vocabulary
+and From Data to Viz. Copy it as it is. If the project later gets a design
+system with its own chart rules, those rules go in the design system, and
+`charts.md` stays the routine for choosing a form.
+
+```markdown
+# Charts: choosing a form
+
+Pick the chart form (line, bar, slope, scatter...) by crossing two
+references, then filter the result through this project's rules.
+
+- **FT Visual Vocabulary**, the Financial Times' chart poster, sorted by the
+  message a chart carries:
+  <https://github.com/Financial-Times/chart-doctor/tree/main/visual-vocabulary>.
+  English poster: `Visual-vocabulary-en.pdf`; a reading list per form in its
+  `README.md`. Link to it; its content is the FT's copyright, so it is never
+  copied into this repository.
+- **From Data to Viz** (Yan Holtz and Conor Healy), a decision tree sorted by
+  the shape of the data: <https://www.data-to-viz.com>.
+
+## The project's rules come first
+
+Where the design system, if there is one, chooses a form or bans one, it wins
+over both posters. Use the posters for the cases it leaves open. Colours and
+styling come from the design system too.
+
+## Steps
+
+1. **Message.** Write the one question the chart answers, in plain words.
+   Name its kind with the FT's word: Deviation, Correlation, Ranking,
+   Distribution, Change over time, Magnitude, Part-to-whole, Spatial or Flow.
+   Done when the question and its FT word are written down.
+2. **Data shape.** Name it in From Data to Viz's terms: numeric, categoric,
+   numeric and categoric, time series, map or network; how many variables;
+   how many groups. Done when the shape is written down.
+3. **Candidates.** Take the forms the FT lists under that message and the
+   forms From Data to Viz gives for that shape. Keep first the forms both
+   offer. Done when you have two to five candidates.
+4. **Filter.** Drop each candidate that breaks the project's rules or the
+   rules below, or that stays unreadable on a 375 px phone screen.
+5. **Recommend** one form, with the one or two you dropped and why. A form
+   the project has never used is a product decision: propose it to the owner
+   before building it.
+
+## Rules from both posters
+
+- Bars and columns start at zero: a bar's length is its value. Lines may
+  start elsewhere, with a labelled axis.
+- One scale per chart. For two measures with different units, index them to
+  a common start (= 100) or show growth rates; a dual axis can be stretched
+  to suggest any link.
+- Part-to-whole forms (stacked bars, pie, treemap) only for parts that truly
+  add up to a whole, and few of them. Compare sizes with bars.
+- A map only when location is the message.
+- A slope chart only when two or three dates carry the whole story.
+- Readers take a correlation for a cause: say in the chart's text when it is
+  not one.
+- The posters colour forms by category; that colour coding is a poster
+  device, never a chart palette.
+```
 
 ## Step 5: `README.md`
 
@@ -831,6 +896,7 @@ each one.
 - [ ] `sha256sum -c .claude/skills/CHECKSUMS` passes.
 - [ ] `docs/setup-guide.md` is an unchanged copy of this guide.
 - [ ] No `gh issue` or `gh pr` command in `docs/agents/`.
+- [ ] `docs/agents/charts.md` is a copy of section 4.6.
 - [ ] `docs/agents/decisions.md` has all ten sections, with the owner
       constraints and stack profiles as confirmed at Step 0.
 - [ ] The six labels exist on GitHub.
