@@ -138,10 +138,10 @@ await rewrite(
   keepRows(10),
   (s) => s.replace("<t>Oct-26</t></r>", "<t>October 2026</t></r>"),
 );
-// September 2026's data-centre figure replaced by "(S)", the Census Bureau's mark for a figure it withholds.
+// September 2026's data-centre figure replaced by the text "(S)".
 await rewrite(
   REAL,
-  "other/privsatime_value_withheld.xlsx",
+  "other/privsatime_text_for_a_figure.xlsx",
   then(
     keepRows(10),
     (x) => x.replace(/<c r="J6" s="4"><v>\d+<\/v><\/c>/, '<c r="J6" s="4" t="inlineStr"><is><t>(S)</t></is></c>'),

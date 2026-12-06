@@ -120,8 +120,8 @@ Deno.test("a file whose months are written differently is refused, never guessed
   await assertRefused("other/privsatime_month_written_differently.xlsx", "October 2026p");
 });
 
-Deno.test("a figure that is not a number, such as one the Census Bureau withholds, is refused, never filled in", async () => {
-  await assertRefused("other/privsatime_value_withheld.xlsx", "(S)");
+Deno.test("a text in place of a figure is refused, never read as a number or left out", async () => {
+  await assertRefused("other/privsatime_text_for_a_figure.xlsx", "(S)");
 });
 
 Deno.test("a web page in place of the Excel file is refused", async () => {

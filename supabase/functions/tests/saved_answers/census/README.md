@@ -23,8 +23,8 @@ center" and two columns after it), which is enough for what they stand for:
   another title: it stands for the Census Bureau changing what the file holds.
 - `other/privsatime_column_renamed.xlsx`: "Data center" renamed "Data centers".
 - `other/privsatime_month_written_differently.xlsx`: October 2026 written "October 2026p" instead of "Oct-26p".
-- `other/privsatime_value_withheld.xlsx`: September 2026's data-centre figure replaced by "(S)", the mark the Census
-  Bureau uses for a figure it withholds.
+- `other/privsatime_text_for_a_figure.xlsx`: September 2026's data-centre figure replaced by the text "(S)". No
+  construction spending file of 6 December 2026 holds a text in place of a figure; this stands for one that would.
 - `other/privsatime_blank_row_among_months.xlsx`: August 2026's row emptied, so a blank row cuts the months in two.
 - `other/privsatime_figure_missing.xlsx`: September 2026's data-centre cell left empty, between two months with a
   figure.
