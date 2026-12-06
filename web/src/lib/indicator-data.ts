@@ -1,10 +1,10 @@
-// What one Indicator card needs, read as any Visitor (ADR 0002): the main
-// Series of each Region, its values over the period shown, and when Spock
-// last checked it.
-import type { Frequency } from "@/lib/format";
+// What one Indicator card needs, read as any Visitor (ADR 0002): the Series
+// it draws in each Region (chosen in core-families.ts), their values over the
+// period shown, and when Spock last checked them.
+import { FREQUENCIES, type Frequency } from "@/lib/format";
 import { visitorDatabase } from "@/lib/supabase";
 
-const REGIONS = ["US", "EU", "FR"] as const;
+export const REGIONS = ["US", "EU", "FR"] as const;
 export type Region = (typeof REGIONS)[number];
 
 /** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
@@ -27,7 +27,8 @@ export interface RegionFigures {
 }
 
 export interface IndicatorFigures {
-  frequency: Frequency;
+  /** The frequencies of the Series drawn, from the most frequent. */
+  frequencies: Frequency[];
   /** First day of the period shown. */
   start: Date;
   /** The day the chart ends: today. */
@@ -80,54 +81,66 @@ function valueAYearBefore(values: { date: Date; value: number }[], frequency: Fr
   return values.filter((v) => v.date.getTime() <= target).at(-1)?.value ?? null;
 }
 
-export async function loadIndicatorFigures(indicatorNumber: number, years: number): Promise<IndicatorFigures> {
-  const today = new Date();
+/** The database sends at most this many rows at once (`max_rows` in supabase/config.toml). */
+const PAGE_SIZE = 1000;
+
+/** One Series' values from `from` on, page by page, so ten years of daily values arrive whole. */
+async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; value: number }[]> {
   const db = visitorDatabase();
-  const series = await db
+  const values: { date: Date; value: number }[] = [];
+  for (let page = 0; ; page++) {
+    const rows = await db
+      .from("values_shown")
+      .select("period, value")
+      .eq("series_id", seriesId)
+      .gte("period", from.toISOString().slice(0, 10))
+      .order("period")
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+      .overrideTypes<{ period: string; value: number }[], { merge: false }>();
+    if (rows.error) throw rows.error;
+    values.push(...rows.data.map((v) => ({ date: toDate(v.period), value: Number(v.value) })));
+    if (rows.data.length < PAGE_SIZE) return values;
+  }
+}
+
+export async function loadIndicatorFigures(seriesIds: number[], years: number): Promise<IndicatorFigures> {
+  const today = new Date();
+  const series = await visitorDatabase()
     .from("series")
     .select("id, region_code, unit, decimals, frequency, series_checks(last_success_at)")
-    .eq("indicator_number", indicatorNumber)
-    .eq("status", "active")
-    // The Indicator's main Series in each Region has no name (spec #71).
-    .is("name", null)
-    .not("region_code", "is", null)
+    .in("id", seriesIds)
     .overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
 
   const start = periodStart(today, years);
+  const regions = await Promise.all(
+    REGIONS.flatMap((region) => {
+      const s = series.data.find((row) => row.region_code === region);
+      return s ? [regionFigures(region, s, start)] : [];
+    }),
+  );
+  // Frequencies in order, from the most frequent: "Quarterly · Yearly".
+  const frequencies = [...new Set(regions.map((r) => r.frequency))].sort(
+    (a, b) => FREQUENCIES.indexOf(a) - FREQUENCIES.indexOf(b),
+  );
+  return { frequencies, start, end: today, regions };
+}
+
+async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise<RegionFigures> {
   // The value a year before the first one shown, so the change is known even for a short history.
-  const values = await db
-    .from("values_shown")
-    .select("series_id, period, value")
-    .in("series_id", series.data.map((s) => s.id))
-    .gte("period", addMonths(start, -12).toISOString().slice(0, 10))
-    .order("period")
-    .overrideTypes<{ series_id: number; period: string; value: number }[], { merge: false }>();
-  if (values.error) throw values.error;
-
-  const regions = REGIONS.flatMap((region): RegionFigures[] => {
-    const s = series.data.find((row) => row.region_code === region);
-    if (!s) return [];
-    const own = values.data
-      .filter((v) => v.series_id === s.id)
-      .map((v) => ({ date: toDate(v.period), value: Number(v.value) }));
-    const latest = own.at(-1);
-    return [
-      {
-        region,
-        unit: s.unit,
-        decimals: s.decimals,
-        frequency: s.frequency,
-        checkedAt: s.series_checks?.last_success_at ? new Date(s.series_checks.last_success_at) : null,
-        points: withGaps(
-          own.filter((v) => v.date >= start),
-          s.frequency,
-        ),
-        latest: latest ? { period: latest.date, value: latest.value } : null,
-        yearBefore: valueAYearBefore(own, s.frequency),
-      },
-    ];
-  });
-
-  return { frequency: regions[0]?.frequency ?? "monthly", start, end: today, regions };
+  const own = await loadValues(s.id, addMonths(start, -12));
+  const latest = own.at(-1);
+  return {
+    region,
+    unit: s.unit,
+    decimals: s.decimals,
+    frequency: s.frequency,
+    checkedAt: s.series_checks?.last_success_at ? new Date(s.series_checks.last_success_at) : null,
+    points: withGaps(
+      own.filter((v) => v.date >= start),
+      s.frequency,
+    ),
+    latest: latest ? { period: latest.date, value: latest.value } : null,
+    yearBefore: valueAYearBefore(own, s.frequency),
+  };
 }

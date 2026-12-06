@@ -3,12 +3,12 @@
 // own data, so "Reload data" reloads this card only.
 import { ArrowsOutSimple, Info } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatPeriod, formatValue, type Frequency } from "@/lib/format";
+import { formatChange, formatNumberIn, formatPeriod, type Frequency, unitWords } from "@/lib/format";
 import { loadIndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
 
@@ -45,13 +45,13 @@ function LineSample({ region }: { region: Region }) {
   );
 }
 
-export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumber: number; name: string; years: number }) {
+export function IndicatorCard({ name, seriesIds, years }: { name: string; seriesIds: number[]; years: number }) {
   const titleId = useId();
   // The line the mouse is on, so the chart can fade the other lines.
   const [focusRegion, setFocusRegion] = useState<Region | null>(null);
   const figures = useQuery({
-    queryKey: ["indicator", indicatorNumber, years],
-    queryFn: () => loadIndicatorFigures(indicatorNumber, years),
+    queryKey: ["indicator", seriesIds, years],
+    queryFn: () => loadIndicatorFigures(seriesIds, years),
     retry: 1,
   });
   // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
@@ -60,6 +60,7 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
   }, [figures.error, name]);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
+  const frequencies = figures.data?.frequencies.map((f) => FREQUENCY_LABEL[f]).join(" · ");
 
   return (
     <Card
@@ -69,13 +70,15 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
       className={cn(CARD_SIZE, "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none")}
     >
       <header className="flex items-start justify-between gap-3">
-        <h3 id={titleId} className="font-display text-heading-3">
-          {name}
-        </h3>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 id={titleId} className="font-display text-heading-3">
+            {name}
+          </h3>
+          {/* On a phone the frequency sits under the name, which keeps the width it needs. */}
+          {frequencies && <span className="text-label-2 text-muted-foreground md:hidden">{frequencies}</span>}
+        </div>
         <div className="flex shrink-0 items-center gap-1">
-          {figures.data && (
-            <span className="mr-2 text-label-2 text-muted-foreground">{FREQUENCY_LABEL[figures.data.frequency]}</span>
-          )}
+          {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
           {/* The "i" panel (#83) and the large view (#85) come later. */}
           <IconButton label={`About ${name}`} icon={<Info size={20} weight="bold" aria-hidden="true" />} />
           <IconButton label={`Expand ${name}`} icon={<ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />} />
@@ -120,14 +123,18 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
 function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
   const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
   return (
-    <li className="flex flex-col items-start gap-2">
+    <li className="flex min-w-0 flex-col items-start gap-2">
       <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
         <LineSample region={region} />
         {region}
       </span>
       {latest && (
         <>
-          <span className="font-display text-metric-1">{formatValue(latest.value, unit, decimals)}</span>
+          <span className="font-display text-metric-1 max-md:text-metric-2">
+            <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+          </span>
+          {/* The unit in small type, so a long one ("billion chained 2017 dollars, annual rate") fits the column. */}
+          {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
           <span className="flex flex-col gap-0.5 text-label-2">
             <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
             {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
@@ -136,6 +143,20 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
       )}
     </li>
   );
+}
+
+/** A long number may wrap on a phone, but only after a thousands comma: "1,989,⏎647.5", never mid-digit. */
+function BreakAfterCommas({ text }: { text: string }) {
+  return text.split(",").map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && (
+        <>
+          ,<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** The card's exact shape while its data loads (Loading skeleton). */

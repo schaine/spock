@@ -1,6 +1,8 @@
 // How figures read on screen (spec #71, stories 17 to 22).
 
-export type Frequency = "daily" | "every_two_weeks" | "weekly" | "monthly" | "quarterly" | "yearly";
+/** From the most frequent to the least. */
+export const FREQUENCIES = ["daily", "weekly", "every_two_weeks", "monthly", "quarterly", "yearly"] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
 
 // Written out, because locales disagree on short months ("Sep", "Sept").
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -35,6 +37,16 @@ function formatNumber(value: number, decimals: number): string {
 export function formatValue(value: number, unit: string, decimals: number): string {
   if (unit === "percent") return `${formatNumber(value, decimals)}%`;
   return `${formatNumber(value, decimals)} ${unit}`;
+}
+
+/** A value as a number, with "%" for percentages and no other unit: "4.4%", "159,209". */
+export function formatNumberIn(value: number, unit: string, decimals: number): string {
+  return unit === "percent" ? `${formatNumber(value, decimals)}%` : formatNumber(value, decimals);
+}
+
+/** The words of a unit written after a number, or nothing when "%" says it. */
+export function unitWords(unit: string): string | null {
+  return unit === "percent" ? null : unit;
 }
 
 /** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise. */

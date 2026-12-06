@@ -1,7 +1,8 @@
 // The test database the browser tests read (seam approved by the Owner in
 // spec #71): Supabase's local database, started with `supabase start`,
-// loaded once with a few known values before the tests run. Tests only read
-// it, so the computer and phone tests can run side by side.
+// loaded once with a few known values before the tests run, and put back
+// after them where the Publisher tests expect otherwise. Tests only read it,
+// so the computer and phone tests can run side by side.
 import postgres from "postgres";
 
 const setting = (name: string): string => {
@@ -67,9 +68,54 @@ export const LAST_CHECKED = {
   EU: "2026-11-30T22:30:00Z",
 };
 
-export default async function loadTestDatabase(): Promise<void> {
+/** A monthly or quarterly path ending on `last`, every value `value`. */
+function flatValues(first: string, last: string, monthsApart: number, value: number): Map<string, number> {
+  const values = new Map<string, number>();
+  for (let period = new Date(`${first}T00:00:00Z`); period.toISOString().slice(0, 10) <= last; period.setUTCMonth(period.getUTCMonth() + monthsApart)) {
+    values.set(period.toISOString().slice(0, 10), value);
+  }
+  return values;
+}
+
+/**
+ * Other Series with saved values, found by their Publisher's code and options (ids differ between databases).
+ * - The number of unemployed people in the United States: a supporting Series, never shown (spec #71, story 52).
+ * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
+ * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
+ */
+const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
+  { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
+  {
+    code: "sts_rb_q",
+    options: { geo: "FR", unit: "I21", s_adj: "SCA", nace_r2: "B-S_X_O_S94", indic_bt: "BKRT" },
+    values: flatValues("2015-01-01", "2026-04-01", 3, 131.4),
+  },
+  {
+    code: "sts_rb_m",
+    options: { geo: "FR", unit: "I21", s_adj: "SCA", nace_r2: "B-S_X_O_S94", indic_bt: "BKRT" },
+    values: flatValues("2015-01-01", "2026-09-01", 1, 128.9),
+  },
+  { code: "PCEC96", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 16_990.1) },
+  { code: "PCECC96", options: {}, values: flatValues("2014-01-01", "2026-07-01", 3, 16_960.654) },
+];
+
+/** An Indicator whose Series are all "coming soon" while the tests run: data-centre construction spending. */
+export const COMING_SOON_INDICATOR = 23;
+
+/** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
+export default async function loadTestDatabase(): Promise<() => Promise<void>> {
   const sql = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
   try {
+    for (const { code, options, values } of OTHER_SERIES) {
+      const [{ id }] = await sql<{ id: number }[]>`
+        select id from public.series where publisher_series_code = ${code} and publisher_options = ${sql.json(options)}`;
+      await sql`delete from public.series_values where series_id = ${id}`;
+      await sql`insert into public.series_values ${sql(
+        [...values].map(([period, value]) => ({ series_id: id, period, value, is_new: false })),
+      )}`;
+    }
+    await sql`update public.series set status = 'coming_soon' where indicator_number = ${COMING_SOON_INDICATOR}`;
+
     for (const [region, { publisher_series_code, geo }] of Object.entries(UNEMPLOYMENT_SERIES)) {
       const [{ id }] = await sql<{ id: number }[]>`
         select id from public.series
@@ -89,4 +135,13 @@ export default async function loadTestDatabase(): Promise<void> {
   } finally {
     await sql.end();
   }
+  return async () => {
+    const restore = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
+    try {
+      // Its only Series is active in every other database (20261206180000_census_data_centre_construction.sql).
+      await restore`update public.series set status = 'active' where indicator_number = ${COMING_SOON_INDICATOR}`;
+    } finally {
+      await restore.end();
+    }
+  };
 }

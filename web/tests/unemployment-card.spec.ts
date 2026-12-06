@@ -7,7 +7,7 @@ import { TODAY } from "./test-database";
 async function openData(page: Page) {
   await page.clock.setFixedTime(TODAY);
   await page.goto("/data");
-  return page.getByRole("region", { name: "Unemployment rate" });
+  return page.getByRole("region", { name: "Unemployment rate", exact: true });
 }
 
 test("with saved values, the card shows each Region's latest value, its period and its change over a year", async ({ page }) => {
