@@ -8,13 +8,16 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
-import { useEffect, useMemo, useRef } from "react";
-import { formatPeriod, formatValue } from "@/lib/format";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatNumberIn, formatPeriod, formatValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
 
 export const CHART_HEIGHT = 240;
+
+/** Below this, a chart is too short to read; the card's latest values never take that much room. */
+const MIN_CHART_HEIGHT = 160;
 
 // The tooltip looks like Spock's other pop-overs: paper, the overlay shadow, 12 px radius, label-2.
 const TOOLTIP_STYLE = {
@@ -156,7 +159,21 @@ export function IndicatorChart({
     }
     settleOn(nearest?.region ?? null);
   };
+  // The chart fills the room the card leaves it, so a long unit above it never pushes it out of the card.
+  const frame = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(CHART_HEIGHT);
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeight(Math.max(MIN_CHART_HEIGHT, Math.floor(entry.contentRect.height))),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
+  // The date in the tooltip reads like the most frequent line's periods, the ones it can land on.
+  const tooltipFrequency = figures.frequencies[0] ?? "monthly";
   const definition = useMemo(() => {
     const colours = tokens();
     const [low, high] = valueDomain(regions);
@@ -170,7 +187,7 @@ export function IndicatorChart({
     const endLabels = (width: number) => {
       if (width < END_LABELS_MIN_WIDTH) return [];
       // The plot is the chart minus the x-axis and the episode names above it.
-      const plotHeight = CHART_HEIGHT - 50;
+      const plotHeight = height - 50;
       const placed = spreadApart(
         withLatest.map((r) => ({ region: r.region, value: r.latest.value })),
         ((colours.label1 + 4) / plotHeight) * (high - low),
@@ -204,7 +221,7 @@ export function IndicatorChart({
       tooltip: {
         use: tooltip,
         content: (points: readonly ChartPoint[]) => ({
-          title: points[0] ? formatPeriod(points[0].xValue as Date, figures.frequency) : "",
+          title: points[0] ? formatPeriod(points[0].xValue as Date, tooltipFrequency) : "",
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
             const region = figuresOf.get(row.region);
@@ -278,24 +295,28 @@ export function IndicatorChart({
             axis: {
               line: false,
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
-              ticks: { count: 4, size: 0, format: (v: number) => formatValue(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)) },
+              ticks: { count: 4, size: 0, format: (v: number) =>
+                  // Numbers only: the unit is under each latest value, and would crowd the plot here.
+                  formatNumberIn(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)),
+              },
             },
           },
         },
       }),
     });
-  }, [regions, start, end, episodes, figures.frequency, focusRegion]);
+  }, [regions, start, end, episodes, tooltipFrequency, focusRegion, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   return (
     <div
-      className="min-w-0"
+      ref={frame}
+      className="min-h-0 min-w-0 flex-1"
       onPointerMove={followPointer}
       onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
     >
       <Chart
         definition={definition}
-        height={CHART_HEIGHT}
+        height={height}
         style={TOOLTIP_STYLE}
         // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
         // under reduced motion (data-visualisation.md, Motion and interaction).

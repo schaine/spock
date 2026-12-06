@@ -1,0 +1,125 @@
+import { expect, type Page, test } from "@playwright/test";
+import { TODAY } from "./test-database";
+
+// Every Core family tab and Indicator card of the Data dashboard (issue #78),
+// read from the test database, where data-centre construction spending is
+// still "coming soon".
+
+const TABS = [
+  {
+    tab: "Jobs",
+    title: "Jobs and labour markets",
+    address: "jobs",
+    cards: [
+      "Unemployment rate",
+      "Total employment",
+      "Job openings",
+      "Youth unemployment rate",
+      "Employment in AI-exposed occupations",
+      "Employment in the information and professional-services industries",
+    ],
+  },
+  {
+    tab: "Wages & productivity",
+    title: "Productivity, wages and income distribution",
+    address: "wages-and-productivity",
+    cards: ["Labour productivity per hour", "Real compensation per hour", "Labour share of income", "Income inequality"],
+  },
+  {
+    tab: "Households",
+    title: "Household income and consumption",
+    address: "households",
+    cards: [
+      "Real household disposable income",
+      "Real household consumption",
+      "Household saving rate",
+      "Consumer confidence and unemployment fears",
+    ],
+  },
+  {
+    tab: "Finance & failures",
+    title: "Financial conditions and business failures",
+    address: "finance-and-failures",
+    cards: [
+      "Business failures",
+      "New business creations",
+      "Bank lending standards",
+      "Financial stress index",
+      "Household loan arrears",
+    ],
+  },
+  {
+    tab: "AI investment",
+    title: "AI investment and technological adoption",
+    address: "ai-investment",
+    // Company Indicators (hyperscalers, AI model companies) come with their own ticket (#86).
+    cards: [
+      "Business investment in IT equipment and software",
+      "Share of firms using AI",
+      "Output of the information and communication industry",
+    ],
+  },
+];
+
+async function openData(page: Page, address = "/data") {
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(address);
+}
+
+const cardTitles = (page: Page) => page.getByRole("tabpanel").getByRole("heading", { level: 3 });
+
+test("the Data dashboard has one tab per Core family, in priority order, and opens on Jobs", async ({ page }) => {
+  await openData(page);
+  await expect(page.getByRole("tab")).toHaveText(TABS.map((t) => t.tab));
+  await expect(page.getByRole("tab", { name: "Jobs" })).toHaveAttribute("aria-selected", "true");
+});
+
+for (const { tab, title, address, cards } of TABS) {
+  test(`the ${tab} tab shows its full name and its Indicators in order, and the address keeps it`, async ({ page }) => {
+    // Start from another tab, so the click changes it.
+    await openData(page, address === "jobs" ? "/data?tab=households" : "/data");
+    await page.getByRole("tab", { name: tab }).click();
+
+    await expect(page).toHaveURL(`/data?tab=${address}`);
+    await expect(page.getByRole("tabpanel").getByRole("heading", { level: 2 })).toHaveText(title);
+    await expect(cardTitles(page)).toHaveText(cards);
+
+    // A shared link opens the same tab.
+    await page.reload();
+    await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+    await expect(cardTitles(page)).toHaveText(cards);
+  });
+}
+
+test("an Indicator whose Series are all coming soon has no card", async ({ page }) => {
+  await openData(page, "/data?tab=ai-investment");
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "Data-centre construction spending" })).toHaveCount(0);
+});
+
+test("the number of unemployed people is not shown, only the unemployment rate", async ({ page }) => {
+  await openData(page);
+  const card = page.getByRole("region", { name: "Unemployment rate", exact: true });
+  await expect(card.getByRole("listitem").filter({ hasText: "US" })).toContainText("4.4%");
+  await expect(card).not.toContainText("thousand people");
+  await expect(page.getByRole("tabpanel").getByText(/6,912/)).toHaveCount(0);
+});
+
+test("business failures show the quarterly Series, not the monthly one", async ({ page }) => {
+  await openData(page, "/data?tab=finance-and-failures");
+  const card = page.getByRole("region", { name: "Business failures" });
+  const fr = card.getByRole("listitem").filter({ hasText: "FR" });
+  await expect(fr).toContainText("Q2 2026");
+  await expect(fr).toContainText("131.4");
+  await expect(card).not.toContainText("Sep 2026");
+  await expect(card).toContainText("Quarterly");
+});
+
+test("on a phone the tab row scrolls sideways, so every Core family stays one tap away", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "On a computer the five tabs fit on one row.");
+  await openData(page);
+  const tabs = page.getByRole("tablist");
+  expect(await tabs.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
+  await page.getByRole("tab", { name: "AI investment" }).tap();
+  await expect(page).toHaveURL("/data?tab=ai-investment");
+});
