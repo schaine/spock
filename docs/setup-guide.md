@@ -152,6 +152,8 @@ on without answers.
 │       ├── NOTICE.md
 │       ├── CHECKSUMS
 │       ├── LICENSE-mattpocock-skills
+│       ├── LICENSE-holtzy-dataviz-skills
+│       ├── roast-my-chart/…       (exact copy, from holtzy/dataviz-skills)
 │       └── <skill>/…              (exact copy of the source)
 ├── .github/
 │   ├── pull_request_template.md
@@ -197,28 +199,76 @@ create them when the first decision or note is ready.
    If the source has skills that are neither in this list nor in the README
    skills guide (Step 5), stop and ask the owner whether to keep them.
 3. Copy the source licence to `.claude/skills/LICENSE-mattpocock-skills`.
-4. Write `.claude/skills/NOTICE.md`:
+4. Add `roast-my-chart`, which reviews a finished chart against 61 common
+   chart mistakes. It is installed in every project: it adds no library and
+   runs only when asked.
+   1. Clone `https://github.com/holtzy/dataviz-skills` into a temporary
+      directory outside the target repo. Write down the commit SHA and date.
+   2. Copy only its `roast-my-chart/` folder into `.claude/skills/`, with
+      every file in it. Do not change any copied file.
+   3. Copy its `LICENSE` to `.claude/skills/LICENSE-holtzy-dataviz-skills`.
+   4. Read `roast-my-chart/LICENSE.txt`. At the time of writing,
+      `references/caveats.md` (the Data to Viz caveat flashcards) is under
+      CC BY-NC 4.0: free with credit for non-commercial use; the author asks
+      to be contacted for commercial use. If it has changed, tell the owner.
+
+   | Left out | Why |
+   |---|---|
+   | `new-dataviz-project`, `d3` | They impose D3, GitHub Pages and their own look, against the stack profiles. |
+   | `ggplot2`, `matplotlib`, `inspiration` | Not used by the owner's stacks. |
+
+   If the source has other skills, leave them out and tell the owner.
+5. Write `.claude/skills/NOTICE.md`:
 
    ```markdown
-   # Matt Pocock's skills
+   # Copied skills
 
-   The folders in `.claude/skills/` are copied unchanged from
+   The skills in `.claude/skills/` are copied unchanged from two source repos.
+   They are copied instead of installed as a plugin because Claude Code cloud
+   sessions load only the skills that are in the repository.
+
+   After any update, run `scripts/skills-checksums.sh`.
+
+   ## Matt Pocock's skills
+
+   Every folder except `roast-my-chart` is copied unchanged from
    [mattpocock/skills](https://github.com/mattpocock/skills), version <X.Y.Z>
    (commit `<sha>`), under the MIT licence (full text in
    `LICENSE-mattpocock-skills`).
-
-   They are copied instead of installed as a plugin because Claude Code cloud
-   sessions load only the skills that are in the repository.
 
    Left out on purpose: `triage`, `grill-me`, `improve-codebase-architecture`,
    `teach`, `handoff`, `wizard`. See `docs/setup-guide.md` for why.
 
    To update: copy again the folders listed in `.claude-plugin/plugin.json` of
-   the source repo, except the ones left out above; update the version above;
-   run `scripts/skills-checksums.sh`.
+   the source repo, except the ones left out above; update the version above.
+
+   ## Yan Holtz's `roast-my-chart`
+
+   `roast-my-chart/` is copied unchanged from
+   [holtzy/dataviz-skills](https://github.com/holtzy/dataviz-skills)
+   (commit `<sha>`, <date>). It reviews a finished chart against 61 common
+   chart mistakes and reports what to fix.
+
+   Two licences, as `roast-my-chart/LICENSE.txt` says:
+
+   - `SKILL.md` and `README.md`: MIT (full text in
+     `LICENSE-holtzy-dataviz-skills`).
+   - `references/caveats.md`, the checklist the skill reads: the Data to Viz
+     caveat flashcards, under CC BY-NC 4.0. Free for non-commercial use, with
+     credit to [Data to Viz](https://www.data-to-viz.com); the author asks to
+     be contacted for commercial use.
+
+   Only this skill is taken. Left out on purpose: `new-dataviz-project`,
+   `d3`, `ggplot2`, `matplotlib`, `inspiration`. See `docs/setup-guide.md`
+   for why.
+
+   When it disagrees with the project's design rules, they win (`CLAUDE.md`).
+
+   To update: copy again `roast-my-chart/` of the source repo, unchanged, and
+   update the commit above.
    ```
 
-5. Write `scripts/skills-checksums.sh`, then run it:
+6. Write `scripts/skills-checksums.sh`, then run it:
 
    ```bash
    #!/usr/bin/env bash
@@ -256,7 +306,8 @@ Use this template. Replace `<…>`. Keep it under 50 lines.
 - When the first application code is added, follow
   `docs/agents/when-code-arrives.md` in the same pull request.
 - Before choosing or drawing a chart, read `docs/agents/charts.md`. Its
-  rules win over any general charts skill.
+  rules and this project's design rules win over any general charts skill,
+  `roast-my-chart` included.
 
 ## Agent skills
 
@@ -577,6 +628,7 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request.
 | A ticket labelled `ready-for-agent` | `/implement` + ticket link |
 | A whole spec to build | `/implement-spec` + spec link |
 | A big PR I want checked again before merging | `/code-review` + PR link |
+| A chart I want checked | `/roast-my-chart` + screenshot or PR link |
 | Something is broken | `/diagnosing-bugs` |
 | A build went badly | `/retro`, in the same session |
 | I didn't understand Claude's last message | `/wait-what` |
@@ -658,6 +710,16 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request.
 - *How:* new session, `/code-review` + PR link.
 - *I get:* a report on whether the code follows the project's rules and does
   what the ticket asked.
+
+**`/roast-my-chart`**: optional, useful once the project shows charts.
+- *When:* a pull request adds or changes a chart and I want a second
+  opinion on it before merging.
+- *How:* new session, `/roast-my-chart` + a screenshot of the chart or the
+  PR link.
+- *I get:* a list of what to fix in the chart, from most to least serious:
+  what could mislead a reader, what is hard to read, then polish. The
+  project's own design rules win over its advice.
+- *Then:* ask Claude to fix the points I agree with, in that pull request.
 
 **`/diagnosing-bugs`**
 - *When:* something is broken, wrong or slow.
@@ -826,8 +888,11 @@ each one.
 ## Final check
 
 - [ ] `CLAUDE.md` is under 50 lines and every file it names exists.
-- [ ] `.claude/skills/` holds every skill folder of the source except the six
-      left out, and none of those six.
+- [ ] `.claude/skills/` holds every skill folder of mattpocock/skills except
+      the six left out, and none of those six.
+- [ ] `.claude/skills/roast-my-chart/` and
+      `.claude/skills/LICENSE-holtzy-dataviz-skills` are present and
+      unchanged from holtzy/dataviz-skills, and no other skill of that repo.
 - [ ] `sha256sum -c .claude/skills/CHECKSUMS` passes.
 - [ ] `docs/setup-guide.md` is an unchanged copy of this guide.
 - [ ] No `gh issue` or `gh pr` command in `docs/agents/`.

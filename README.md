@@ -90,6 +90,7 @@ job against a stand-in GitHub.
 | A ticket labelled `ready-for-agent` | `/implement` + ticket link |
 | A whole spec to build | `/implement-spec` + spec link |
 | A big PR I want checked again before merging | `/code-review` + PR link |
+| A chart I want checked | `/roast-my-chart` + screenshot or PR link |
 | Something is broken | `/diagnosing-bugs` |
 | A build went badly | `/retro`, in the same session |
 | I didn't understand Claude's last message | `/wait-what` |
@@ -181,6 +182,17 @@ job against a stand-in GitHub.
 - *How:* new session, `/code-review` + PR link.
 - *I get:* a report on whether the code follows the project's rules and does
   what the ticket asked.
+
+**`/roast-my-chart`**: optional.
+
+- *When:* a pull request adds or changes a chart and I want a second
+  opinion on it before merging.
+- *How:* new session, `/roast-my-chart` + a screenshot of the chart or the
+  PR link.
+- *I get:* a list of what to fix in the chart, from most to least serious:
+  what could mislead a reader, what is hard to read, then polish. Spock's
+  design rules win over its advice (for example, titles stay questions).
+- *Then:* ask Claude to fix the points I agree with, in that pull request.
 
 **`/diagnosing-bugs`**
 
