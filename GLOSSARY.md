@@ -86,6 +86,10 @@ _Avoid_: Gap, decoupling, mismatch
 Several Indicators, possibly from different Indicator families or Regions, pointing the same way at the same time.
 _Avoid_: Trend, cluster, signal (that word belongs to the Signals dashboard)
 
+**Breadth**:
+How many of a Pattern's Indicators point the same way, out of those the Region has, such as 3 of 4. A Pattern's Breadth can rise or fall while it is open.
+_Avoid_: Trust level, confidence, strength, score
+
 **Watched relationship**:
 A link between Indicators that Spock checks regularly for a Divergence or a Pattern, chosen in advance with the Owner, such as productivity against wages.
 _Avoid_: Correlation, rule, hypothesis
