@@ -7,7 +7,7 @@ import { TODAY } from "./test-database";
 async function openData(page: Page) {
   await page.clock.setFixedTime(TODAY);
   await page.goto("/data");
-  return page.getByRole("region", { name: "Unemployment rate" });
+  return page.getByRole("region", { name: "Unemployment rate", exact: true });
 }
 
 test("with saved values, the card shows each Region's latest value, its period and its change over a year", async ({ page }) => {
@@ -54,12 +54,13 @@ test("a card whose data fails shows Reload data, and clicking it loads the card"
   await expect(card.getByRole("listitem").filter({ hasText: "US" })).toContainText("4.4%");
 });
 
-test("each Region says when Spock last checked it, on pointing or tapping", async ({ page, isMobile }) => {
+test("a Region's latest value does nothing when pointed at or tapped", async ({ page, isMobile }) => {
   const card = await openData(page);
-  const fr = card.getByRole("listitem").filter({ hasText: "FR" }).getByRole("button");
+  const fr = card.getByRole("listitem").filter({ hasText: "FR" });
+  await expect(fr.getByRole("button")).toHaveCount(0);
   if (isMobile) await fr.tap();
   else await fr.hover();
-  await expect(page.getByText("Checked on 29 November 2026")).toBeVisible();
+  await expect(page.getByText(/Checked on/)).toHaveCount(0);
 });
 
 test("following the chart shows the date and each Region's value at that date", async ({ page }) => {
@@ -85,4 +86,21 @@ test("pointing at the chart, or tapping it on a phone, shows the values at that 
   if (isMobile) await page.touchscreen.tap(x, y);
   else await page.mouse.move(x, y);
   await expect(page.getByRole("status").filter({ hasText: "Oct 2026" })).toContainText("4.4%");
+});
+
+test("on a computer the chart names each Region at the end of its line; on a phone the Region tags do", async ({ page, isMobile }) => {
+  const card = await openData(page);
+  const chart = card.getByRole("img", { name: /Unemployment rate/ });
+  for (const region of ["US", "EU", "FR"]) {
+    if (isMobile) await expect(chart.getByText(region, { exact: true })).toHaveCount(0);
+    else await expect(chart.getByText(region, { exact: true })).toBeVisible();
+  }
+});
+
+test("each Region tag shows a sample of its line, so it matches the chart", async ({ page }) => {
+  const card = await openData(page);
+  const region = (name: string) => card.getByRole("listitem").filter({ hasText: name });
+  await expect(region("US").getByRole("img", { name: "Solid black line" })).toBeVisible();
+  await expect(region("EU").getByRole("img", { name: "Dashed black line" })).toBeVisible();
+  await expect(region("FR").getByRole("img", { name: "Solid grey line" })).toBeVisible();
 });

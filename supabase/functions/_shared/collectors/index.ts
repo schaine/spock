@@ -1,4 +1,5 @@
 import { amecoCollector } from "./ameco.ts";
+import { censusCollector } from "./census.ts";
 import type { Collector } from "./collector.ts";
 import { ecbCollector } from "./ecb.ts";
 import { eurostatCollector } from "./eurostat.ts";
@@ -12,4 +13,5 @@ export const collectors: Record<string, Collector> = {
   ECB: ecbCollector,
   SEC: secCollector,
   AMECO: amecoCollector,
+  CENSUS: censusCollector,
 };

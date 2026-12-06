@@ -8,12 +8,16 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
-import { useMemo } from "react";
-import { formatPeriod, formatValue } from "@/lib/format";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatNumberIn, formatPeriod, formatValue, unitWords } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
 
 export const CHART_HEIGHT = 240;
+
+/** Below this, a chart is too short to read; the card's latest values never take that much room. */
+const MIN_CHART_HEIGHT = 160;
 
 // The tooltip looks like Spock's other pop-overs: paper, the overlay shadow, 12 px radius, label-2.
 const TOOLTIP_STYLE = {
@@ -43,7 +47,8 @@ function tokens() {
     episode: token("--color-episode"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
-    // label-2, in pixels, for the text the chart draws itself.
+    // label-1 and label-2, in pixels, for the text the chart draws itself.
+    label1: Number.parseFloat(token("--text-label-1")) * Number.parseFloat(css.fontSize),
     label2: Number.parseFloat(token("--text-label-2")) * Number.parseFloat(css.fontSize),
   };
 }
@@ -82,13 +87,133 @@ function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date
   return bandWidth >= episode.name.length * 7 + 12 ? episode.name : episode.shortName;
 }
 
-export function IndicatorChart({ name, figures }: { name: string; figures: IndicatorFigures }) {
+/** Pushes end-of-line labels apart, in the y unit, so two close Regions' names never touch. */
+function spreadApart(ends: { region: Region; value: number }[], minGap: number) {
+  const sorted = [...ends].sort((a, b) => a.value - b.value);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].value - sorted[i - 1].value < minGap) sorted[i] = { ...sorted[i], value: sorted[i - 1].value + minGap };
+  }
+  return new Map(sorted.map((e) => [e.region, e.value]));
+}
+
+/** How close, in pixels, the pointer must be to a line to put it forward. */
+const LINE_REACH = 16;
+
+/** How long the mouse rests on a line before the others fade, so sweeping across the chart does not flicker. */
+const REST_BEFORE_FADE = 80;
+
+/** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
+const END_LABELS_MIN_WIDTH = 480;
+
+export function IndicatorChart({
+  name,
+  figures,
+  focusRegion = null,
+  onFocusRegion,
+}: {
+  name: string;
+  figures: IndicatorFigures;
+  /** The line the mouse is on: the other lines fade. */
+  focusRegion?: Region | null;
+  /** Called with the line the mouse is on, or null when it leaves the lines. */
+  onFocusRegion?: (region: Region | null) => void;
+}) {
   const { start, end, regions } = figures;
+  // Each Region's point at the date under the pointer, as the chart reports them.
+  const pointsAtDate = useRef<readonly ChartPoint[]>([]);
+  // The line waiting for the mouse to rest on it, and its timer.
+  const pending = useRef<{ region: Region; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelPending = () => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+  };
+  useEffect(() => cancelPending, []);
+  /** Puts a line forward once the mouse has rested on it; brings every line back at once. */
+  const settleOn = (region: Region | null) => {
+    if (region === null || region === focusRegion) {
+      cancelPending();
+      if (region !== focusRegion) onFocusRegion?.(null);
+      return;
+    }
+    if (pending.current?.region === region) return;
+    cancelPending();
+    pending.current = {
+      region,
+      timer: setTimeout(() => {
+        pending.current = null;
+        onFocusRegion?.(region);
+      }, REST_BEFORE_FADE),
+    };
+  };
+  // TanStack Charts does not put a line forward on hover by itself, so the nearest
+  // line to the mouse, within reach, is found from the points at that date.
+  const followPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !onFocusRegion) return;
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    let nearest: { region: Region; distance: number } | null = null;
+    for (const point of pointsAtDate.current) {
+      const row = point.datum as Row;
+      if (row.value === null) continue;
+      const distance = Math.abs(point.y - y);
+      if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { region: row.region, distance };
+    }
+    settleOn(nearest?.region ?? null);
+  };
+  // The chart fills the room the card leaves it, so a long unit above it never pushes it out of the card.
+  const frame = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(CHART_HEIGHT);
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeight(Math.max(MIN_CHART_HEIGHT, Math.floor(entry.contentRect.height))),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
+  // The date in the tooltip reads like the most frequent line's periods, the ones it can land on.
+  const tooltipFrequency = figures.frequencies[0] ?? "monthly";
   const definition = useMemo(() => {
     const colours = tokens();
     const [low, high] = valueDomain(regions);
     const figuresOf = new Map(regions.map((r) => [r.region, r]));
+    // Fades a Region's line, latest point and name while the mouse is on another line
+    // (Motion and interaction, Hover highlight).
+    const strength = (region: Region) => (focusRegion && focusRegion !== region ? 0.2 : 1);
+    const withLatest = regions.flatMap((r) => (r.latest ? [{ region: r.region, latest: r.latest }] : []));
+
+    // Each line named at its end, in its colour (data-visualisation.md, rule 6).
+    const endLabels = (width: number) => {
+      if (width < END_LABELS_MIN_WIDTH) return [];
+      // The plot is the chart minus the x-axis and the episode names above it.
+      const plotHeight = height - 50;
+      const placed = spreadApart(
+        withLatest.map((r) => ({ region: r.region, value: r.latest.value })),
+        ((colours.label1 + 4) / plotHeight) * (high - low),
+      );
+      const rows = withLatest.map((r) => ({
+        region: r.region,
+        date: r.latest.period,
+        value: placed.get(r.region) ?? r.latest.value,
+        colour: `color-mix(in srgb, ${lineStyle(r.region, colours).stroke} ${strength(r.region) * 100}%, transparent)`,
+      }));
+      return [
+        decorative(
+          text(rows, {
+            id: "end-labels",
+            x: "date",
+            y: "value",
+            text: "region",
+            anchor: "start",
+            dx: 8,
+            fontSize: colours.label1,
+            fontWeight: 600,
+            fill: (row) => row.colour,
+          }),
+        ),
+      ];
+    };
 
     return defineChart({
       focus: "group-x",
@@ -96,7 +221,7 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
       tooltip: {
         use: tooltip,
         content: (points: readonly ChartPoint[]) => ({
-          title: points[0] ? formatPeriod(points[0].xValue as Date, figures.frequency) : "",
+          title: points[0] ? formatPeriod(points[0].xValue as Date, tooltipFrequency) : "",
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
             const region = figuresOf.get(row.region);
@@ -119,7 +244,8 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
               text: (e) => episodeLabel(e, width - 48, start, end),
               anchor: "start",
               dx: 6,
-              dy: 11,
+              // Above the plot, so a peak can never run into the name.
+              dy: -10,
               fontSize: colours.label2,
               fontWeight: 500,
               fill: colours.muted,
@@ -129,7 +255,14 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
           ...regions.map((r) =>
             lineY(
               r.points.map((p) => ({ region: r.region, date: p.date, value: p.value })),
-              { id: `line-${r.region}`, x: "date", y: "value", z: "region", ...lineStyle(r.region, colours) },
+              {
+                id: `line-${r.region}`,
+                x: "date",
+                y: "value",
+                z: "region",
+                ...lineStyle(r.region, colours),
+                strokeOpacity: strength(r.region),
+              },
             ),
           ),
           // The latest point: a 4 px dot in the line's colour (data-visualisation.md, Axes and grid).
@@ -141,37 +274,70 @@ export function IndicatorChart({ name, figures }: { name: string; figures: Indic
                 y: "value",
                 r: 2,
                 fill: lineStyle(r.region, colours).stroke,
+                fillOpacity: strength(r.region),
               }),
             ),
           ),
+          ...endLabels(width),
         ],
         scales: {
           x: {
             scale: scaleUtc().domain([start, end]),
-            axis: { ticks: { count: Math.max(2, Math.floor(width / 60)), format: yearLabel(width) } },
+            axis: {
+              ticks: { count: Math.max(2, Math.floor(width / 60)), format: yearLabel(width) },
+              // label-2 at full strength: the library's default is 10–11 px at 76% opacity.
+              tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
+            },
           },
           y: {
             scale: scaleLinear().domain([low, high]),
             grid: { stroke: colours.hairline, strokeOpacity: 1, strokeDasharray: "3 4" },
             axis: {
               line: false,
-              ticks: { count: 4, size: 0, format: (v: number) => formatValue(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)) },
+              tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
+              ticks: { count: 4, size: 0, format: (v: number) =>
+                  // Numbers only: the unit's words sit once above the axis, and would crowd the plot on every tick.
+                  formatNumberIn(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)),
+              },
             },
           },
         },
       }),
     });
-  }, [regions, start, end, episodes, figures.frequency]);
+  }, [regions, start, end, episodes, tooltipFrequency, focusRegion, height]);
 
   const episodeNames = episodes.map((e) => e.name);
+  // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
+  const axisUnit = unitWords(regions[0]?.unit ?? "percent");
   return (
-    <Chart
-      definition={definition}
-      height={CHART_HEIGHT}
-      style={TOOLTIP_STYLE}
-      className="min-w-0 font-ui text-label-2 text-muted-foreground"
-      ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
-      ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
-    />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
+      {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
+      <div
+        ref={frame}
+        className="min-h-0 min-w-0 flex-1"
+        onPointerMove={followPointer}
+        onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
+      >
+      <Chart
+        definition={definition}
+        height={height}
+        style={TOOLTIP_STYLE}
+        // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
+        // under reduced motion (data-visualisation.md, Motion and interaction).
+        className={cn(
+          "min-w-0 font-ui text-label-2 text-muted-foreground",
+          "[&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] motion-reduce:[&_:is(path,circle,text)]:transition-none",
+          focusRegion
+            ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
+            : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
+        )}
+        ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
+        onFocusGroupChange={(points) => {
+          pointsAtDate.current = points;
+        }}
+      />
+      </div>
+    </div>
   );
 }

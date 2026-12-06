@@ -31,7 +31,7 @@ The previews in this system are plain HTML renderings for reference. Build the r
 
 **Colour.** Cool and almost colourless. The neutrals follow the Owner's reference dashboard step for step in lightness, but share the cyan's hue (195°), so the accent belongs to the palette instead of fighting it. A cool off-white page (`light-grey`, #F2F7F7 from the Figma brand page) holds near-white cards (`paper`); the greys do the rest: `soft-grey` for row pills and segmented tracks, `chip` for filter chips and Region tags, `hairline` for outlines, `silver` for light chart fills, `grey` for muted text, `dark-grey` and `black` (#121717) for ink. `tertiary` (#17E5E5) is the only hue in the interface and is spent sparingly: the one value a chart puts forward, a live marker. It is a **fill only** (1.5:1 on paper): cyan text, links and the focus ring use `tertiary-ink` (#0B7A7A, 5.1:1).
 
-Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or Flags; form errors stay black and factual. Light theme only for the first build.
+Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or detection banners; form errors stay black and factual. Light theme only for the first build.
 
 **Type.** Newsreader (display) speaks for the numbers and the questions, like a financial paper; Urbanist (UI) runs the interface and stays out of the way. Newsreader tracks −2%, Urbanist −1%. Headings and labels sit at line-height 1; prose at 1.35. Metric values always use Newsreader 600 (`metric-1`, `metric-2`).
 
@@ -41,7 +41,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 **Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard.
 
-**Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls; filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px.
+**Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls (the five Core family tabs too, scrolling sideways on a phone); filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px (inside the option in a track that scrolls).
 
 **Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in `data-visualisation.md`.
 
