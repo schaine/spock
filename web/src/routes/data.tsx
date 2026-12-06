@@ -44,10 +44,9 @@ function DataDashboard() {
   const regionChoice: RegionChoice = region ?? "All regions";
   const navigate = Route.useNavigate();
   const choose = (change: DataSearch) => navigate({ search: (previous) => ({ ...previous, ...change }) });
-  return (
-    <Page title="Data">
-      {/* One Region and one period for every card in every tab (spec #71, stories 8 and 9). */}
-      <div className="mt-8 flex flex-wrap gap-3">
+  // One Region and one period for every card in every tab (spec #71, stories 8 and 9).
+  const choices = (
+      <div className="flex flex-wrap gap-3">
         <ToggleGroup
           type="single"
           aria-label="Region"
@@ -76,10 +75,13 @@ function DataDashboard() {
           ))}
         </ToggleGroup>
       </div>
+  );
+  return (
+    <Page title="Data" actions={choices}>
       <Tabs
         value={tab}
         onValueChange={(value) => navigate({ search: (previous) => ({ ...previous, tab: value as CoreFamilySlug }) })}
-        className="mt-6 gap-8"
+        className="mt-8 gap-8"
       >
         <TabsList aria-label="Core families">
           {CORE_FAMILIES.map((family) => (
