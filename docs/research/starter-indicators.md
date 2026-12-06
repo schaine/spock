@@ -1280,15 +1280,14 @@ questions.
     failures (15), business creations (16) and firms using AI (22). Other
     industries can be added later. NACE 2 and 2.1 codes are matched in the
     `industry_nace_codes` table, not by letter.
-
-The first pass's question "allow the hosts first?" was answered by adding the
-hosts to the cloud environment before this second pass.
-
 26. **How Unusual values, Divergences and Patterns open and end**
     (2026-12-06, grill of issue #13): see
     [ADR 0007](../adr/0007-how-unusual-values-divergences-and-patterns-open.md).
     The Owner set rules for three young Indicators (22, 25, 26) until they
     have 5 years of history: option C, for those three only.
+
+The first pass's question "allow the hosts first?" was answered by adding the
+hosts to the cloud environment before this second pass.
 
 ## Open questions for the Owner
 

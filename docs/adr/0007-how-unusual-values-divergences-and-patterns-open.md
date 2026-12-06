@@ -8,7 +8,7 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
 
 ## The rules
 
-**Unusual value (one Indicator)**
+### Unusual value (one Indicator)
 
 - Opens when the Indicator is outside its Usual range, in either direction, for two releases in a row. It ends after two releases in a row back inside. It stays on record, with both dates.
 - Daily and weekly Series are first averaged by month. Yearly Series need one release, not two, and the sentence says "Based on a single yearly figure."
@@ -21,7 +21,7 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
   Each ends when its rule is no longer met for two releases in a row. Once the Indicator has the minimum history, the usual rule replaces the Owner's rule.
 - An Indicator collected at two frequencies (12, 15, 16, 21; decision 21) is judged on the faster Series only. Industry breakdowns are not judged: totals only.
 
-**Divergence (two Indicators)**
+### Divergence (two Indicators)
 
 - Opens when the change over a year of the gap is outside its Usual range, in either direction, for two releases in a row; ends like an Unusual value.
 - Indicators of different frequencies are compared at the slower one; the faster one is averaged over each period.
@@ -33,7 +33,7 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
   - W8: productivity (7) of one Region against another, for each pair of Regions. Firms using AI (22) and IT investment (21) are named when they have an open Unusual value.
   - W9: revenue of AI model companies (25) against hyperscaler spending (20). The margin (26) is named when it has an open Unusual value.
 
-**Pattern (several Indicators)**
+### Pattern (several Indicators)
 
 - An Indicator points the worrying way when it has an open Unusual value in the direction below.
   - W2: employment in AI-exposed occupations (5) down, **and** at least 2 of these up: hyperscaler spending (20), IT investment (21), firms using AI (22), data-centre construction (23), revenue of AI model companies (25).
@@ -42,12 +42,12 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
 - A Pattern opens and ends like an Unusual value. Its Breadth (such as 3 of 4) is recorded, dated, each time it changes while open.
 - Worldwide Series (20, 25, 26) count for all three Regions, and the sentence says "worldwide". The counts stay the same; an Indicator a Region lacks, or that has too little history, counts as missing. A Region that can never reach the count shows "Not checked: missing data".
 
-**Revisions and the past**
+### Revisions and the past
 
 - Nothing is ever deleted (ADR 0005). One that a later Revision would no longer open gets a dated mark: "No longer met after the Revision of [date]". A Revision that now meets a rule for a past date opens one, dated the day Spock found it.
 - The first run covers the whole history, each date judged only against the values before it. Those found then are public and labelled "Found on [date], from today's figures".
 
-**What Visitors and the Owner see**
+### What Visitors and the Owner see
 
 - Every one has a fixed factual sentence (ADR 0001), such as: "Unemployment rate, United States: up 1.6 points over the year to March 2027, for the second month in a row. A bigger rise than in 95% of the past since 1948. The largest since April 2020." Level-based ones say "Higher than in 95% of the past since…"; Patterns list the Indicators pointing the same way and those not; an ended one adds "Ended in [period], after two releases back in its Usual range."
 - On a card, the banner shows only "Unusual value detected", "Divergence detected" or "Pattern detected", in a colour per kind and without arrows, with a Pattern's Breadth as a visual level. The full sentence opens on demand. Colours and layout are left to the Signals dashboard grill (#60).
