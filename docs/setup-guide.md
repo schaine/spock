@@ -69,6 +69,12 @@ point, not a rule: the stack decision is still made per project, in an ADR.
   know.
 - Back end: Supabase (Postgres database, authentication, storage), EU region.
 - Hosting and domain: Cloudflare.
+- Public values the browser needs (the Supabase project's address and its
+  publishable key, which starts with `sb_publishable_`) are written in the
+  code, never in Cloudflare's build settings: those settings are easy to set
+  for one kind of build and miss for another, and then preview links show
+  an error. Secret keys (`sb_secret_`, passwords, API keys) are never written
+  in the code, and the owner never pastes them in the chat.
 - Reference: in November 2026 the owner's projects used Vite 8, React 19.2,
   TypeScript 6 and Tailwind CSS v4.
 
@@ -443,7 +449,10 @@ session does all of this in the same pull request as that code:
 5. Add a pointer to it in `CLAUDE.md`: "Before writing or reviewing code, read
    `docs/agents/coding-standards.md`."
 6. If the project has a visible interface, every PR that changes it shows
-   before/after screenshots in its body (the `/pr` skill does this).
+   before/after screenshots in its body (the `/pr` skill does this). The
+   screenshots show the project's real data, never made-up test figures. If
+   you could not open the PR's preview link yourself, say so plainly in the
+   PR body and in your message, so the owner opens it before merging.
 7. Hosting and releases are technical decisions: follow `decisions.md`, and
    prefer a setup where a merge to `main` publishes the new version and every
    PR gets a preview link the owner can open.
