@@ -97,7 +97,7 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
               <LatestValue key={r.region} regionFigures={r} onFocusRegion={setFocusRegion} />
             ))}
           </ul>
-          <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} />
+          <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
         </>
       )}
     </Card>

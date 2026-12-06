@@ -8,7 +8,7 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { formatPeriod, formatValue } from "@/lib/format";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
@@ -92,6 +92,9 @@ function spreadApart(ends: { region: Region; value: number }[], minGap: number) 
   return new Map(sorted.map((e) => [e.region, e.value]));
 }
 
+/** How close, in pixels, the pointer must be to a line to put it forward. */
+const LINE_REACH = 16;
+
 /** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
 const END_LABELS_MIN_WIDTH = 480;
 
@@ -99,13 +102,33 @@ export function IndicatorChart({
   name,
   figures,
   focusRegion = null,
+  onFocusRegion,
 }: {
   name: string;
   figures: IndicatorFigures;
-  /** The Region the Visitor points at in the card header: the other lines fade. */
+  /** The Region the Visitor points at, in the card header or on the chart: the other lines fade. */
   focusRegion?: Region | null;
+  /** Called with the line the mouse is on, or null when it leaves the lines. */
+  onFocusRegion?: (region: Region | null) => void;
 }) {
   const { start, end, regions } = figures;
+  // Each Region's point at the date under the pointer, as the chart reports them.
+  const pointsAtDate = useRef<readonly ChartPoint[]>([]);
+  // TanStack Charts does not put a line forward on hover by itself, so the nearest
+  // line to the mouse, within reach, is found from the points at that date.
+  const followPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !onFocusRegion) return;
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    let nearest: { region: Region; distance: number } | null = null;
+    for (const point of pointsAtDate.current) {
+      const row = point.datum as Row;
+      if (row.value === null) continue;
+      const distance = Math.abs(point.y - y);
+      if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { region: row.region, distance };
+    }
+    const region = nearest?.region ?? null;
+    if (region !== focusRegion) onFocusRegion(region);
+  };
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   const definition = useMemo(() => {
     const colours = tokens();
@@ -238,14 +261,23 @@ export function IndicatorChart({
 
   const episodeNames = episodes.map((e) => e.name);
   return (
-    <Chart
-      definition={definition}
-      height={CHART_HEIGHT}
-      style={TOOLTIP_STYLE}
-      // The fade takes ~100 ms, and none under reduced motion (Motion and interaction).
-      className="min-w-0 font-ui text-label-2 text-muted-foreground [&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] [&_:is(path,circle,text)]:duration-100 [&_:is(path,circle,text)]:ease-out motion-reduce:[&_:is(path,circle,text)]:transition-none"
-      ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
-      ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
-    />
+    <div
+      className="min-w-0"
+      onPointerMove={followPointer}
+      onPointerLeave={(e) => e.pointerType === "mouse" && onFocusRegion?.(null)}
+    >
+      <Chart
+        definition={definition}
+        height={CHART_HEIGHT}
+        style={TOOLTIP_STYLE}
+        // The fade takes ~100 ms, and none under reduced motion (Motion and interaction).
+        className="min-w-0 font-ui text-label-2 text-muted-foreground [&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] [&_:is(path,circle,text)]:duration-100 [&_:is(path,circle,text)]:ease-out motion-reduce:[&_:is(path,circle,text)]:transition-none"
+        ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
+        onFocusGroupChange={(points) => {
+          pointsAtDate.current = points;
+        }}
+      />
+    </div>
   );
 }

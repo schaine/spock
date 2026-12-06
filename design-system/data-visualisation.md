@@ -74,7 +74,7 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 - **The tooltip is extra, never essential.** The latest value stays in the card header.
 - **Region on or off:** the chip fills in ~100 ms; the line fades in or out while the y-axis rescales in the same movement; the other lines slide, never jump.
 - **Period change:** lines and axes move together to the new range (200–300 ms).
-- **Hover highlight:** pointing at a Region tag or its column in the card header (focusing it, or tapping it on a phone) fades the other lines to 20% in ~100 ms, so the focused one stands out. Built for the tags (#109). Hovering a line itself is not built yet: TanStack Charts does not document it as a built-in.
+- **Hover highlight:** pointing at a line (the mouse within 16 px of it), or at a Region tag or its column in the card header (focusing it, or tapping it on a phone), fades the other lines, their latest points and names to 20% in ~100 ms, so the focused one stands out (#109). TanStack Charts has no built-in for this: the chart compares the pointer's height with each Region's point at the date under it.
 - **Historical episodes:** hovering a band darkens it slightly and shows its name and dates.
 - **Numbers do not roll.** A changed header value cross-fades; no counting animation.
 - **Watched relationship panel:** the supporting charts unfold with a height animation (~250 ms).
