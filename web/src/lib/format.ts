@@ -4,13 +4,6 @@ export type Frequency = "daily" | "every_two_weeks" | "weekly" | "monthly" | "qu
 
 // Written out, because locales disagree on short months ("Sep", "Sept").
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-// Spock's nights are in Paris, so the day a check happened is Paris's day.
-const CHECKED_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Europe/Paris",
-});
 
 /** A period in the words of its frequency: "Oct 2026", "Q3 2026", "2025", "30 Nov 2026". */
 export function formatPeriod(period: Date, frequency: Frequency): string {
@@ -24,11 +17,6 @@ export function formatPeriod(period: Date, frequency: Frequency): string {
     default:
       return `${period.getUTCDate()} ${MONTHS[period.getUTCMonth()]} ${period.getUTCFullYear()}`;
   }
-}
-
-/** "30 November 2026", the day Spock last checked a Series. */
-export function formatCheckedOn(at: Date): string {
-  return CHECKED_DAY.format(at);
 }
 
 /** Rates and percentages change in points; counts, money and indexes in per cent. */
