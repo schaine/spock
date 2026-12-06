@@ -4,7 +4,7 @@
 import { ArrowsOutSimple, Info } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
+import { CHART_HEIGHT, IndicatorChart, type Labelling } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -25,11 +25,34 @@ const FREQUENCY_LABEL: Record<Frequency, string> = {
   yearly: "Yearly",
 };
 
-// Region tags double as the chart's legend (Region tag).
-const SWATCH: Record<Region, string> = { US: "bg-series-us", EU: "bg-series-eu", FR: "bg-series-fr" };
+// Region tags double as the chart's legend (Region tag): each shows a sample of its line,
+// so EU's tag shows the black dashed line the chart draws, not a silver square.
+function LineSample({ region }: { region: Region }) {
+  const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
+  return (
+    <svg aria-hidden="true" width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+      <line
+        x1="0"
+        y1="5"
+        x2="16"
+        y2="5"
+        stroke={stroke}
+        strokeWidth={region === "EU" ? 1.5 : 2}
+        strokeDasharray={region === "EU" ? "5 4" : undefined}
+      />
+    </svg>
+  );
+}
 
-export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumber: number; name: string; years: number }) {
+export function IndicatorCard({
+  indicatorNumber,
+  name,
+  years,
+  labelling = "A",
+}: { indicatorNumber: number; name: string; years: number; labelling?: Labelling }) {
   const titleId = useId();
+  // PROTOTYPE, variant B: the Region the Visitor points at; the other lines lighten.
+  const [focusRegion, setFocusRegion] = useState<Region | null>(null);
   const figures = useQuery({
     queryKey: ["indicator", indicatorNumber, years],
     queryFn: () => loadIndicatorFigures(indicatorNumber, years),
@@ -72,12 +95,31 @@ export function IndicatorCard({ indicatorNumber, name, years }: { indicatorNumbe
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-3 gap-3">
-            {figures.data.regions.map((r) => (
-              <LatestValue key={r.region} regionFigures={r} />
-            ))}
-          </ul>
-          <IndicatorChart name={name} figures={figures.data} />
+          {labelling === "C" ? (
+            // PROTOTYPE, variant C: names and latest values sit at the line ends; only a slim key stays here.
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label-2 text-muted-foreground">
+              {figures.data.regions.map((r) => (
+                <li key={r.region} className="inline-flex items-center gap-1.5">
+                  <LineSample region={r.region} />
+                  {r.region}
+                  {r.latest && <span>· {formatPeriod(r.latest.period, r.frequency)}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid grid-cols-3 gap-3">
+              {figures.data.regions.map((r) => (
+                <LatestValue
+                  key={r.region}
+                  regionFigures={r}
+                  onFocusRegion={labelling === "B" ? setFocusRegion : undefined}
+                />
+              ))}
+            </ul>
+          )}
+          <div className={labelling === "C" ? "mt-auto" : undefined}>
+            <IndicatorChart name={name} figures={figures.data} labelling={labelling} focusRegion={focusRegion} />
+          </div>
         </>
       )}
     </Card>
@@ -98,13 +140,16 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
 }
 
 /** A Region's latest value, its period and its change over a year; "Checked on…" on pointing or tapping. */
-function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
+function LatestValue({
+  regionFigures,
+  onFocusRegion,
+}: { regionFigures: RegionFigures; onFocusRegion?: (region: Region | null) => void }) {
   const [open, setOpen] = useState(false);
   const { region, latest, yearBefore, unit, decimals, frequency, checkedAt } = regionFigures;
   const body = (
     <>
       <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
-        <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", SWATCH[region])} />
+        <LineSample region={region} />
         {region}
       </span>
       {latest && (
@@ -126,8 +171,16 @@ function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
         <PopoverTrigger
           className={cn(column, "rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
           // Pointing opens it on a computer; tapping (the trigger's own click) on a phone.
-          onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
-          onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse") setOpen(true);
+            onFocusRegion?.(region);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") setOpen(false);
+            onFocusRegion?.(null);
+          }}
+          onFocus={() => onFocusRegion?.(region)}
+          onBlur={() => onFocusRegion?.(null)}
         >
           {body}
         </PopoverTrigger>
