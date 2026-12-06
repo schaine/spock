@@ -214,10 +214,14 @@ async function readAnswer(publisher: PublisherName, file: string): Promise<strin
 }
 
 /**
- * The Census Bureau's file for a Series a test is not about: its title and
- * column names, no month, so the Series stays quiet.
+ * The Census Bureau's files for the Series a test is not about, by file
+ * name: their layout with no month or survey cycle, so the Series stay quiet.
  */
-const CENSUS_NO_MONTHS = "other/privsatime_no_months.xlsx";
+const CENSUS_NO_VALUES: Record<string, string> = {
+  "privsatime.xlsx": "other/privsatime_no_months.xlsx",
+  "National.xlsx": "other/National_no_cycles.xlsx",
+  "AI Core Questions.xlsx": "other/ai_core_questions_no_cycles.xlsx",
+};
 
 /** A saved Eurostat answer without its latest period, as Eurostat gave it before its latest release. */
 function withoutLatestEurostatPeriod(text: string): string {
@@ -296,7 +300,7 @@ async function answerFor(
  * tonight; `sec` maps the name of an SEC saved answer (CIK, then tag) to the
  * answer the SEC gives tonight; `ameco` maps the name of an AMECO saved
  * answer (named as Eurostat's) to the answer AMECO gives tonight; `census`
- * maps the name of a Census Bureau file (`privsatime.xlsx`) to the saved file
+ * maps the name of a Census Bureau file (`privsatime.xlsx`, `National.xlsx`) to the saved file
  * it gives tonight (see `saved_answers/census/README.md`). A Series
  * they leave out gets an answer with no values.
  */
@@ -346,7 +350,9 @@ export async function runNightAt(
     }
     if (requestUrl.hostname === "www.census.gov") {
       record();
-      const answer = saved.census?.[requestUrl.pathname.split("/").at(-1)!] ?? CENSUS_NO_MONTHS;
+      const file = decodeURIComponent(requestUrl.pathname.split("/").at(-1)!);
+      const answer = saved.census?.[file] ?? CENSUS_NO_VALUES[file];
+      if (answer === undefined) throw new Error(`No saved Census Bureau file for ${file}`);
       return await answerFor("census", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {

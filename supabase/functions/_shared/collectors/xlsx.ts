@@ -13,11 +13,31 @@ export type Cell = number | string;
 /** A sheet's rows, by row number (1 for the first), each mapping a column letter ("A") to its cell. */
 export type Rows = Map<number, Map<string, Cell>>;
 
+/** A cell as one line of text, as a person reads it: line breaks and repeated spaces are spacing. */
+export const plain = (cell: Cell | undefined) => String(cell ?? "").replace(/\s+/g, " ").trim();
+
 /** Why the file could not be read. */
 export class NotAnExcelFile extends Error {}
 
 /** The rows of the workbook's only sheet. Throws `NotAnExcelFile` if it is not one, or holds several sheets. */
 export async function readOnlySheet(bytes: Uint8Array<ArrayBuffer>): Promise<Rows> {
+  const workbook = await openWorkbook(bytes);
+  if (workbook.sheetNames.length !== 1) {
+    throw new NotAnExcelFile(`it holds ${workbook.sheetNames.length} sheets, not one`);
+  }
+  return await workbook.sheet(workbook.sheetNames[0]);
+}
+
+/** A workbook whose sheets are read by name, each only when asked for. */
+export interface Workbook {
+  /** The sheets' names, in the workbook's order. */
+  sheetNames: string[];
+  /** The rows of the sheet of this name. Throws `NotAnExcelFile` if there is none. */
+  sheet(name: string): Promise<Rows>;
+}
+
+/** Opens an Excel file. Throws `NotAnExcelFile` if it is not one. */
+export async function openWorkbook(bytes: Uint8Array<ArrayBuffer>): Promise<Workbook> {
   const files = unzip(bytes);
   const read = async (name: string) => {
     const entry = files.get(name);
@@ -26,17 +46,26 @@ export async function readOnlySheet(bytes: Uint8Array<ArrayBuffer>): Promise<Row
   };
 
   const workbook = await read("xl/workbook.xml");
-  const sheets = [...workbook.matchAll(/<sheet\b[^>]*\br:id="([^"]+)"/g)].map((m) => m[1]);
-  if (sheets.length !== 1) throw new NotAnExcelFile(`it holds ${sheets.length} sheets, not one`);
-  const links = await read("xl/_rels/workbook.xml.rels");
-  const link = [...links.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0])
-    .find((tag) => attribute(tag, "Id") === sheets[0]);
-  const target = link && attribute(link, "Target");
-  if (!target) throw new NotAnExcelFile("its sheet cannot be found");
-  const sheetPath = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+  const sheets = [...workbook.matchAll(/<sheet\b[^>]*>/g)].map((m) => ({
+    name: unescape(attribute(m[0], "name") ?? ""),
+    id: attribute(m[0], "r:id"),
+  }));
+  const links = [...(await read("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]);
+  let shared: string[] | undefined;
 
-  const shared = files.has("xl/sharedStrings.xml") ? sharedStrings(await read("xl/sharedStrings.xml")) : [];
-  return cells(await read(sheetPath), shared);
+  return {
+    sheetNames: sheets.map((s) => s.name),
+    async sheet(name) {
+      const found = sheets.find((s) => s.name === name);
+      if (!found) throw new NotAnExcelFile(`it has no sheet named "${name}"`);
+      const link = links.find((tag) => attribute(tag, "Id") === found.id);
+      const target = link && attribute(link, "Target");
+      if (!target) throw new NotAnExcelFile(`its sheet "${name}" cannot be found`);
+      const sheetPath = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+      shared ??= files.has("xl/sharedStrings.xml") ? sharedStrings(await read("xl/sharedStrings.xml")) : [];
+      return cells(await read(sheetPath), shared);
+    },
+  };
 }
 
 function attribute(tag: string, name: string): string | undefined {

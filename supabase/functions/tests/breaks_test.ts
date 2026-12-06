@@ -82,14 +82,18 @@ Deno.test("every Break falls inside its Series' history, with values before and 
     fred: FRED_FULL_HISTORIES,
     eurostat: EUROSTAT_FULL_HISTORIES,
     ecb: ECB_FULL_HISTORIES,
+    census: {
+      "AI Core Questions.xlsx": "ai_core_questions_2026-12-06.xlsx",
+      "National.xlsx": "National_2026-12-06.xlsx",
+    },
   });
 
   const { data: breaks, error } = await visitor.from("breaks").select("series_id, period");
   if (error) throw error;
   // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24), 28 of FRED's from the Census
   // Bureau (ticket #65), 32 of FRED's from BEA and the Federal Reserve (ticket #67), and 26 of FRED's
-  // from BLS (ticket #69).
-  assertEquals(breaks.length, 115);
+  // from BLS (ticket #69), and the Census Bureau's AI question reworded (ticket #29).
+  assertEquals(breaks.length, 116);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);

@@ -1,13 +1,17 @@
-// The US Census Bureau's construction spending files (Value of Construction
-// Put in Place), downloaded as Excel files, with no key. Page:
-// https://www.census.gov/construction/c30/c30index.html
-// The file is laid out for people, not machines, so the collector checks the
-// layout it was written for and refuses any other: a changed file is a missed
-// check, never a guess.
-// The real file (about 200 KB, a 1 MB sheet once unzipped) reads in about
-// 30 ms, well within the Edge Function's CPU limit (measured on 2026-12-06).
+// The US Census Bureau's files, downloaded as Excel files, with no key:
+// - construction spending (Value of Construction Put in Place), read here.
+//   Page: https://www.census.gov/construction/c30/c30index.html
+// - the Business Trends and Outlook Survey, read in `btos.ts`, for the
+//   Series whose code is "BTOS".
+// The files are laid out for people, not machines, so the collector checks
+// the layout it was written for and refuses any other: a changed file is a
+// missed check, never a guess.
+// The real construction file (about 200 KB, a 1 MB sheet once unzipped)
+// reads in about 30 ms, well within the Edge Function's CPU limit (measured
+// on 2026-12-06).
+import { BTOS_FILES_URL, btosLayoutOf, readBtos } from "./btos.ts";
 import { type Collector, type Observation, PublisherError } from "./collector.ts";
-import { type Cell, NotAnExcelFile, readOnlySheet, type Rows } from "./xlsx.ts";
+import { NotAnExcelFile, plain, readOnlySheet, type Rows } from "./xlsx.ts";
 
 const FILES_URL = "https://www.census.gov/construction/c30/xlsx/";
 
@@ -26,26 +30,16 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const censusCollector: Collector = {
   // The Census Bureau publishes no limit for its files, which need no key.
   async collect(series, { fetch }) {
+    if (series.publisherSeriesCode === "BTOS") {
+      return await readBtos(
+        btosLayoutOf(series.publisherOptions),
+        (file) => download(fetch, BTOS_FILES_URL, file),
+      );
+    }
+
     const file = series.publisherSeriesCode;
     const layout = layoutOf(series.publisherOptions, file);
-    const url = FILES_URL + encodeURIComponent(file);
-
-    let response: Response;
-    try {
-      response = await fetch(url);
-    } catch (error) {
-      throw new PublisherError(
-        { kind: "publisher_unreachable" },
-        `The Census Bureau could not be reached for ${file}: ${error instanceof Error ? error.message : error}`,
-      );
-    }
-    if (!response.ok) {
-      throw new PublisherError(
-        { kind: "publisher_answered", status: response.status },
-        `The Census Bureau answered ${response.status} for ${file}: ${(await response.text()).slice(0, 300)}`,
-      );
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await download(fetch, FILES_URL, file);
 
     let observations: Observation[] | string;
     try {
@@ -61,6 +55,27 @@ export const censusCollector: Collector = {
   },
 };
 
+/** The file's bytes, or the `PublisherError` of a Census Bureau that cannot be read. */
+async function download(fetch: typeof globalThis.fetch, folder: string, file: string) {
+  const url = folder + encodeURIComponent(file);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    throw new PublisherError(
+      { kind: "publisher_unreachable" },
+      `The Census Bureau could not be reached for ${file}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  if (!response.ok) {
+    throw new PublisherError(
+      { kind: "publisher_answered", status: response.status },
+      `The Census Bureau answered ${response.status} for ${file}: ${(await response.text()).slice(0, 300)}`,
+    );
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 function layoutOf(options: Record<string, unknown>, file: string): FileLayout {
   const { title, unit, column } = options;
   if (typeof title !== "string" || typeof unit !== "string" || typeof column !== "string") {
@@ -68,9 +83,6 @@ function layoutOf(options: Record<string, unknown>, file: string): FileLayout {
   }
   return { title, unit, column };
 }
-
-/** One line of text, as a person reads it: footnote marks and line breaks are spacing. */
-const plain = (cell: Cell | undefined) => String(cell ?? "").replace(/\s+/g, " ").trim();
 
 /**
  * The column's values, oldest first, or why the file cannot be read. The
