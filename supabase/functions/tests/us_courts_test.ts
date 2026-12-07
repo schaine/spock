@@ -55,6 +55,10 @@ async function check() {
   return { ...data, values: (await values()).length };
 }
 
+const BREAK_SENTENCE = "Break in Business failures, United States, from 2006 Q1: " +
+  "The bankruptcy law of 2005 (BAPCPA), in force from 17 October 2005, changed who may file and how; " +
+  "businesses rushed to file before it, then filings fell to a much lower level";
+
 const nightWith = async (usCourts: Record<string, SavedAnswer>, day = "2026-12-07") =>
   await runNightAt(parisNight(day), { fred: {}, usCourts });
 
@@ -63,7 +67,7 @@ Deno.test("the first night loads US business bankruptcy filings of every quarter
 
   await nightWith({});
 
-  assertEquals(await sentences(), ["History loaded: 2001 Q1 to 2026 Q3"]);
+  assertEquals(await sentences(), ["History loaded: 2001 Q1 to 2026 Q3", BREAK_SENTENCE]);
   const stored = await values();
   // 103 quarters from 2001 Q1 to 2026 Q3, less the two US Courts gives only as
   // a PDF document (2004 Q4 and 2005 Q1): left out, never guessed.
@@ -73,6 +77,15 @@ Deno.test("the first night loads US business bankruptcy filings of every quarter
   // A file whose columns are shifted one place to the right: read by the column names.
   assertEquals(stored.find(([period]) => period === "2013-10-01"), ["2013-10-01", 7556]);
   assertEquals(stored.at(-1), ["2026-07-01", 6697]);
+});
+
+Deno.test("the 2005 bankruptcy law is a major Break a Visitor can see", async () => {
+  const { id } = await bankruptcySeries();
+
+  const { data, error } = await visitor.from("breaks").select("period, importance").eq("series_id", id);
+  if (error) throw error;
+
+  assertEquals(data, [{ period: "2006-01-01", importance: "major" }]);
 });
 
 Deno.test("US business bankruptcies are collected, every quarter, not seasonally adjusted, in whole filings", async () => {
@@ -88,7 +101,7 @@ Deno.test("a quarter after the listed files is found on its page once US Courts 
   await resetCollectedData();
   // In January 2027, the page of the quarter to 31 December 2026 does not exist yet.
   const { requests } = await nightWith({}, "2027-01-20");
-  assertEquals(await sentences(), ["History loaded: 2001 Q1 to 2026 Q3"]);
+  assertEquals(await sentences(), ["History loaded: 2001 Q1 to 2026 Q3", BREAK_SENTENCE]);
   assert(requests.some((r) => r.url.pathname === `/${DECEMBER_2026_PAGE}`), "The quarter's page is not looked for");
 
   await nightWith({
@@ -116,7 +129,8 @@ async function assertRefused(usCourts: Record<string, SavedAnswer>, whatChanged:
     0,
   ]);
   assert(result.last_error?.includes(whatChanged), `The Owner is not told what changed: ${result.last_error}`);
-  assertEquals(await sentences(), []);
+  // The Break is written once the Series is checked, whatever the check's result.
+  assertEquals(await sentences(), [BREAK_SENTENCE]);
 }
 
 Deno.test("a file of another quarter in place of the listed one is refused, never stored as the listed quarter", async () => {

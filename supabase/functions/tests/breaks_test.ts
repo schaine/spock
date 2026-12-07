@@ -92,8 +92,9 @@ Deno.test("every Break falls inside its Series' history, with values before and 
   if (error) throw error;
   // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24), 28 of FRED's from the Census
   // Bureau (ticket #65), 32 of FRED's from BEA and the Federal Reserve (ticket #67), and 26 of FRED's
-  // from BLS (ticket #69), and the Census Bureau's AI question reworded (ticket #29).
-  assertEquals(breaks.length, 116);
+  // from BLS (ticket #69), the Census Bureau's AI question reworded (ticket #29), and the 2005 US
+  // bankruptcy law in US Courts' business filings (ticket #30).
+  assertEquals(breaks.length, 117);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
