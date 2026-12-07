@@ -5,6 +5,7 @@ import { ecbCollector } from "./ecb.ts";
 import { eurostatCollector } from "./eurostat.ts";
 import { fredCollector } from "./fred.ts";
 import { secCollector } from "./sec.ts";
+import { usCourtsCollector } from "./us_courts.ts";
 
 /** The collector of each Publisher, by the Publisher's code in the database. */
 export const collectors: Record<string, Collector> = {
@@ -14,4 +15,5 @@ export const collectors: Record<string, Collector> = {
   SEC: secCollector,
   AMECO: amecoCollector,
   CENSUS: censusCollector,
+  US_COURTS: usCourtsCollector,
 };

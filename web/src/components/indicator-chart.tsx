@@ -119,6 +119,8 @@ export function IndicatorChart({
   onFocusRegion?: (region: Region | null) => void;
 }) {
   const { start, end, regions } = figures;
+  // The scale is in the unit of the first Region that draws a line: a Region without values draws none.
+  const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
   // Each Region's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
   // The line waiting for the mouse to rest on it, and its timer.
@@ -297,18 +299,18 @@ export function IndicatorChart({
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
               ticks: { count: 4, size: 0, format: (v: number) =>
                   // Numbers only: the unit's words sit once above the axis, and would crowd the plot on every tick.
-                  formatNumberIn(v, regions[0]?.unit ?? "", Number.isInteger(v) ? 0 : (regions[0]?.decimals ?? 1)),
+                  formatNumberIn(v, scaleRegion?.unit ?? "", Number.isInteger(v) ? 0 : (scaleRegion?.decimals ?? 1)),
               },
             },
           },
         },
       }),
     });
-  }, [regions, start, end, episodes, tooltipFrequency, focusRegion, height]);
+  }, [regions, scaleRegion, start, end, episodes, tooltipFrequency, focusRegion, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
-  const axisUnit = unitWords(regions[0]?.unit ?? "percent");
+  const axisUnit = unitWords(scaleRegion?.unit ?? "percent");
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}

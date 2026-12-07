@@ -1,7 +1,15 @@
 // The 26 starter Indicators and every FRED Series (ticket #20), tested as a
 // whole: what a Visitor reads, and a nightly run fed with saved FRED answers.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { FRED_FULL_HISTORIES, night, resetCollectedData, runNightAt, type SavedAnswer, visitor } from "./harness.ts";
+import {
+  FRED_FULL_HISTORIES,
+  night,
+  resetCollectedData,
+  runNightAt,
+  type SavedAnswer,
+  visitor,
+  withoutUsCourtsLines,
+} from "./harness.ts";
 
 async function listedSeries() {
   const { data, error } = await visitor
@@ -22,7 +30,7 @@ async function updateLog() {
   )
     .order("id");
   if (error) throw error;
-  return data;
+  return await withoutUsCourtsLines(data);
 }
 
 /** Every FRED Series of docs/research/starter-indicators.md, except STLFSI4 and UMCSENT. */
@@ -76,7 +84,7 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series and the Census Bureau's construction file and AI-use survey are collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series, the Census Bureau's construction file and AI-use survey, and US Courts' bankruptcy files are collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
@@ -88,13 +96,14 @@ Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series and the Census Bureau
   // hyperscaler capital spending (SEC) in hyperscaler_capital_spending_test.ts,
   // AI model companies (SEC) in ai_model_companies_test.ts, labour share (AMECO) in ameco_test.ts,
   // data-centre construction (the Census Bureau's file privsatime.xlsx) in census_test.ts,
-  // firms using AI (the Census Bureau's survey, BTOS) in census_btos_test.ts.
+  // firms using AI (the Census Bureau's survey, BTOS) in census_btos_test.ts,
+  // business bankruptcies (US Courts' table F-2) in us_courts_test.ts.
   const collected = (s: { publisher_code: string; publisher_series_code: string }) =>
-    ["EUROSTAT", "ECB", "SEC", "AMECO"].includes(s.publisher_code) ||
+    ["EUROSTAT", "ECB", "SEC", "AMECO", "US_COURTS"].includes(s.publisher_code) ||
     ["privsatime.xlsx", "BTOS"].includes(s.publisher_series_code);
   assert(
     others.every((s) => (s.status === "active") === collected(s)),
-    "Only FRED, Eurostat, the ECB, the SEC, AMECO and the Census Bureau's construction file and AI-use survey are collected so far",
+    "Only FRED, Eurostat, the ECB, the SEC, AMECO, the Census Bureau's construction file and AI-use survey, and US Courts are collected so far",
   );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.

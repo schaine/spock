@@ -38,6 +38,19 @@ export async function resetCollectedData(): Promise<void> {
   }
 }
 
+/**
+ * Leaves out the lines of US Courts' bankruptcy Series. Each of its files
+ * holds one quarter, so US Courts cannot answer "no values" the way other
+ * Publishers do: by default it gives its real files every night (see
+ * `runNightAt`), and the Series' lines have their own tests (us_courts_test.ts).
+ */
+export async function withoutUsCourtsLines<T extends { series_id: number | null }>(lines: T[]): Promise<T[]> {
+  const { data, error } = await visitor.from("series").select("id").eq("publisher_code", "US_COURTS");
+  if (error) throw error;
+  const ids = new Set(data.map((s) => s.id as number));
+  return lines.filter((line) => line.series_id === null || !ids.has(line.series_id));
+}
+
 /** UNRATE's id, as a Visitor reads it. */
 export async function unrateSeriesId(): Promise<number> {
   const { data, error } = await visitor
@@ -207,7 +220,7 @@ export interface PublisherRequest {
   headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census" | "us_courts";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
@@ -222,6 +235,19 @@ const CENSUS_NO_VALUES: Record<string, string> = {
   "National.xlsx": "other/National_no_cycles.xlsx",
   "AI Core Questions.xlsx": "other/ai_core_questions_no_cycles.xlsx",
 };
+
+/** US Courts' real file at this path, saved under `saved_answers/us_courts/files/`; any other path is not found. */
+function usCourtsDefault(path: string): SavedAnswer {
+  const prefix = "sites/default/files/";
+  if (!path.startsWith(prefix)) return { status: 404, body: "<html>Page Not Found</html>" };
+  const saved = `files/${path.slice(prefix.length)}`;
+  try {
+    Deno.statSync(new URL(`./saved_answers/us_courts/${saved}`, import.meta.url));
+    return saved;
+  } catch {
+    return { status: 404, body: "<html>Page Not Found</html>" };
+  }
+}
 
 /** A saved Eurostat answer without its latest period, as Eurostat gave it before its latest release. */
 function withoutLatestEurostatPeriod(text: string): string {
@@ -257,10 +283,10 @@ async function answerFor(
   if (typeof answer === "object" && "status" in answer) {
     return new Response(answer.body ?? "{}", { status: answer.status });
   }
-  if (publisher === "census" && typeof answer === "string") {
-    // An Excel file: bytes, not text.
-    const file = await Deno.readFile(new URL(`./saved_answers/census/${answer}`, import.meta.url));
-    const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if ((publisher === "census" || publisher === "us_courts") && typeof answer === "string") {
+    // An Excel file (or a US Courts web page): bytes, not text.
+    const file = await Deno.readFile(new URL(`./saved_answers/${publisher}/${answer}`, import.meta.url));
+    const type = answer.endsWith(".html") ? "text/html" : "application/octet-stream";
     return new Response(file, { status: 200, headers: { "content-type": type } });
   }
   let body: string;
@@ -274,8 +300,8 @@ async function answerFor(
       body = withoutLatestEcbPeriod(text);
     } else if (publisher === "sec") {
       body = withoutLatestSecFiling(text);
-    } else if (publisher === "census") {
-      throw new Error("Give the Census Bureau's file before its latest month by name: other/privsatime_without_...");
+    } else if (publisher === "census" || publisher === "us_courts") {
+      throw new Error("Give the file as the Publisher gave it before its latest release by name, in other/.");
     } else {
       const full = JSON.parse(text);
       full.observations.pop();
@@ -301,8 +327,13 @@ async function answerFor(
  * answer the SEC gives tonight; `ameco` maps the name of an AMECO saved
  * answer (named as Eurostat's) to the answer AMECO gives tonight; `census`
  * maps the name of a Census Bureau file (`privsatime.xlsx`, `National.xlsx`) to the saved file
- * it gives tonight (see `saved_answers/census/README.md`). A Series
- * they leave out gets an answer with no values.
+ * it gives tonight (see `saved_answers/census/README.md`); `usCourts` maps
+ * a path at US Courts (`sites/default/files/...` for a file,
+ * `data-news/data-tables/...` for a quarter's page) to the saved answer it
+ * gives tonight. A Series they leave out gets an answer with no values,
+ * except US Courts' bankruptcy Series: each of its files holds one quarter,
+ * so by default US Courts gives its real files (see
+ * `saved_answers/us_courts/README.md`) and no page of a later quarter.
  */
 export async function runNightAt(
   isoMoment: string,
@@ -313,6 +344,7 @@ export async function runNightAt(
     sec?: Record<string, SavedAnswer>;
     ameco?: Record<string, SavedAnswer>;
     census?: Record<string, SavedAnswer>;
+    usCourts?: Record<string, SavedAnswer>;
   },
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
@@ -354,6 +386,12 @@ export async function runNightAt(
       const answer = saved.census?.[file] ?? CENSUS_NO_VALUES[file];
       if (answer === undefined) throw new Error(`No saved Census Bureau file for ${file}`);
       return await answerFor("census", answer, requestUrl);
+    }
+    if (requestUrl.hostname === "www.uscourts.gov") {
+      record();
+      const path = decodeURIComponent(requestUrl.pathname.slice(1));
+      const answer = saved.usCourts?.[path] ?? usCourtsDefault(path);
+      return await answerFor("us_courts", answer, requestUrl);
     }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
       record();
