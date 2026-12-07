@@ -1,0 +1,20 @@
+# With All regions, the Data dashboard compares how far Regions moved, and never shows sizes that cannot be compared
+
+The Data dashboard keeps its All regions choice, because comparing the United States, France and the European Union is what Spock is for. Its comparison is about direction and speed, not size. An Indicator whose Regions are not on the Same scale (amounts such as people, euros or dollars; different units; very different sizes, such as EU and French employment) is Rebased with All regions, and each card's Measure switch (Level · 12-month change · Index 100) does not offer Level then. An Indicator on the Same scale (rates, percentages, survey balances, indexes on a fixed range) opens on Level. Rebasing itself was already in spec #71; this record adds the switch, the rule that Level is withheld, and what the card header shows.
+
+Approved by the Owner, `schaine`, on 2026-12-07, in a grill on whether All regions makes sense.
+
+## Considered options
+
+- **Remove All regions, one Region at a time.** Rejected: the Signals dashboard already shows one Region at a time, so the Data dashboard would lose the only place where Regions sit side by side.
+- **Show All regions only where units match.** Rejected: too many cards would say "Choose a Region".
+- **Three small charts, each with its own scale (small multiples).** Rejected: small charts, and three scales are easily misread as one.
+- **Offer Level for every card, even across units.** Rejected: three lines in different units on one axis, labelled with one Region's unit, mislead.
+
+## Consequences
+
+- A same-scale rule decided from units must treat units written differently but meaning the same as one: the US Gini (0 to 1) is converted to 0 to 100, like Europe's, so income inequality shows real values.
+- Job openings (an EU rate against US and French counts) and the labour share (an EU and French percentage of GDP against a US index) mix kinds. They are Rebased until matching Series are found.
+- The big latest values above the chart go. Each Region tag carries its latest real figure and its period ("US 4.1% · Oct 2026"), so the real figure stays visible when the chart is Rebased. The change over a year leaves the card: the chart shows change.
+- Pointing at a Rebased chart shows both the index and the real figure.
+- The Measure choice belongs to one card, goes back to its default when the Region changes, and is not kept in the page address.

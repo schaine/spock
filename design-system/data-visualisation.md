@@ -39,6 +39,7 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 - **Stacked area or stream graphs for Regions.** Regions do not add up to a total, and France is inside the European Union, so stacking counts France twice.
 - **Maps.** Three Regions are too few to be worth a map.
 - **Pie, doughnut, treemap, word cloud, spider, chord, network or Sankey diagrams.** Few Indicators have their shape, and none stays readable on a 375 px screen.
+- **Level for Regions not on the Same scale, with All regions** (ADR 0008). Three lines in different units, or of very different sizes, on one axis mislead; the chart is Rebased instead.
 - **Dual axes** (a second scale on the right of the chart). Two scales can be stretched to suggest any link between two lines. Put Indicators on one scale instead: index = 100 or 12-month growth rates (rule 3).
 - **Fan charts** (a forecast whose band of uncertainty widens with time). Spock shows official figures, never forecasts.
 - **The posters' colour coding.** The FT Visual Vocabulary and *From Data to Viz* colour their charts by purpose (distribution, ranking, evolution and so on). Spock's charts stay black, grey and silver.
@@ -72,10 +73,10 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 - **Cursor:** on pointer devices, a thin vertical crosshair follows the pointer and snaps to the nearest date; a shared tooltip lists every Region's value on that date. No show delay.
 - **Touch:** tap a point to pin its tooltip; tap elsewhere to close.
 - **Keyboard:** the same tooltip by keyboard: arrow keys move date to date, Home and End jump to the ends, Escape closes.
-- **The tooltip is extra, never essential.** The latest value stays in the card header.
+- **The tooltip is extra, never essential.** The latest value stays in the Region tags. On a Rebased chart or a 12-month change, the tooltip shows each Region's value on the chart and its real figure: "US 112.4 · 31.2 million people" (ADR 0008).
 - **Region on or off:** the chip fills in ~100 ms; the line fades in or out while the y-axis rescales in the same movement; the other lines slide, never jump.
 - **Period change:** lines and axes move together to the new range (200–300 ms).
-- **Hover highlight:** pointing at a line (the mouse within 16 px of it) fades the other lines, their latest points and names to 20%, so the focused one stands out (#109). The fade starts once the mouse has rested 80 ms on a line, so sweeping across the chart does not flicker; it takes 250 ms (ease-out), and the lines come back in 150 ms (Owner, 2026-12-06: ~100 ms felt instant). Pointing at a Region tag or the latest values in the card header does nothing (Owner, 2026-12-06). TanStack Charts has no built-in for this: the chart compares the pointer's height with each Region's point at the date under it.
+- **Hover highlight:** pointing at a line (the mouse within 16 px of it) fades the other lines, their latest points and names to 20%, so the focused one stands out (#109). The fade starts once the mouse has rested 80 ms on a line, so sweeping across the chart does not flicker; it takes 250 ms (ease-out), and the lines come back in 150 ms (Owner, 2026-12-06: ~100 ms felt instant). Pointing at a Region tag, which carries the latest value, does nothing (Owner, 2026-12-06). TanStack Charts has no built-in for this: the chart compares the pointer's height with each Region's point at the date under it.
 - **Historical episodes:** hovering a band darkens it slightly and shows its name and dates.
 - **Numbers do not roll.** A changed header value cross-fades; no counting animation.
 - **Watched relationship panel:** the supporting charts unfold with a height animation (~250 ms).
@@ -111,12 +112,12 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 
 ## Axes and grid
 
-- Axis text `label-2`, `muted-foreground`, at full strength; years on x, index or % on y. The y-axis ticks are numbers only ("%" included); any other unit is written once, in words, at the top of the y-axis in `label-2`, `muted-foreground` ("thousand people"), so the axis stays labelled without crowding the plot (Owner, 2026-12-06). A chart rebased to 100 (Regions not on the same scale, with All regions; spec #71, stories 27 to 29) writes "Index, Jan 2017 = 100" there instead, with its first common date, and draws the index-100 line; the latest values in the card header stay real. Set the tick text size and opacity explicitly: TanStack Charts' default is 10–11 px at 76% opacity, too small and too pale (about 2.9:1).
+- Axis text `label-2`, `muted-foreground`, at full strength; years on x, index or % on y. The y-axis ticks are numbers only ("%" included); any other unit is written once, in words, at the top of the y-axis in `label-2`, `muted-foreground` ("thousand people"), so the axis stays labelled without crowding the plot (Owner, 2026-12-06). A chart rebased to 100 (Regions not on the same scale, with All regions; spec #71, stories 27 to 29) writes "Index, Jan 2017 = 100" there instead, with its first common date, and draws the index-100 line; the latest values in the Region tags stay real. The same applies when a Visitor picks Index 100 on the Measure switch (ADR 0008). A 12-month change chart writes "12-month change, %" or "12-month change, points" and draws a solid `hairline` zero line. Set the tick text size and opacity explicitly: TanStack Charts' default is 10–11 px at 76% opacity, too small and too pale (about 2.9:1).
 - Gridlines: `hairline`, 1 px, dashed 3/4, horizontal only; baseline `hairline` solid; the index-100 line `grey`, dashed 3/3.
 - Bars: 26 px wide in groups, 3 px top radius, 4 px between bars of a group.
 - **Bars always start at zero.** A bar's length is its value, so cutting the axis exaggerates differences. Lines may start elsewhere to show movement, as long as the y-axis is labelled.
 - **Words on the chart name what to notice, never what it means**: the highlighted value ("Peak · Apr 2020") and the Historical episodes, in `label-2`. Interpretation belongs in an Insight.
-- Latest point: a 4 px dot in the line's colour; its value appears as `metric-1` in the card header (`metric-2` on phones, so large numbers fit; Owner, 2026-12-06), not on the chart.
+- Latest point: a 4 px dot in the line's colour; its real value appears in the Region tag above the chart (ADR 0008), not on the chart.
 
 ## Signals dashboard layout
 
