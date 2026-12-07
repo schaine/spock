@@ -150,30 +150,48 @@ async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; v
  * for every Region, and that unit a percentage or an index on a fixed range such as "index (0 to 1)"
  * (spec #71, stories 27 and 28). Decided from the Series' units, never from their values.
  */
-export function onSameScale(units: string[]): boolean {
+function onSameScale(units: string[]): boolean {
   const unit = units[0];
   if (unit === undefined || units.some((u) => u !== unit)) return false;
   return unit === "percent" || unit.startsWith("percent ") || /\(0 to \d+\)$/.test(unit);
 }
 
 /**
- * Rebases each Region to 100 at the chart's first common date: the latest of the Regions' first
- * dates on the chart. Each Region is divided by its own value there, times 100 (spec #71, story 28).
+ * The chart's first common date: the first date every Region with values has one for. Where
+ * frequencies never meet, the latest of the Regions' first dates.
+ */
+function firstCommonDate(regions: RegionFigures[]): Date | null {
+  const datesWithValues = regions
+    .map((r) => r.points.filter((p) => p.value !== null).map((p) => p.date.getTime()))
+    .filter((dates) => dates.length > 0);
+  if (datesWithValues.length === 0) return null;
+  const latestFirst = Math.max(...datesWithValues.map((dates) => dates[0]));
+  const dateSets = datesWithValues.map((dates) => new Set(dates));
+  const shared = datesWithValues
+    .flat()
+    .filter((d) => d >= latestFirst)
+    .sort((a, b) => a - b)
+    .find((d) => dateSets.every((dates) => dates.has(d)));
+  return new Date(shared ?? latestFirst);
+}
+
+/**
+ * Rebases each Region to 100 at the chart's first common date: each Region is divided by its own
+ * value there, times 100 (spec #71, story 28).
  */
 function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date } | null {
-  const firstDates = regions.flatMap((r) => r.points.find((p) => p.value !== null)?.date ?? []);
-  if (firstDates.length === 0) return null;
-  const at = new Date(Math.max(...firstDates.map((d) => d.getTime())));
+  const at = firstCommonDate(regions);
+  if (!at) return null;
   return {
     at,
     regions: regions.map((r) => {
       const base = r.points.find((p) => p.value !== null && p.date >= at)?.value;
       // A Region with no value from that date on, or a zero, cannot be rebased: its line is left empty.
-      const index = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
+      const onBase = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
       return {
         ...r,
-        points: r.points.map((p) => ({ date: p.date, value: index(p.value) })),
-        latestOnChart: r.latest ? index(r.latest.value) : null,
+        points: r.points.map((p) => ({ date: p.date, value: onBase(p.value) })),
+        latestOnChart: r.latest ? onBase(r.latest.value) : null,
       };
     }),
   };
@@ -204,15 +222,16 @@ export async function loadIndicatorFigures(
     }),
   );
   // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
-  const drawn = real.filter((r) => r.points.some((p) => p.value !== null));
-  const index =
-    regionChoice === "All regions" && drawn.length > 1 && !onSameScale(drawn.map((r) => r.unit)) ? rebased(real) : null;
-  const regions = index?.regions ?? real;
+  // The scale is decided from every Region's unit, including one with no value in the period shown.
+  const linesDrawn = real.filter((r) => r.points.some((p) => p.value !== null)).length;
+  const rebasing =
+    regionChoice === "All regions" && linesDrawn > 1 && !onSameScale(real.map((r) => r.unit)) ? rebased(real) : null;
+  const regions = rebasing?.regions ?? real;
   // Frequencies in order, from the most frequent: "Quarterly · Yearly".
   const frequencies = [...new Set(regions.map((r) => r.frequency))].sort(
     (a, b) => FREQUENCIES.indexOf(a) - FREQUENCIES.indexOf(b),
   );
-  return { frequencies, start, end: today, regions, rebasedAt: index?.at ?? null };
+  return { frequencies, start, end: today, regions, rebasedAt: rebasing?.at ?? null };
 }
 
 async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise<RegionFigures> {
