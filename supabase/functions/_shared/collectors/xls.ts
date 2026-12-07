@@ -17,6 +17,24 @@ export const isOldExcelFile = (bytes: Uint8Array) => COMPOUND_FILE.every((byte, 
 
 /** Opens an .xls file. Throws `NotAnExcelFile` if it is not one Excel 97 to 2003 can write. */
 export function openOldWorkbook(bytes: Uint8Array): Workbook {
+  const workbook = damagedAsNotExcel(() => readWorkbook(bytes));
+  return {
+    sheetNames: workbook.sheetNames,
+    sheet: (name) => workbook.sheet(name),
+  };
+}
+
+/** Runs `read`; a record shorter than its type says (read past its end) is a damaged file, not an unexpected error. */
+function damagedAsNotExcel<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof RangeError) throw new NotAnExcelFile("a record is shorter than its type says");
+    throw error;
+  }
+}
+
+function readWorkbook(bytes: Uint8Array): Workbook {
   const stream = workbookStream(bytes);
   const records = [...recordsOf(stream)];
   const bof = records[0];
@@ -45,7 +63,7 @@ export function openOldWorkbook(bytes: Uint8Array): Workbook {
       if (start < 0 || records[start].type !== BOF) {
         return Promise.reject(new NotAnExcelFile(`its sheet "${name}" cannot be found`));
       }
-      return Promise.resolve(cells(records, start, shared));
+      return Promise.resolve(damagedAsNotExcel(() => cells(records, start, shared)));
     },
   };
 }
@@ -63,6 +81,9 @@ const RK = 0x027e;
 const MULRK = 0x00bd;
 const FORMULA = 0x0006;
 const STRING = 0x0207;
+const SHRFMLA = 0x04bc;
+const ARRAY = 0x0221;
+const TABLE = 0x0236;
 const BIFF8 = 0x0600;
 
 interface BiffRecord {
@@ -129,7 +150,7 @@ function workbookStream(bytes: Uint8Array): Uint8Array {
     if (stream.length < size) throw new NotAnExcelFile("its workbook is cut short");
     return stream.subarray(0, size);
   }
-  throw new NotAnExcelFile("it holds no workbook");
+  throw new NotAnExcelFile("it holds no workbook of Excel 97 or later");
 }
 
 function* recordsOf(stream: Uint8Array): Generator<BiffRecord> {
@@ -210,6 +231,8 @@ function sharedStrings(records: BiffRecord[], index: number): string[] {
         wide = (parts[part][at++] & 1) === 1;
       }
       const fit = Math.min(left, Math.floor((parts[part].length - at) / (wide ? 2 : 1)));
+      // A two-byte character split across two records: the file is damaged.
+      if (fit === 0) throw new NotAnExcelFile("a shared text is cut in the middle of a character");
       text += characters(parts[part], at, fit, wide);
       at += fit * (wide ? 2 : 1);
       left -= fit;
@@ -269,8 +292,12 @@ function cells(records: BiffRecord[], start: number, shared: string[]): Rows {
       // The formula's last result: a number, or a mark that it is text (in the STRING record after it) or else.
       if (v.getUint16(12, true) !== 0xffff) {
         put(row, column, v.getFloat64(6, true));
-      } else if (data[6] === 0 && records[i + 1]?.type === STRING) {
-        put(row, column, unicodeString(records[i + 1].data, 0));
+      } else if (data[6] === 0) {
+        // The text comes in the STRING record after it, past any record of a formula shared by several cells.
+        let next = i + 1;
+        while ([SHRFMLA, ARRAY, TABLE].includes(records[next]?.type)) next++;
+        if (records[next]?.type !== STRING) throw new NotAnExcelFile(`a formula of row ${row + 1} has no text result`);
+        put(row, column, unicodeString(records[next].data, 0));
       } else if (data[6] !== 3) {
         // A true/false result or an error: kept as a text, so whoever reads it sees it is not a number.
         put(row, column, `${data[6] === 1 ? "b" : "e"}:${data[8]}`);

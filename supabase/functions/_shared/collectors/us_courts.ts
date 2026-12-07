@@ -6,7 +6,8 @@
 // page, whose address follows from the day the quarter ends.
 // The files are laid out for people, not machines, and their layout changed
 // several times since 2001, so the reader finds the total row and the
-// columns by their names and checks what the file says it holds: a changed
+// business and nonbusiness columns by their names (the total of all cases
+// has stayed in column B) and checks what the file says it holds: a changed
 // file is a missed check, never a guess.
 // The 101 real files (3.7 MB) read in about 120 ms (measured on 2026-12-07).
 import { type Collector, type Observation, PublisherError } from "./collector.ts";
@@ -69,7 +70,7 @@ function nextQuarterEnd(end: string): string {
 const quarterStart = (end: string) => `${end.slice(0, 4)}-${String(Number(end.slice(5, 7)) - 2).padStart(2, "0")}-01`;
 
 /** US Courts' answer at `path`, or the `PublisherError` of US Courts out of reach. */
-async function get(fetch: typeof globalThis.fetch, path: string, what: string): Promise<Response> {
+async function request(fetch: typeof globalThis.fetch, path: string, what: string): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(SITE + path);
@@ -83,7 +84,7 @@ async function get(fetch: typeof globalThis.fetch, path: string, what: string): 
 }
 
 async function download(fetch: typeof globalThis.fetch, file: string, what: string): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await get(fetch, FILES + file, what);
+  const response = await request(fetch, FILES + file, what);
   if (!response.ok) {
     throw new PublisherError(
       { kind: "publisher_answered", status: response.status },
@@ -101,7 +102,7 @@ async function download(fetch: typeof globalThis.fetch, file: string, what: stri
 async function fileOnPage(fetch: typeof globalThis.fetch, end: string): Promise<string | null> {
   const path = `data-news/data-tables/${end.replaceAll("-", "/")}/bankruptcy-filings/f-2-three-months`;
   const what = `the page of the quarter to ${end}`;
-  const response = await get(fetch, path, what);
+  const response = await request(fetch, path, what);
   if (response.status === 404) {
     await response.body?.cancel();
     return null;
@@ -132,7 +133,7 @@ async function businessFilings(bytes: Uint8Array<ArrayBuffer>, end: string, file
   try {
     const workbook = isOldExcelFile(bytes) ? openOldWorkbook(bytes) : await openWorkbook(bytes);
     // The first sheet holds business and nonbusiness cases; a second one, since 2018, other chapters.
-    result = readTotal(await workbook.sheet(workbook.sheetNames[0]), end);
+    result = readBusinessFilings(await workbook.sheet(workbook.sheetNames[0]), end);
   } catch (error) {
     if (!(error instanceof NotAnExcelFile)) throw error;
     result = `is not the expected Excel file: ${error.message}`;
@@ -155,7 +156,7 @@ const letters = (text: string) => text.toUpperCase().replace(/[^A-Z]/g, "");
  * and the column names. Column A names the districts, column B the total of
  * all cases; business and nonbusiness cases each have a column named so.
  */
-function readTotal(rows: Rows, end: string): number | string {
+function readBusinessFilings(rows: Rows, end: string): number | string {
   const totals = [...rows].filter(([, row]) => letters(plain(row.get("A"))) === "TOTAL");
   if (totals.length !== 1) return `has ${totals.length} rows named "Total", not one`;
   const [totalRow, total] = totals[0];
