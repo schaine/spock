@@ -120,9 +120,11 @@ export function IndicatorChart({
   onFocusRegion?: (region: Region | null) => void;
 }) {
   const { start, end, regions, rebasedAt } = figures;
+  // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
+  const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
   // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29).
-  const unit = rebasedAt ? "index" : (regions[0]?.unit ?? "percent");
-  const decimals = rebasedAt ? 1 : (regions[0]?.decimals ?? 1);
+  const unit = rebasedAt ? "index" : (scaleRegion?.unit ?? "percent");
+  const decimals = rebasedAt ? 1 : (scaleRegion?.decimals ?? 1);
   // Each Region's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
   // The line waiting for the mouse to rest on it, and its timer.
