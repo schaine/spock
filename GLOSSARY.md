@@ -19,7 +19,7 @@ _Avoid_: Eurozone, euro area, Europe
 ### Indicators
 
 **Indicator**:
-One economic measure that Spock follows and compares across Regions, such as the unemployment rate. Each Indicator is made of one or more Series for each Region it covers.
+One economic figure that Spock follows and compares across Regions, such as the unemployment rate. Each Indicator is made of one or more Series for each Region it covers.
 _Avoid_: Metric, KPI, data point
 
 **Series**:
@@ -41,6 +41,18 @@ _Avoid_: Discontinuity, series change
 **Update log**:
 Spock's public, dated record of what happened to each Series: new values, Revisions, missed checks and changes to the Series itself, including Breaks. Kept forever.
 _Avoid_: Changelog, activity feed, history
+
+**Same scale**:
+Regions whose values of one Indicator can be compared as they are: the same unit, and that unit a rate, a percentage, a survey balance or an index on a fixed range such as 0 to 100. Counts and money are never on the Same scale, since they grow with the size of the economy.
+_Avoid_: Comparable units, same unit
+
+**Rebased**:
+Shown as an index equal to 100 on a date every Region shares, so Regions not on the Same scale are compared by how far each moved since that date.
+_Avoid_: Normalised, indexed, base 100
+
+**Measure**:
+How a chart shows an Indicator's values: as they are (Level), as the change over the past 12 months, or Rebased (Index 100).
+_Avoid_: View, mode, transformation
 
 **Indicator family**:
 A group of Indicators that answer the same question about the economy. Spock has five core families and two secondary families.
