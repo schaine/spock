@@ -137,6 +137,26 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
   },
 ];
 
+/**
+ * The share of firms using AI, in percent of firms in every Region (issue #80): every two weeks in the
+ * United States, from the Census Bureau (latest 16 Nov 2026, AI_USE_LATEST_US), yearly in France and the EU.
+ */
+const AI_USE_VALUES: Record<"US" | "FR" | "EU", Map<string, number>> = {
+  US: (() => {
+    const values = new Map<string, number>();
+    for (let day = new Date("2023-09-11T00:00:00Z"); day.toISOString() <= "2026-11-16"; day.setUTCDate(day.getUTCDate() + 14)) {
+      values.set(day.toISOString().slice(0, 10), Math.round((4 + 0.25 * values.size) * 10) / 10);
+    }
+    values.set("2026-11-16", 24.6);
+    return values;
+  })(),
+  FR: new Map([["2021-01-01", 6.0], ["2023-01-01", 6.0], ["2024-01-01", 9.9], ["2025-01-01", 13.0]]),
+  EU: new Map([["2021-01-01", 7.6], ["2023-01-01", 8.0], ["2024-01-01", 13.5], ["2025-01-01", 18.0]]),
+};
+
+/** The United States' latest share of firms using AI, as a Visitor reads it. */
+export const AI_USE_LATEST_US = "24.6 percent of firms";
+
 /** An Indicator whose Series are all "coming soon" while the tests run: data-centre construction spending. */
 export const COMING_SOON_INDICATOR = 23;
 
@@ -153,6 +173,15 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       )}`;
     }
     await sql`update public.series set status = 'coming_soon' where indicator_number = ${COMING_SOON_INDICATOR}`;
+
+    for (const [region, values] of Object.entries(AI_USE_VALUES)) {
+      const [{ id }] = await sql<{ id: number }[]>`
+        select id from public.series where indicator_number = 22 and region_code = ${region} and name is null`;
+      await sql`delete from public.series_values where series_id = ${id}`;
+      await sql`insert into public.series_values ${sql(
+        [...values].map(([period, value]) => ({ series_id: id, period, value, is_new: false })),
+      )}`;
+    }
 
     for (const [region, { publisher_series_code, geo }] of Object.entries(UNEMPLOYMENT_SERIES)) {
       const [{ id }] = await sql<{ id: number }[]>`

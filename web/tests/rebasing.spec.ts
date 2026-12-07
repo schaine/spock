@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { TODAY, TOTAL_EMPLOYMENT_LATEST_US } from "./test-database";
+import { AI_USE_LATEST_US, TODAY, TOTAL_EMPLOYMENT_LATEST_US } from "./test-database";
 
 // Regions whose values are not on the same scale are rebased to 100 at the
 // chart's first common date, with All regions only (issue #80; spec #71,
@@ -39,6 +39,18 @@ test("unemployment with All regions is not rebased", async ({ page }) => {
   await unemployment.getByRole("img", { name: /Unemployment rate/ }).focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("status").filter({ hasText: "Oct 2026" })).toContainText("4.4%");
+});
+
+test("the share of firms using AI, in percent of firms in every Region, is not rebased", async ({ page }) => {
+  await openData(page, "/data?tab=ai-investment");
+  const aiUse = card(page, "Share of firms using AI");
+  const chart = aiUse.getByRole("img", { name: /Share of firms using AI, US, EU, FR/ });
+  await expect(chart).toBeVisible();
+  await expect(aiUse.getByText(/^Index, /)).toHaveCount(0);
+
+  await chart.focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status").filter({ hasText: "16 Nov 2026" })).toContainText(AI_USE_LATEST_US);
 });
 
 test("with one Region, nothing is rebased", async ({ page }) => {
