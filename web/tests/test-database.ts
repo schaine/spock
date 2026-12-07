@@ -86,7 +86,19 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
  * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
  * - Labour productivity per hour, quarterly to Q3 2026, starting at a different date in each Region (PRODUCTIVITY_STARTS).
+ * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
+ *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
  */
+/** A path from January 2014 that grows by `step` each period. */
+function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
+  const values = new Map<string, number>();
+  for (const [period] of flatValues("2014-01-01", last, monthsApart, 0)) values.set(period, first + step * values.size);
+  return values;
+}
+
+/** The United States' latest total employment, Oct 2026, in thousand people. */
+export const TOTAL_EMPLOYMENT_LATEST_US = "165,300";
+
 const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
   {
@@ -112,7 +124,38 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     options: { geo: "EU27_2020", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
     values: flatValues(PRODUCTIVITY_STARTS.EU, "2026-07-01", 3, 103.8),
   },
+  { code: "PAYEMS", options: {}, values: risingValues("2026-10-01", 1, 150_000, 100) },
+  {
+    code: "namq_10_pe",
+    options: { unit: "THS_PER", s_adj: "SA", na_item: "EMP_DC", geo: "FR" },
+    values: risingValues("2026-07-01", 3, 28_000, 30),
+  },
+  {
+    code: "namq_10_pe",
+    options: { unit: "THS_PER", s_adj: "SCA", na_item: "EMP_DC", geo: "EU27_2020" },
+    values: risingValues("2026-07-01", 3, 210_000, 300),
+  },
 ];
+
+/**
+ * The share of firms using AI, in percent of firms in every Region (issue #80): every two weeks in the
+ * United States, from the Census Bureau (latest 16 Nov 2026, AI_USE_LATEST_US), yearly in France and the EU.
+ */
+const AI_USE_VALUES: Record<"US" | "FR" | "EU", Map<string, number>> = {
+  US: (() => {
+    const values = new Map<string, number>();
+    for (let day = new Date("2023-09-11T00:00:00Z"); day.toISOString() <= "2026-11-16"; day.setUTCDate(day.getUTCDate() + 14)) {
+      values.set(day.toISOString().slice(0, 10), Math.round((4 + 0.25 * values.size) * 10) / 10);
+    }
+    values.set("2026-11-16", 24.6);
+    return values;
+  })(),
+  FR: new Map([["2021-01-01", 6.0], ["2023-01-01", 6.0], ["2024-01-01", 9.9], ["2025-01-01", 13.0]]),
+  EU: new Map([["2021-01-01", 7.6], ["2023-01-01", 8.0], ["2024-01-01", 13.5], ["2025-01-01", 18.0]]),
+};
+
+/** The United States' latest share of firms using AI, as a Visitor reads it. */
+export const AI_USE_LATEST_US = "24.6 percent of firms";
 
 /** An Indicator whose Series are all "coming soon" while the tests run: data-centre construction spending. */
 export const COMING_SOON_INDICATOR = 23;
@@ -130,6 +173,15 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       )}`;
     }
     await sql`update public.series set status = 'coming_soon' where indicator_number = ${COMING_SOON_INDICATOR}`;
+
+    for (const [region, values] of Object.entries(AI_USE_VALUES)) {
+      const [{ id }] = await sql<{ id: number }[]>`
+        select id from public.series where indicator_number = 22 and region_code = ${region} and name is null`;
+      await sql`delete from public.series_values where series_id = ${id}`;
+      await sql`insert into public.series_values ${sql(
+        [...values].map(([period, value]) => ({ series_id: id, period, value, is_new: false })),
+      )}`;
+    }
 
     for (const [region, { publisher_series_code, geo }] of Object.entries(UNEMPLOYMENT_SERIES)) {
       const [{ id }] = await sql<{ id: number }[]>`
