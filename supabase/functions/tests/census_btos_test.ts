@@ -93,16 +93,16 @@ Deno.test("when the Census Bureau adds a cycle to the current file, it arrives a
 
   assertEquals(
     (await sentences()).at(-1),
-    "New value from US Census Bureau: Share of firms using AI, United States, 16 November 2026: 24.6%",
+    "New value from US Census Bureau: Share of firms using AI, United States, 16 November 2026: 24.6 percent of firms",
   );
   assertEquals((await values()).at(-1), ["2026-11-16", 24.6]);
 });
 
-Deno.test("US firms using AI is collected, every two weeks, not seasonally adjusted, in percent with one decimal", async () => {
+Deno.test("US firms using AI is collected, every two weeks, not seasonally adjusted, in percent of firms with one decimal", async () => {
   const series = await aiUseSeries();
   assertEquals(
     [series.indicator_number, series.region_code, series.status, series.label, series.frequency, series.unit],
-    [22, "US", "active", "Share of firms using AI, United States", "every_two_weeks", "percent"],
+    [22, "US", "active", "Share of firms using AI, United States", "every_two_weeks", "percent of firms"],
   );
   assertEquals([series.decimals, series.seasonally_adjusted], [1, false]);
 });

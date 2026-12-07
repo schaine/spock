@@ -1,7 +1,7 @@
 // One Indicator over time, with the Historical episodes shaded behind it
 // (spec #71, stories 24 to 26, 31 and 39), styled per
 // design-system/data-visualisation.md.
-import { type ChartPoint, crosshair, defineChart, dot, lineY, rect, text } from "@tanstack/charts";
+import { type ChartPoint, crosshair, defineChart, dot, lineY, rect, ruleY, text } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -42,6 +42,7 @@ function tokens() {
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
     us: token("--color-series-us"),
+    grey: token("--color-grey"),
     fr: token("--color-series-fr"),
     black: token("--color-black"),
     episode: token("--color-episode"),
@@ -118,9 +119,12 @@ export function IndicatorChart({
   /** Called with the line the mouse is on, or null when it leaves the lines. */
   onFocusRegion?: (region: Region | null) => void;
 }) {
-  const { start, end, regions } = figures;
-  // The scale is in the unit of the first Region that draws a line: a Region without values draws none.
+  const { start, end, regions, rebasedAt } = figures;
+  // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
   const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
+  // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29).
+  const unit = rebasedAt ? "index" : (scaleRegion?.unit ?? "percent");
+  const decimals = rebasedAt ? 1 : (scaleRegion?.decimals ?? 1);
   // Each Region's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
   // The line waiting for the mouse to rest on it, and its timer.
@@ -183,7 +187,9 @@ export function IndicatorChart({
     // Fades a Region's line, latest point and name while the mouse is on another line
     // (Motion and interaction, Hover highlight).
     const strength = (region: Region) => (focusRegion && focusRegion !== region ? 0.2 : 1);
-    const withLatest = regions.flatMap((r) => (r.latest ? [{ region: r.region, latest: r.latest }] : []));
+    const withLatest = regions.flatMap((r) =>
+      r.latest && r.latestOnChart !== null ? [{ region: r.region, period: r.latest.period, value: r.latestOnChart }] : [],
+    );
 
     // Each line named at its end, in its colour (data-visualisation.md, rule 6).
     const endLabels = (width: number) => {
@@ -191,13 +197,13 @@ export function IndicatorChart({
       // The plot is the chart minus the x-axis and the episode names above it.
       const plotHeight = height - 50;
       const placed = spreadApart(
-        withLatest.map((r) => ({ region: r.region, value: r.latest.value })),
+        withLatest.map((r) => ({ region: r.region, value: r.value })),
         ((colours.label1 + 4) / plotHeight) * (high - low),
       );
       const rows = withLatest.map((r) => ({
         region: r.region,
-        date: r.latest.period,
-        value: placed.get(r.region) ?? r.latest.value,
+        date: r.period,
+        value: placed.get(r.region) ?? r.value,
         colour: `color-mix(in srgb, ${lineStyle(r.region, colours).stroke} ${strength(r.region) * 100}%, transparent)`,
       }));
       return [
@@ -229,7 +235,12 @@ export function IndicatorChart({
             const region = figuresOf.get(row.region);
             return row.value === null || !region
               ? []
-              : [{ label: row.region, value: formatValue(row.value, region.unit, region.decimals) }];
+              : [
+                  {
+                    label: row.region,
+                    value: rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, region.unit, region.decimals),
+                  },
+                ];
           }),
         }),
       },
@@ -253,6 +264,8 @@ export function IndicatorChart({
               fill: colours.muted,
             }),
           ),
+          // The index-100 line of a rebased chart: grey, dashed 3/3 (data-visualisation.md, Axes and grid).
+          ...(rebasedAt ? [decorative(ruleY([100], { stroke: colours.grey, strokeWidth: 1, strokeDasharray: "3 3" }))] : []),
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
           ...regions.map((r) =>
             lineY(
@@ -270,7 +283,7 @@ export function IndicatorChart({
           // The latest point: a 4 px dot in the line's colour (data-visualisation.md, Axes and grid).
           ...regions.map((r) =>
             decorative(
-              dot(r.latest ? [{ date: r.latest.period, value: r.latest.value }] : [], {
+              dot(r.latest && r.latestOnChart !== null ? [{ date: r.latest.period, value: r.latestOnChart }] : [], {
                 id: `latest-${r.region}`,
                 x: "date",
                 y: "value",
@@ -299,18 +312,19 @@ export function IndicatorChart({
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
               ticks: { count: 4, size: 0, format: (v: number) =>
                   // Numbers only: the unit's words sit once above the axis, and would crowd the plot on every tick.
-                  formatNumberIn(v, scaleRegion?.unit ?? "", Number.isInteger(v) ? 0 : (scaleRegion?.decimals ?? 1)),
+                  formatNumberIn(v, unit, Number.isInteger(v) ? 0 : decimals),
               },
             },
           },
         },
       }),
     });
-  }, [regions, scaleRegion, start, end, episodes, tooltipFrequency, focusRegion, height]);
+  }, [regions, rebasedAt, unit, decimals, start, end, episodes, tooltipFrequency, focusRegion, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
-  const axisUnit = unitWords(scaleRegion?.unit ?? "percent");
+  // A rebased chart says so there instead of a unit (spec #71, story 29).
+  const axisUnit = rebasedAt ? `Index, ${formatPeriod(rebasedAt, tooltipFrequency)} = 100` : unitWords(unit);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
