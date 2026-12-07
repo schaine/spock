@@ -111,7 +111,7 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 
 ## Axes and grid
 
-- Axis text `label-2`, `muted-foreground`, at full strength; years on x, index or % on y. The y-axis ticks are numbers only ("%" included); any other unit is written once, in words, at the top of the y-axis in `label-2`, `muted-foreground` ("thousand people"), so the axis stays labelled without crowding the plot (Owner, 2026-12-06). Set the tick text size and opacity explicitly: TanStack Charts' default is 10–11 px at 76% opacity, too small and too pale (about 2.9:1).
+- Axis text `label-2`, `muted-foreground`, at full strength; years on x, index or % on y. The y-axis ticks are numbers only ("%" included); any other unit is written once, in words, at the top of the y-axis in `label-2`, `muted-foreground` ("thousand people"), so the axis stays labelled without crowding the plot (Owner, 2026-12-06). A chart rebased to 100 (Regions in different units, with All regions; spec #71, stories 28 and 29) writes "Index, Jan 2017 = 100" there instead, with its first common date, and draws the index-100 line; the latest values in the card header stay real. Set the tick text size and opacity explicitly: TanStack Charts' default is 10–11 px at 76% opacity, too small and too pale (about 2.9:1).
 - Gridlines: `hairline`, 1 px, dashed 3/4, horizontal only; baseline `hairline` solid; the index-100 line `grey`, dashed 3/3.
 - Bars: 26 px wide in groups, 3 px top radius, 4 px between bars of a group.
 - **Bars always start at zero.** A bar's length is its value, so cutting the axis exaggerates differences. Lines may start elsewhere to show movement, as long as the y-axis is labelled.

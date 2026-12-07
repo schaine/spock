@@ -86,7 +86,19 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
  * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
  * - Labour productivity per hour, quarterly to Q3 2026, starting at a different date in each Region (PRODUCTIVITY_STARTS).
+ * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
+ *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
  */
+/** A path from January 2014 that grows by `step` each period. */
+function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
+  const values = new Map<string, number>();
+  for (const [period] of flatValues("2014-01-01", last, monthsApart, 0)) values.set(period, first + step * values.size);
+  return values;
+}
+
+/** The United States' latest total employment, Oct 2026, in thousand people. */
+export const TOTAL_EMPLOYMENT_LATEST_US = "165,300";
+
 const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
   {
@@ -111,6 +123,17 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     code: "namq_10_lp_ulc",
     options: { geo: "EU27_2020", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
     values: flatValues(PRODUCTIVITY_STARTS.EU, "2026-07-01", 3, 103.8),
+  },
+  { code: "PAYEMS", options: {}, values: risingValues("2026-10-01", 1, 150_000, 100) },
+  {
+    code: "namq_10_pe",
+    options: { unit: "THS_PER", s_adj: "SA", na_item: "EMP_DC", geo: "FR" },
+    values: risingValues("2026-07-01", 3, 28_000, 30),
+  },
+  {
+    code: "namq_10_pe",
+    options: { unit: "THS_PER", s_adj: "SCA", na_item: "EMP_DC", geo: "EU27_2020" },
+    values: risingValues("2026-07-01", 3, 210_000, 300),
   },
 ];
 

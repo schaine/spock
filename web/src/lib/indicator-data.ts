@@ -31,8 +31,12 @@ export interface RegionFigures {
   frequency: Frequency;
   /** The last successful check of the Series, if any; for "Not updated since…" (#81), no longer shown on its own. */
   checkedAt: Date | null;
+  /** The line the chart draws: real values, or rebased to 100 when the chart is (`rebasedAt`). */
   points: LinePoint[];
+  /** The latest value, always real (spec #71, story 23). */
   latest: { period: Date; value: number } | null;
+  /** The latest point as the chart draws it: real, or rebased. */
+  latestOnChart: number | null;
   /** The value one year before the latest one, if the Publisher gave it. */
   yearBefore: number | null;
 }
@@ -45,6 +49,8 @@ export interface IndicatorFigures {
   /** The day the chart ends: today. */
   end: Date;
   regions: RegionFigures[];
+  /** The date every Region is rebased to 100 at, or null when the chart shows real values. */
+  rebasedAt: Date | null;
 }
 
 interface SeriesRow {
@@ -139,6 +145,40 @@ async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; v
   }
 }
 
+/**
+ * Whether Regions in these units are on the same scale, so they can be shown as they are: one unit
+ * for every Region, and that unit a percentage or an index on a fixed range such as "index (0 to 1)"
+ * (spec #71, stories 27 and 28). Decided from the Series' units, never from their values.
+ */
+export function onSameScale(units: string[]): boolean {
+  const unit = units[0];
+  if (unit === undefined || units.some((u) => u !== unit)) return false;
+  return unit === "percent" || unit.startsWith("percent ") || /\(0 to \d+\)$/.test(unit);
+}
+
+/**
+ * Rebases each Region to 100 at the chart's first common date: the latest of the Regions' first
+ * dates on the chart. Each Region is divided by its own value there, times 100 (spec #71, story 28).
+ */
+function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date } | null {
+  const firstDates = regions.flatMap((r) => r.points.find((p) => p.value !== null)?.date ?? []);
+  if (firstDates.length === 0) return null;
+  const at = new Date(Math.max(...firstDates.map((d) => d.getTime())));
+  return {
+    at,
+    regions: regions.map((r) => {
+      const base = r.points.find((p) => p.value !== null && p.date >= at)?.value;
+      // A Region with no value from that date on, or a zero, cannot be rebased: its line is left empty.
+      const index = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
+      return {
+        ...r,
+        points: r.points.map((p) => ({ date: p.date, value: index(p.value) })),
+        latestOnChart: r.latest ? index(r.latest.value) : null,
+      };
+    }),
+  };
+}
+
 /** What one card draws for the Region and period chosen. */
 export async function loadIndicatorFigures(
   seriesIds: number[],
@@ -157,17 +197,22 @@ export async function loadIndicatorFigures(
     (region) => series.data.filter((row) => row.region_code === region),
   );
   const start = await startOf(period, shown, today);
-  const regions = await Promise.all(
+  const real = await Promise.all(
     REGIONS.flatMap((region) => {
       const s = shown.find((row) => row.region_code === region);
       return s ? [regionFigures(region, s, start)] : [];
     }),
   );
+  // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
+  const drawn = real.filter((r) => r.points.some((p) => p.value !== null));
+  const index =
+    regionChoice === "All regions" && drawn.length > 1 && !onSameScale(drawn.map((r) => r.unit)) ? rebased(real) : null;
+  const regions = index?.regions ?? real;
   // Frequencies in order, from the most frequent: "Quarterly · Yearly".
   const frequencies = [...new Set(regions.map((r) => r.frequency))].sort(
     (a, b) => FREQUENCIES.indexOf(a) - FREQUENCIES.indexOf(b),
   );
-  return { frequencies, start, end: today, regions };
+  return { frequencies, start, end: today, regions, rebasedAt: index?.at ?? null };
 }
 
 async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise<RegionFigures> {
@@ -185,6 +230,7 @@ async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise
       s.frequency,
     ),
     latest: latest ? { period: latest.date, value: latest.value } : null,
+    latestOnChart: latest?.value ?? null,
     yearBefore: valueAYearBefore(own, s.frequency),
   };
 }
