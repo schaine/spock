@@ -2,6 +2,7 @@
 // which Series each card draws in each Region (spec #71, stories 1 to 3, 7,
 // 50 and 52; ticket #78), read as any Visitor (ADR 0002).
 import type { Frequency } from "@/lib/format";
+import type { Timing } from "@/lib/indicator-notes";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
@@ -22,6 +23,8 @@ export const isCoreFamily = (value: unknown): value is CoreFamilySlug => CORE_FA
 export interface DashboardCard {
   number: number;
   name: string;
+  /** Whether the Indicator is Leading or Lagging, for its "i" panel. */
+  timing: Timing;
   /** The ids of the Series the card draws, one per Region at most. */
   seriesIds: number[];
 }
@@ -63,9 +66,9 @@ export async function loadDataDashboardCards(): Promise<DataDashboardCards> {
   const [indicators, series] = await Promise.all([
     db
       .from("indicators")
-      .select("number, name, core_family")
+      .select("number, name, core_family, timing")
       .order("number")
-      .overrideTypes<{ number: number; name: string; core_family: string }[], { merge: false }>(),
+      .overrideTypes<{ number: number; name: string; core_family: string; timing: Timing }[], { merge: false }>(),
     db
       .from("series")
       // Every column, not only those used: the preview of a pull request reads Spock's database before
@@ -91,7 +94,7 @@ export async function loadDataDashboardCards(): Promise<DataDashboardCards> {
       return s ? [s.id] : [];
     });
     // An Indicator with no active Series has no card: the grid closes the gap.
-    if (family && shown.length > 0) cards[family.slug].push({ number: indicator.number, name: indicator.name, seriesIds: shown });
+    if (family && shown.length > 0) cards[family.slug].push({ number: indicator.number, name: indicator.name, timing: indicator.timing, seriesIds: shown });
   }
   return cards;
 }
