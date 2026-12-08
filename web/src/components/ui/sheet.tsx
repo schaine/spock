@@ -1,6 +1,6 @@
 // shadcn/ui Sheet (new-york-v4), built on Radix Dialog and restyled to the
-// design system. Only the bottom side is used: it holds the "i" panel on a
-// phone (spec #71, story 43).
+// design system. The "i" panel uses its bottom side on a phone (spec #71,
+// story 43).
 import { X } from "@phosphor-icons/react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type * as React from "react";
@@ -14,7 +14,20 @@ function SheetTrigger(props: React.ComponentProps<typeof SheetPrimitive.Trigger>
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
 }
 
-function SheetContent({ className, children, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
+const SIDES = {
+  top: "inset-x-0 top-0 max-h-[85vh] rounded-b-lg starting:-translate-y-full",
+  right: "inset-y-0 right-0 w-3/4 sm:max-w-sm rounded-l-lg starting:translate-x-full",
+  bottom: "inset-x-0 bottom-0 max-h-[85vh] rounded-t-lg pb-8 starting:translate-y-full",
+  left: "inset-y-0 left-0 w-3/4 sm:max-w-sm rounded-r-lg starting:-translate-x-full",
+} as const;
+
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: keyof typeof SIDES; showCloseButton?: boolean }) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
@@ -24,17 +37,20 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col gap-4 overflow-y-auto rounded-t-lg bg-card p-6 pb-8 text-foreground shadow-overlay outline-hidden",
-          "transition-transform duration-200 ease-out starting:translate-y-full motion-reduce:transition-none",
+          "fixed z-50 flex flex-col gap-4 overflow-y-auto bg-card p-6 text-foreground shadow-overlay outline-hidden",
+          "transition-transform duration-200 ease-out motion-reduce:transition-none",
+          SIDES[side],
           className,
         )}
         {...props}
       >
         {children}
+        {showCloseButton && (
         <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <X size={20} weight="bold" aria-hidden="true" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>
+        )}
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
   );

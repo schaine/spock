@@ -52,7 +52,7 @@ export function IndicatorInfo({
     return (
       <Sheet>
         <SheetTrigger asChild>{trigger}</SheetTrigger>
-        <SheetContent>
+        <SheetContent side="bottom">
           <SheetTitle>{name}</SheetTitle>
           <SheetDescription asChild>
             <div>

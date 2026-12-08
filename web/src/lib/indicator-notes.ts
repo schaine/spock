@@ -22,11 +22,11 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
   },
   3: {
     measures: "Number or share of jobs employers are trying to fill.",
-    whyItMatters: "If AI lets firms do more with the same staff, openings fall before unemployment rises.",
+    whyItMatters: "If AI lets firms do more with the same staff, openings may fall before unemployment rises.",
   },
   4: {
     measures: "Share of people under 25 who want a job and are looking for one, but have none.",
-    whyItMatters: "AI first takes over the junior, routine tasks young people are hired for.",
+    whyItMatters: "AI may first take over the junior, routine tasks young people are hired for, so they may be hit before everyone else.",
   },
   5: {
     measures: "Number of people in administrative work, customer support, translation and software development.",
@@ -34,18 +34,18 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
   },
   6: {
     measures: "Number of people working in publishing, telecoms, IT services, consulting, legal and accounting.",
-    whyItMatters: "These industries use AI most and adopt it first.",
+    whyItMatters: "These industries use AI most; their figures come monthly or quarterly, faster than those by occupation.",
   },
   7: {
     measures: "Output produced per hour worked.",
-    whyItMatters: "If AI makes workers more productive, this is where the gain shows first.",
+    whyItMatters: "If AI makes workers more productive, this is the first place the gain should appear.",
   },
   8: {
     measures: "Pay per hour worked, employer contributions included, corrected for price rises.",
     whyItMatters: "It shows whether workers share in the productivity gains of AI.",
   },
   9: {
-    measures: "Share of the value produced that goes to workers as pay; the rest goes to profits.",
+    measures: "Share of the value produced that goes to workers as pay; the rest goes to profits and capital.",
     whyItMatters: "If AI replaces work with machines and software, this share falls.",
   },
   10: {
@@ -62,7 +62,7 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
   },
   13: {
     measures: "Share of their income after taxes that households save rather than spend.",
-    whyItMatters: "Households who fear for their jobs save more, before they spend less.",
+    whyItMatters: "Households who fear for their jobs may save more, before they spend less.",
   },
   14: {
     measures: "Monthly surveys of how households see their finances and whether they expect unemployment to rise.",
@@ -78,15 +78,15 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
   },
   17: {
     measures: "Surveys asking banks whether they are making loans harder to get.",
-    whyItMatters: "Banks that see firms or households threatened by AI tighten their lending first.",
+    whyItMatters: "Banks that see firms or households threatened by AI may tighten their lending first.",
   },
   18: {
     measures: "One daily number that sums up stress in stock, bond, money and currency markets.",
-    whyItMatters: "An AI investment boom turning to bust would show here first.",
+    whyItMatters: "If an AI investment boom turned to bust, it would show here first.",
   },
   19: {
     measures: "Share of household loans, such as credit cards and consumer loans, that are paid late.",
-    whyItMatters: "If AI causes job losses, households fall behind on their payments.",
+    whyItMatters: "If AI causes job losses, households may fall behind on their payments.",
   },
   20: {
     measures: "Money the largest cloud and AI companies spend on data centres, servers and chips.",
