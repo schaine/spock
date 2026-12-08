@@ -99,7 +99,9 @@ function DataDashboard() {
               {cards[family.slug].map((indicator) => (
                 <div key={indicator.number} className="col-span-6 min-w-0 max-lg:col-span-12">
                   <IndicatorCard
+                    number={indicator.number}
                     name={indicator.name}
+                    timing={indicator.timing}
                     seriesIds={indicator.seriesIds}
                     regionChoice={regionChoice}
                     period={period}

@@ -16,6 +16,12 @@ import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-da
 
 export const CHART_HEIGHT = 240;
 
+/** The date a Rebased chart sets every Region to 100, as its axis and its "i" panel write it; null when not Rebased. */
+export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string | null {
+  // It reads like the most frequent line's periods, as the tooltip's date does.
+  return rebasedAt ? formatPeriod(rebasedAt, frequencies[0] ?? "monthly") : null;
+}
+
 /** Below this, a chart is too short to read; the card's latest values never take that much room. */
 const MIN_CHART_HEIGHT = 160;
 
@@ -324,7 +330,7 @@ export function IndicatorChart({
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
   // A rebased chart says so there instead of a unit (spec #71, story 29).
-  const axisUnit = rebasedAt ? `Index, ${formatPeriod(rebasedAt, tooltipFrequency)} = 100` : unitWords(unit);
+  const axisUnit = rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : unitWords(unit);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}

@@ -1,10 +1,11 @@
 // One Indicator's Chart card on the Data dashboard (spec #71, stories 15, 17,
 // 19–23, 72 and 73; design-system/components/ChartCard). Each card loads its
 // own data, so "Reload data" reloads this card only.
-import { ArrowsOutSimple, Info } from "@phosphor-icons/react";
+import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
-import { CHART_HEIGHT, IndicatorChart } from "@/components/indicator-chart";
+import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
+import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +17,7 @@ import {
   type RegionChoice,
   type RegionFigures,
 } from "@/lib/indicator-data";
+import type { Timing } from "@/lib/indicator-notes";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
@@ -62,12 +64,16 @@ function RegionTag({ region }: { region: Region }) {
 }
 
 export function IndicatorCard({
+  number,
   name,
+  timing,
   seriesIds,
   regionChoice,
   period,
 }: {
+  number: number;
   name: string;
+  timing: Timing;
   seriesIds: number[];
   regionChoice: RegionChoice;
   period: Period;
@@ -105,8 +111,13 @@ export function IndicatorCard({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
-          {/* The "i" panel (#83) and the large view (#85) come later. */}
-          <IconButton label={`About ${name}`} icon={<Info size={20} weight="bold" aria-hidden="true" />} />
+          <IndicatorInfo
+            number={number}
+            name={name}
+            timing={timing}
+            rebasedOn={figures.data ? rebasedOn(figures.data) : null}
+          />
+          {/* The large view (#85) comes later. */}
           <IconButton label={`Expand ${name}`} icon={<ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />} />
         </div>
       </header>

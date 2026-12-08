@@ -2,14 +2,41 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/components/page";
 import { ExternalLink, PageLink } from "@/components/text-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { CORE_FAMILIES } from "@/lib/core-families";
 import { FRED_NOTICE, FRED_TERMS_URL } from "@/lib/fred";
+import { INDICATOR_NOTES, sourcesAnchor } from "@/lib/indicator-notes";
+import { visitorDatabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/sources")({
   head: () => ({ meta: [{ title: "Sources · Spock" }] }),
+  // The sections must be on the page before the browser scrolls to the one the address names.
+  loader: () => loadIndicators(),
+  staleTime: Number.POSITIVE_INFINITY,
   component: SourcesPage,
 });
 
+interface IndicatorRow {
+  number: number;
+  name: string;
+  core_family: string;
+}
+
+async function loadIndicators(): Promise<IndicatorRow[]> {
+  const { data, error } = await visitorDatabase()
+    .from("indicators")
+    .select("number, name, core_family")
+    .order("number")
+    .overrideTypes<IndicatorRow[], { merge: false }>();
+  // The FRED notice at the top must show whatever happens: without the database, the page shows it alone.
+  if (error) {
+    console.error("Couldn't load the Indicators of the Sources page:", error);
+    return [];
+  }
+  return data;
+}
+
 function SourcesPage() {
+  const indicators = Route.useLoaderData();
   return (
     <Page title="Sources">
       <Card className="mt-8 max-w-3xl max-md:p-5">
@@ -21,6 +48,36 @@ function SourcesPage() {
           </p>
         </CardContent>
       </Card>
+      {/* One section per Indicator, in Core family order, each with its own anchor, so an Indicator's "i" panel
+          links straight to it (spec #71, story 65). Its Series and methods come with issue #84. */}
+      {CORE_FAMILIES.map((family) => (
+        <section key={family.slug} aria-labelledby={`${family.slug}-sources`} className="mt-16 max-w-3xl">
+          <h2 id={`${family.slug}-sources`} className="font-display text-heading-2">
+            {family.name}
+          </h2>
+          <div className="mt-6 flex flex-col gap-6 max-md:gap-4">
+            {indicators
+              .filter((indicator) => indicator.core_family === family.name)
+              .map((indicator) => {
+                const anchor = sourcesAnchor(indicator.name);
+                return (
+                  <Card
+                    key={indicator.number}
+                    id={anchor}
+                    role="region"
+                    aria-labelledby={`${anchor}-title`}
+                    className="scroll-mt-8 max-md:p-5"
+                  >
+                    <h3 id={`${anchor}-title`} className="font-display text-heading-3">
+                      {indicator.name}
+                    </h3>
+                    <p className="text-p-md text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
+                  </Card>
+                );
+              })}
+          </div>
+        </section>
+      ))}
     </Page>
   );
 }
