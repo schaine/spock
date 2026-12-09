@@ -26,7 +26,10 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
 - One collector per Publisher, behind the `Collector` interface in
   `supabase/functions/_shared/collectors/collector.ts`. Storing values, the
   Update log and check status are shared code; a collector only fetches and
-  reads its Publisher's answer.
+  reads its Publisher's answer. One exception: when a Publisher's service
+  gives only its latest period and its own files give the past (BLS's OEWS
+  survey, `bls_oews_history.ts`), the past years are read once from those
+  files, kept beside the collector, and given with the service's answer.
 - Never invent or fill in a value: a period without a value is left out.
 - Keys come from Edge Function secrets (`secret("FRED_API_KEY")`), never from
   the code. An error message must never contain a key or a URL holding one.

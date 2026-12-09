@@ -251,7 +251,7 @@ whether AI is replacing work. Details are in
 
 | Region | Publisher | Publisher code | Frequency | Since | Before 1995? | Free API |
 | --- | --- | --- | --- | --- | --- | --- |
-| United States | BLS (OEWS survey) | OEWS by SOC code, e.g. `43-0000`, `43-4051`, `27-3091`, `15-1252` [U] | Yearly (May reference) [S] | 1997 [S] | No | BLS API, latest year only [V]; files for history (website blocks automated requests, #139) |
+| United States | BLS (OEWS survey) | OEWS by SOC code: `43-0000`, `43-4051`, `27-3091`, `15-1252` [V] | Yearly (May reference from 2003; fourth quarter before) [V] | 1997; 1999 for these four codes [V] | No | BLS API, latest year only [V]; past years from BLS's yearly files, downloaded once by the Owner (#139) |
 | France | Eurostat (Labour Force Survey) | `lfsa_egai2d`, geo `FR`, codes `OC41`, `OC42`, `OC25` [V] | Yearly [V] | 2011 [V] | No | Eurostat API |
 | European Union | Eurostat (Labour Force Survey) | `lfsa_egai2d`, geo `EU27_2020`, same codes [V] | Yearly [V] | 2011 [V] | No (older data uses a different classification [U]) | Eurostat API |
 
@@ -784,8 +784,15 @@ This is where the three Regions differ most.
   `OEUN000000000000043000001` with May 2025 only (17,753,430 people) and "no
   data available" for 2023 and 2024 [V]. The yearly files that hold the
   history are on `www.bls.gov`, which answers "Access Denied" to automated
-  requests, even when the request names its sender [V]. How to get the
-  history is the Owner's choice, in #139.
+  requests, even when the request names its sender [V]. The Owner chose to
+  download the yearly national files once (#139, option A): the four
+  Series start in 1999, the first year BLS used the SOC list; the 1997 and
+  1998 files use an older list with none of the four occupations [V]. BLS
+  moved to the 2010 SOC from May 2010 (mixed lists until May 2011), to the
+  2018 SOC from May 2019 (mixed until May 2020), and used only the 2018 SOC,
+  with a new estimation method, from May 2021 [V]
+  ([BLS OEWS history](https://www.bls.gov/opub/hom/oews/history.htm),
+  [BLS on the 2018 SOC](https://www.bls.gov/oes/soc_2018.htm)).
 - **CPS** (Current Population Survey, the household survey behind the
   unemployment rate): monthly, but BLS publishes employment by detailed
   occupation as yearly averages; monthly occupation detail needs the raw

@@ -3,6 +3,7 @@
 // runs fed with saved Publisher answers, and what a Visitor reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import {
+  BLS_LATEST_YEAR,
   ECB_FULL_HISTORIES,
   EUROSTAT_FULL_HISTORIES,
   FRED_FULL_HISTORIES,
@@ -86,6 +87,7 @@ Deno.test("every Break falls inside its Series' history, with values before and 
       "AI Core Questions.xlsx": "ai_core_questions_2026-12-06.xlsx",
       "National.xlsx": "National_2026-12-06.xlsx",
     },
+    bls: BLS_LATEST_YEAR,
   });
 
   const { data: breaks, error } = await visitor.from("breaks").select("series_id, period");
@@ -93,8 +95,9 @@ Deno.test("every Break falls inside its Series' history, with values before and 
   // The known Breaks of the collected Series: 29 of Eurostat's (ticket #24), 28 of FRED's from the Census
   // Bureau (ticket #65), 32 of FRED's from BEA and the Federal Reserve (ticket #67), and 26 of FRED's
   // from BLS (ticket #69), the Census Bureau's AI question reworded (ticket #29), and the 2005 US
-  // bankruptcy law in US Courts' business filings (ticket #30).
-  assertEquals(breaks.length, 117);
+  // bankruptcy law in US Courts' business filings (ticket #30), and 16 in BLS's employment in AI-exposed
+  // occupations (ticket #32).
+  assertEquals(breaks.length, 133);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
