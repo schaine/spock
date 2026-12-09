@@ -13,7 +13,7 @@ import {
   UNRATE_TO_OCTOBER,
   unrateSeriesId,
   visitor,
-  withoutUsCourtsLines,
+  withoutUsCourtsAndBlsLines,
 } from "./harness.ts";
 
 // 23:30 in Paris on 23 November 2026 (winter time, UTC+1).
@@ -39,7 +39,7 @@ async function updateLog() {
     .is("details->break_id", null)
     .order("id");
   if (error) throw error;
-  return await withoutUsCourtsLines(data);
+  return await withoutUsCourtsAndBlsLines(data);
 }
 
 Deno.test("the first run stores UNRATE's full history and writes one History loaded line", async () => {

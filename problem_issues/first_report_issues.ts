@@ -52,7 +52,7 @@ async function readSwitchedSeries(db: SupabaseClient): Promise<SwitchedSeries[]>
   const { data, error } = await db
     .from("series")
     .select(
-      "id, label, unit, frequency, first_report_at, documents(code, title, link), document_figures(period, value)",
+      "id, label, unit, frequency, first_report_at, documents!entered_from(code, title, link), document_figures(period, value)",
     )
     .not("first_report_at", "is", null)
     .order("id");
