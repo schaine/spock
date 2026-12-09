@@ -31,11 +31,16 @@ test("every Indicator card's i panel has its two lines and its Leading or Laggin
   await openData(page);
   for (const tab of ["Jobs", "Wages & productivity", "Households", "Finance & failures", "AI investment"]) {
     await page.getByRole("tab", { name: tab }).click();
-    const buttons = page.getByRole("tabpanel").getByRole("button", { name: /^About / });
+    const tabPanel = page.getByRole("tabpanel");
+    const buttons = tabPanel.getByRole("button", { name: /^About / });
     await expect(buttons.first()).toBeVisible();
-    for (const button of await buttons.all()) {
-      const name = (await button.getAttribute("aria-label"))!.replace(/^About /, "");
-      await button.click();
+    // A loading card has no "About" button yet: wait for every card, then open each by its name, so a
+    // card that finishes loading cannot shift the list under the test.
+    await expect(tabPanel.getByText(/^Loading /)).toHaveCount(0);
+    const names = (await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!)))
+      .map((label) => label.replace(/^About /, ""));
+    for (const name of names) {
+      await tabPanel.getByRole("button", { name: `About ${name}`, exact: true }).click();
       const panel = page.getByRole("dialog", { name });
       // What it measures, why it matters, then Leading or Lagging: each a sentence.
       const lines = panel.getByRole("paragraph");

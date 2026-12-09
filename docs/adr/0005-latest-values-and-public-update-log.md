@@ -13,5 +13,6 @@ Approved by the Owner, `schaine`, on 2026-11-23, during the grill on the daily d
 - Hard to undo: the versions Spock did not keep cannot be recovered later. From the day collection starts, though, the Update log keeps each Revision's old and new value.
 - A Flag already raised stays in the record with its date and the values it was based on, even if a later Revision would no longer trigger it. It is never quietly deleted.
 - A value the Publisher stops giving is kept, not deleted, and the Update log says once that the Publisher no longer gives it. Approved by the Owner on 2026-11-28 (ticket #17).
+- Exception, proposed on 2026-12-09 (ticket #32) for the Owner to approve in its pull request: a Series whose Publisher gives only its latest period (BLS's data service for the yearly OEWS survey) writes no such line. BLS drops last year's value every year without withdrawing it; the line would mislead. The value is kept all the same.
 
 Note of 2026-12-06: a "Flag" is now called an **Unusual value** (`GLOSSARY.md`, ADR 0007). This record keeps the word used at the time.

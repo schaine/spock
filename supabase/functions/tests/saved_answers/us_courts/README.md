@@ -10,7 +10,7 @@ Files and pages of US Courts' table F-2 (business and nonbusiness bankruptcy cas
   (`www.uscourts.gov/data-news/data-tables/<year>/<month>/<day>/bankruptcy-filings/f-2-three-months`) and downloaded
   with `curl`, no key needed. Up to June 2016 they are in the old Excel format (.xls), then in the current one
   (.xlsx). Unless a test says otherwise, the harness gives these files for every night, so the Series loads its real
-  history in every test; tests about other Series leave its Update log lines out (`withoutUsCourtsLines`).
+  history in every test; tests about other Series leave its Update log lines out (`withoutUsCourtsAndBlsLines`).
 - `pages/f-2-three-months_2026-09-30.html` and `pages/f-2-three-months_2004-12-31.html`: the real pages of the
   quarters to 30 September 2026 (a PDF document and an Excel file) and to 31 December 2004 (a PDF document only),
   downloaded the same day and trimmed to their title and their download links (about 225 KB of menus and footer

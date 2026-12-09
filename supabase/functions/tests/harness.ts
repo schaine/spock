@@ -39,13 +39,14 @@ export async function resetCollectedData(): Promise<void> {
 }
 
 /**
- * Leaves out the lines of US Courts' bankruptcy Series. Each of its files
- * holds one quarter, so US Courts cannot answer "no values" the way other
- * Publishers do: by default it gives its real files every night (see
- * `runNightAt`), and the Series' lines have their own tests (us_courts_test.ts).
+ * Leaves out the lines of US Courts' bankruptcy Series and of BLS's
+ * occupations. Neither Publisher can answer "no values" the way the others
+ * do (each US Courts file holds one quarter; BLS always has a latest year),
+ * so by default both give their real answers every night (see `runNightAt`),
+ * and their Series' lines have their own tests (us_courts_test.ts, bls_test.ts).
  */
-export async function withoutUsCourtsLines<T extends { series_id: number | null }>(lines: T[]): Promise<T[]> {
-  const { data, error } = await visitor.from("series").select("id").eq("publisher_code", "US_COURTS");
+export async function withoutUsCourtsAndBlsLines<T extends { series_id: number | null }>(lines: T[]): Promise<T[]> {
+  const { data, error } = await visitor.from("series").select("id").in("publisher_code", ["US_COURTS", "BLS"]);
   if (error) throw error;
   const ids = new Set(data.map((s) => s.id as number));
   return lines.filter((line) => line.series_id === null || !ids.has(line.series_id));
@@ -213,6 +214,22 @@ const NO_SEC_VALUES = '{"units":{"USD":[]}}';
 /** The contact email the tests store as the SEC_CONTACT_EMAIL setting. */
 export const TEST_SEC_CONTACT = "owner.contact@example.org";
 
+/**
+ * BLS's answer of 9 December 2026 for each OEWS Series (see
+ * `saved_answers/bls/README.md`), by BLS's Series id: May 2025 only.
+ */
+export const BLS_LATEST_YEAR: Record<string, string> = Object.fromEntries(
+  [...Deno.readDirSync(new URL("./saved_answers/bls/", import.meta.url))]
+    .filter((f) => f.name.startsWith("OEUN"))
+    .map((f) => [f.name.split("_")[0], f.name]),
+);
+
+/** The key the tests store as the BLS_API_KEY setting. */
+export const TEST_BLS_KEY = "testblskeytestblskeytestblskey12";
+
+/** BLS's answer when the request carries no valid key and the keyless daily allowance is used up. */
+export const BLS_REFUSED = "refused_2026-12-09.json";
+
 /** One request a Publisher received, its headers, and when, in milliseconds since the run started. */
 export interface PublisherRequest {
   url: URL;
@@ -220,7 +237,7 @@ export interface PublisherRequest {
   headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census" | "us_courts";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census" | "us_courts" | "bls";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
@@ -330,10 +347,13 @@ async function answerFor(
  * it gives tonight (see `saved_answers/census/README.md`); `usCourts` maps
  * a path at US Courts (`sites/default/files/...` for a file,
  * `data-news/data-tables/...` for a quarter's page) to the saved answer it
- * gives tonight. A Series they leave out gets an answer with no values,
- * except US Courts' bankruptcy Series: each of its files holds one quarter,
- * so by default US Courts gives its real files (see
- * `saved_answers/us_courts/README.md`) and no page of a later quarter.
+ * gives tonight; `bls` maps BLS's Series id to the answer BLS gives tonight.
+ * A Series they leave out gets an answer with no values, except US Courts'
+ * bankruptcy Series: each of its files holds one quarter, so by default US
+ * Courts gives its real files (see `saved_answers/us_courts/README.md`) and
+ * no page of a later quarter; and BLS's occupations: BLS always has a latest
+ * year, so by default it gives its answers of 9 December 2026 (see
+ * `saved_answers/bls/README.md`).
  */
 export async function runNightAt(
   isoMoment: string,
@@ -345,12 +365,18 @@ export async function runNightAt(
     ameco?: Record<string, SavedAnswer>;
     census?: Record<string, SavedAnswer>;
     usCourts?: Record<string, SavedAnswer>;
+    bls?: Record<string, SavedAnswer>;
   },
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
-   * `withoutSecContact`: the SEC_CONTACT_EMAIL setting is.
+   * `withoutSecContact`: the SEC_CONTACT_EMAIL setting is;
+   * `withoutBlsKey`: the BLS_API_KEY setting is.
    */
-  { withoutFredKey = false, withoutSecContact = false }: { withoutFredKey?: boolean; withoutSecContact?: boolean } = {},
+  { withoutFredKey = false, withoutSecContact = false, withoutBlsKey = false }: {
+    withoutFredKey?: boolean;
+    withoutSecContact?: boolean;
+    withoutBlsKey?: boolean;
+  } = {},
 ): Promise<{ requests: PublisherRequest[] }> {
   const requests: PublisherRequest[] = [];
   let clock = 0;
@@ -393,6 +419,16 @@ export async function runNightAt(
       const answer = saved.usCourts?.[path] ?? usCourtsDefault(path);
       return await answerFor("us_courts", answer, requestUrl);
     }
+    if (requestUrl.hostname === "api.bls.gov") {
+      record();
+      const asked = await request.json();
+      if (asked.registrationkey !== TEST_BLS_KEY) return await answerFor("bls", BLS_REFUSED, requestUrl);
+      const [seriesId] = asked.seriesid;
+      // BLS always has a latest year, so by default it gives its real answer.
+      const answer = saved.bls?.[seriesId] ?? BLS_LATEST_YEAR[seriesId];
+      if (answer === undefined) throw new Error(`No saved BLS answer for ${seriesId}`);
+      return await answerFor("bls", answer, requestUrl);
+    }
     if (requestUrl.hostname === "data-api.ecb.europa.eu") {
       record();
       const answer = saved.ecb?.[ecbAnswerNameOf(requestUrl)];
@@ -417,6 +453,8 @@ export async function runNightAt(
         ? TEST_FRED_KEY
         : name === "SEC_CONTACT_EMAIL" && !withoutSecContact
         ? TEST_SEC_CONTACT
+        : name === "BLS_API_KEY" && !withoutBlsKey
+        ? TEST_BLS_KEY
         : undefined,
     clock: () => clock,
     wait: (ms) => {
