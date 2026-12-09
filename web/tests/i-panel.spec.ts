@@ -31,17 +31,19 @@ test("every Indicator card's i panel has its two lines and its Leading or Laggin
   await openData(page);
   for (const tab of ["Jobs", "Wages & productivity", "Households", "Finance & failures", "AI investment"]) {
     await page.getByRole("tab", { name: tab }).click();
-    const tabPanel = page.getByRole("tabpanel");
-    const buttons = tabPanel.getByRole("button", { name: /^About / });
-    await expect(buttons.first()).toBeVisible();
-    // A loading card has no "About" button yet: wait for every card, then open each by its name, so a
-    // card that finishes loading cannot shift the list under the test.
-    await expect(tabPanel.getByText(/^Loading /)).toHaveCount(0);
-    const names = (await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!)))
-      .map((label) => label.replace(/^About /, ""));
+    await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+    const tabpanel = page.getByRole("tabpanel");
+    // A card shows its About button only once its data has loaded. Wait for every card, so the
+    // list of names below is the whole tab, not just the cards that happened to be ready.
+    await expect(tabpanel.getByRole("region").first()).toBeVisible();
+    await expect(tabpanel.getByText(/^Loading /)).toHaveCount(0);
+    const buttons = tabpanel.getByRole("button", { name: /^About / });
+    await expect(buttons).toHaveCount(await tabpanel.getByRole("region").count());
+    const names = await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")!.replace(/^About /, "")));
     for (const name of names) {
-      await tabPanel.getByRole("button", { name: `About ${name}`, exact: true }).click();
-      const panel = page.getByRole("dialog", { name });
+      // Opened from the card with that name, and it must be the only panel open.
+      const panel = await openPanel(page, name);
+      await expect(page.getByRole("dialog")).toHaveAccessibleName(name);
       // What it measures, why it matters, then Leading or Lagging: each a sentence.
       const lines = panel.getByRole("paragraph");
       await expect(lines.nth(0)).toHaveText(/\w.*\.$/);
