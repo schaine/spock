@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CORE_FAMILIES } from "@/lib/core-families";
 import { FRED_NOTICE, FRED_TERMS_URL } from "@/lib/fred";
 import { INDICATOR_NOTES, sourcesAnchor } from "@/lib/indicator-notes";
+import { NY_FED_SCE_INDICATOR, NY_FED_SCE_NOTICE, NY_FED_SCE_URL, NY_FED_TERMS_URL } from "@/lib/ny-fed";
 import { visitorDatabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/sources")({
@@ -72,6 +73,16 @@ function SourcesPage() {
                       {indicator.name}
                     </h3>
                     <p className="text-p-md text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
+                    {/* The New York Fed's terms require its credit wherever its survey's figures are shown (issue #31). */}
+                    {indicator.number === NY_FED_SCE_INDICATOR && (
+                      <>
+                        <p className="mt-4 text-p-md">{NY_FED_SCE_NOTICE}</p>
+                        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
+                          <ExternalLink href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
+                          <ExternalLink href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
+                        </p>
+                      </>
+                    )}
                   </Card>
                 );
               })}
