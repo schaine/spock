@@ -117,6 +117,7 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 - Bars: 26 px wide in groups, 3 px top radius, 4 px between bars of a group.
 - **Bars always start at zero.** A bar's length is its value, so cutting the axis exaggerates differences. Lines may start elsewhere to show movement, as long as the y-axis is labelled.
 - **Words on the chart name what to notice, never what it means**: the highlighted value ("Peak · Apr 2020") and the Historical episodes, in `label-2`. Interpretation belongs in an Insight.
+- **Major Breaks** (a change of method in a Series; spec #71, stories 32 to 35): a 10 px tick rising from the time axis at the Break's date, in its Region's line style (US solid black, FR solid grey, EU black dashed 4/2, since the line's 5/4 dash leaves one dash on so short a tick). It fades with its line under Hover highlight. Pointing at it (computer) or tapping it (phone) opens a small pop-over: "Method change" in `label-1` 600, then "FR · Jan 2021" in `label-2` `muted-foreground`, then the one-line explanation. The word "Break" never appears on screen. Minor Breaks never appear on charts, only in the Update log. Each tick is a button with a 24 px target, so it can be tapped and reached by keyboard.
 - Latest point: a 4 px dot in the line's colour; its real value appears in the Region tag above the chart (ADR 0008), not on the chart.
 
 ## Signals dashboard layout

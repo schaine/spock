@@ -24,6 +24,13 @@ export interface LinePoint {
   value: number | null;
 }
 
+/** A major Break of the Series drawn (spec #71, stories 32 and 33): its first period measured the new way. */
+export interface Break {
+  period: Date;
+  /** One line, in plain words, read by Visitors. */
+  explanation: string;
+}
+
 export interface RegionFigures {
   region: Region;
   unit: string;
@@ -42,6 +49,8 @@ export interface RegionFigures {
   latestOnChart: number | null;
   /** The value one year before the latest one, if the Publisher gave it. */
   yearBefore: number | null;
+  /** Major Breaks in the period shown; minor ones never reach charts (spec #71, story 35). */
+  breaks: Break[];
 }
 
 export interface IndicatorFigures {
@@ -237,9 +246,23 @@ export async function loadIndicatorFigures(
   return { frequencies, start, end: today, regions, rebasedAt: rebasing?.at ?? null };
 }
 
+/** A Series' major Breaks from `from` on. */
+async function loadMajorBreaks(seriesId: number, from: Date): Promise<Break[]> {
+  const rows = await visitorDatabase()
+    .from("breaks")
+    .select("period, explanation")
+    .eq("series_id", seriesId)
+    .eq("importance", "major")
+    .gte("period", from.toISOString().slice(0, 10))
+    .order("period")
+    .overrideTypes<{ period: string; explanation: string }[], { merge: false }>();
+  if (rows.error) throw rows.error;
+  return rows.data.map((b) => ({ period: toDate(b.period), explanation: b.explanation }));
+}
+
 async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise<RegionFigures> {
   // The value a year before the first one shown, so the change is known even for a short history.
-  const own = await loadValues(s.id, addMonths(start, -12));
+  const [own, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start)]);
   const latest = own.at(-1);
   return {
     region,
@@ -254,5 +277,6 @@ async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise
     latest: latest ? { period: latest.date, value: latest.value } : null,
     latestOnChart: latest?.value ?? null,
     yearBefore: valueAYearBefore(own, s.frequency),
+    breaks,
   };
 }
