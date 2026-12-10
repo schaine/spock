@@ -28,73 +28,73 @@ Each Watched relationship card shows its question, a "Linked to [X] Indicators" 
 
 ### The Status grid
 
-5. As a Visitor, I want the grid titled "What's open now?", so that I know what it answers.
-6. As a Visitor, I want "Checked [date]" under the title, giving the day the checks last ran, so that I know how fresh the statuses are.
-7. As a Visitor, I want one row per Watched relationship, named by its question and grouped under its section's title in the page's order, so that the grid reads like the page below it.
-8. As a Visitor, I want one column per Region (US · FR · EU), always all three, so that I compare Regions at a glance whatever Region the charts show.
-9. As a Visitor, I want a cell with an Open Divergence to say "Divergence detected" and "since [month year]", so that I know what is Open and how long it has been.
-10. As a Visitor, I want a cell with an Open Pattern to say "Pattern detected", "since [month year]" and its Breadth as a visual level, so that I see how many of its Indicators point the same way.
-11. As a Visitor, I want each Open item marked with its kind's colour as well as its words, so that kinds stand apart without colour being the only clue.
-12. As a Visitor, I want a cell with nothing Open to say "Nothing detected", so that I can tell a calm result from a missing check.
-13. As a Visitor, I want a cell that cannot be checked to say "Too little history to check yet", "Not checked: missing data" or "Not checked yet", so that I never read a missing check as calm.
-14. As a Visitor, I want an item to stay in the grid exactly as long as it is Open, and leave the day it ends, so that "now" means "Open today".
-15. As a Visitor, I want W8's row to be one cell across the three columns, naming the pair of Regions with an Open Divergence ("US against FR"), so that a comparison between Regions is shown as one.
-16. As a Visitor, I want W9's row to be one cell across the three columns, labelled "Worldwide", so that I understand its figures are not split by Region.
-17. As a Visitor, I want to tap a cell to choose that Region for the charts and scroll to that Watched relationship's card, so that I go from the summary to the chart in one move.
-18. As a Visitor on a phone, I want the three Region columns to stay, each cell showing its marker and a short word ("Divergence", "Pattern 3/4", "—", "n/a"), so that the grid fits a 375 px screen.
-19. As a Visitor on a phone, I want to tap a cell to see its full words, so that the short words never hide anything.
-20. As a Visitor, I want the grid to show no Unusual values, so that it stays about Watched relationships; Unusual values are on the Data dashboard.
+1. As a Visitor, I want the grid titled "What's open now?", so that I know what it answers.
+2. As a Visitor, I want "Checked [date]" under the title, giving the day the checks last ran, so that I know how fresh the statuses are.
+3. As a Visitor, I want one row per Watched relationship, named by its question and grouped under its section's title in the page's order, so that the grid reads like the page below it.
+4. As a Visitor, I want one column per Region (US · FR · EU), always all three, so that I compare Regions at a glance whatever Region the charts show.
+5. As a Visitor, I want a cell with an Open Divergence to say "Divergence detected" and "since [month year]", so that I know what is Open and how long it has been.
+6. As a Visitor, I want a cell with an Open Pattern to say "Pattern detected", "since [month year]" and its Breadth as a visual level, so that I see how many of its Indicators point the same way.
+7. As a Visitor, I want each Open item marked with its kind's colour as well as its words, so that kinds stand apart without colour being the only clue.
+8. As a Visitor, I want a cell with nothing Open to say "Nothing detected", so that I can tell a calm result from a missing check.
+9. As a Visitor, I want a cell that cannot be checked to say "Too little history to check yet", "Not checked: missing data" or "Not checked yet", so that I never read a missing check as calm.
+10. As a Visitor, I want an item to stay in the grid exactly as long as it is Open, and leave the day it ends, so that "now" means "Open today".
+11. As a Visitor, I want W8's row to be one cell across the three columns, naming the pair of Regions with an Open Divergence ("US against FR"), so that a comparison between Regions is shown as one.
+12. As a Visitor, I want W9's row to be one cell across the three columns, labelled "Worldwide", so that I understand its figures are not split by Region.
+13. As a Visitor, I want to tap a cell to choose that Region for the charts and scroll to that Watched relationship's card, so that I go from the summary to the chart in one move.
+14. As a Visitor on a phone, I want the three Region columns to stay, each cell showing its marker and a short word ("Divergence", "Pattern 3/4", "—", "n/a"), so that the grid fits a 375 px screen.
+15. As a Visitor on a phone, I want to tap a cell to see its full words, so that the short words never hide anything.
+16. As a Visitor, I want the grid to show no Unusual values, so that it stays about Watched relationships; Unusual values are on the Data dashboard.
 
 ### Over time: Region and period
 
-21. As a Visitor, I want the Region and period choices on the line of the "Over time" heading, under the Status grid, so that they clearly change the charts and not the grid.
-22. As a Visitor, I want to choose US, FR or EU for every chart on the page at once, so that all cards always show the same Region.
-23. As a Visitor, I want no "All regions" choice on this page, so that each card stays readable; the grid already compares Regions.
-24. As a Visitor, I want to choose 5Y, 10Y, 30Y or Max for every chart at once, so that I can look back to the Internet wave.
-25. As a Visitor, I want the "Over time" row to stay at the top of the screen while I scroll the charts, so that I always know which Region and period I am reading.
-26. As a Visitor, I want my Region and period kept in the page address, so that a link I share opens what I saw.
-27. As a Visitor on a phone, I want the choices under the "Over time" heading, so that they fit.
+1. As a Visitor, I want the Region and period choices on the line of the "Over time" heading, under the Status grid, so that they clearly change the charts and not the grid.
+2. As a Visitor, I want to choose US, FR or EU for every chart on the page at once, so that all cards always show the same Region.
+3. As a Visitor, I want no "All regions" choice on this page, so that each card stays readable; the grid already compares Regions.
+4. As a Visitor, I want to choose 5Y, 10Y, 30Y or Max for every chart at once, so that I can look back to the Internet wave.
+5. As a Visitor, I want the "Over time" row to stay at the top of the screen while I scroll the charts, so that I always know which Region and period I am reading.
+6. As a Visitor, I want my Region and period kept in the page address, so that a link I share opens what I saw.
+7. As a Visitor on a phone, I want the choices under the "Over time" heading, so that they fit.
 
 ### Sections
 
-28. As a Visitor, I want the four sections in the order of an AI shock, from early signs to late consequences, so that the page tells the story in order.
-29. As a Visitor, I want each section to open with its number, its question and a one-line summary of what it checks, so that I know what the cards below answer.
-30. As a Visitor, I want the summaries to stay the same whatever is Open, so that live status lives only on the cards and in the grid.
+1. As a Visitor, I want the four sections in the order of an AI shock, from early signs to late consequences, so that the page tells the story in order.
+2. As a Visitor, I want each section to open with its number, its question and a one-line summary of what it checks, so that I know what the cards below answer.
+3. As a Visitor, I want the summaries to stay the same whatever is Open, so that live status lives only on the cards and in the grid.
 
 ### A Watched relationship card
 
-31. As a Visitor, I want each card titled by its Watched relationship's question, so that I read a plain-language question, not a code.
-32. As a Visitor, I want a "Linked to [X] Indicators" link with a caret under the question, so that I see how many Indicators the card compares.
-33. As a Visitor, I want that link to open a list of the Indicators by name, each opening the Data dashboard on that Indicator's card with the same Region and period, so that I can explore any one of them.
-34. As a Visitor, I want exactly one status on every card: a Detection banner, or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet", so that a card is never silent.
-35. As a Visitor, I want a card to show only its own Divergence or Pattern, never the Unusual values of its Indicators, so that each card has one finding.
-36. As a Visitor, I want one chart per card for the chosen Region, with no Measure switch, so that each Watched relationship is drawn the one way that shows its question.
-37. As a Visitor, I want W8's chart to always compare the three Regions, so that its question ("where first?") can be read.
-38. As a Visitor, I want W9's card to carry a "Worldwide" tag and the same chart whatever Region I choose, so that I am not misled into thinking it is per Region.
-39. As a Visitor, I want a card for a Region with no data to keep its place and height and say "No data for FR", so that the page does not jump and the gap is labelled.
-40. As a Visitor, I want W1's card to span the full width, so that the headline relationship stands out.
-41. As a Visitor, I want the Historical episodes shaded on every chart that reaches back far enough, so that I can compare today with the past.
-42. As a Visitor, I want each card to keep one height while loading, failed or loaded, and a failed card to offer "Reload data", so that the page stays steady.
+1. As a Visitor, I want each card titled by its Watched relationship's question, so that I read a plain-language question, not a code.
+2. As a Visitor, I want a "Linked to [X] Indicators" link with a caret under the question, so that I see how many Indicators the card compares.
+3. As a Visitor, I want that link to open a list of the Indicators by name, each opening the Data dashboard on that Indicator's card with the same Region and period, so that I can explore any one of them.
+4. As a Visitor, I want exactly one status on every card: a Detection banner, or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet", so that a card is never silent.
+5. As a Visitor, I want a card to show only its own Divergence or Pattern, never the Unusual values of its Indicators, so that each card has one finding.
+6. As a Visitor, I want one chart per card for the chosen Region, with no Measure switch, so that each Watched relationship is drawn the one way that shows its question.
+7. As a Visitor, I want W8's chart to always compare the three Regions, so that its question ("where first?") can be read.
+8. As a Visitor, I want W9's card to carry a "Worldwide" tag and the same chart whatever Region I choose, so that I am not misled into thinking it is per Region.
+9. As a Visitor, I want a card for a Region with no data to keep its place and height and say "No data for FR", so that the page does not jump and the gap is labelled.
+10. As a Visitor, I want W1's card to span the full width, so that the headline relationship stands out.
+11. As a Visitor, I want the Historical episodes shaded on every chart that reaches back far enough, so that I can compare today with the past.
+12. As a Visitor, I want each card to keep one height while loading, failed or loaded, and a failed card to offer "Reload data", so that the page stays steady.
 
 ### Banners and sentences
 
-43. As a Visitor, I want an Open Divergence or Pattern shown as a banner saying only "Divergence detected" or "Pattern detected", above the chart, so that it takes little room.
-44. As a Visitor, I want a Pattern's banner to show its Breadth as a visual level, so that I see "3 of 4" at a glance.
-45. As a Visitor, I want each banner marked with its kind's colour and never red, orange or yellow, so that it informs without alarming.
-46. As a Visitor, I want to tap a banner to open its factual sentence in a box on a computer and a sheet from the bottom on a phone, so that the card never changes height.
-47. As a Visitor, I want the box to show the opening date, and where they apply "Found on [date], from today's figures" and "No longer met after the Revision of [date]", so that I know the finding's history.
-48. As a Visitor, I want the chart to stay the same whether or not a banner shows, so that the banner never marks the chart.
-49. As a Visitor using a keyboard, I want to open and close the sentence with the keyboard, so that I am not left out.
+1. As a Visitor, I want an Open Divergence or Pattern shown as a banner saying only "Divergence detected" or "Pattern detected", above the chart, so that it takes little room.
+2. As a Visitor, I want a Pattern's banner to show its Breadth as a visual level, so that I see "3 of 4" at a glance.
+3. As a Visitor, I want each banner marked with its kind's colour and never red, orange or yellow, so that it informs without alarming.
+4. As a Visitor, I want to tap a banner to open its factual sentence in a box on a computer and a sheet from the bottom on a phone, so that the card never changes height.
+5. As a Visitor, I want the box to show the opening date, and where they apply "Found on [date], from today's figures" and "No longer met after the Revision of [date]", so that I know the finding's history.
+6. As a Visitor, I want the chart to stay the same whether or not a banner shows, so that the banner never marks the chart.
+7. As a Visitor using a keyboard, I want to open and close the sentence with the keyboard, so that I am not left out.
 
 ### The Past
 
-50. As a Visitor, I want a card's "i" panel to list each ended Divergence or Pattern of that Watched relationship in the chosen Region, with its opening and end dates and its sentence, so that the record stays public after the banner goes.
-51. As a Visitor, I want an ended one's sentence to end with "Ended in [period], after two releases back in its Usual range.", so that I know why it ended.
+1. As a Visitor, I want a card's "i" panel to list each ended Divergence or Pattern of that Watched relationship in the chosen Region, with its opening and end dates and its sentence, so that the record stays public after the banner goes.
+2. As a Visitor, I want an ended one's sentence to end with "Ended in [period], after two releases back in its Usual range.", so that I know why it ended.
 
 ### The Owner
 
-52. As the Owner, I want to propose and approve the three kind colours in the pull request that builds the banner, so that the palette changes only with my approval.
-53. As the Owner, I want the screen to show only Spock's real figures and findings, so that the public page is never made up.
+1. As the Owner, I want to propose and approve the three kind colours in the pull request that builds the banner, so that the palette changes only with my approval.
+2. As the Owner, I want the screen to show only Spock's real figures and findings, so that the public page is never made up.
 
 ## Implementation Decisions
 
