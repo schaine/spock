@@ -55,11 +55,11 @@ await rewrite(source, SAVED, otherSheetsEmptied);
 const variants: Record<string, Record<string, Edit>> = {
   // The file before the release of November 2026's survey.
   "other/frbny-sce-data_without_november_2026.xlsx": { [UNEMPLOYMENT]: withoutRows((n) => n === 166) },
-  // The title, the source and the measure, no month: the answer for a test about another Series.
+  // The credit line, the title and the column name, no month: the answer for a test about another Series.
   "other/frbny-sce-data_no_months.xlsx": { [UNEMPLOYMENT]: withoutRows((n) => n >= 5) },
-  // The measure renamed as another one would be: the median, not the mean. Its
+  // The column renamed as another figure would be: the median, not the mean. Its
   // name is a shared text, kept once for the whole workbook.
-  "other/frbny-sce-data_measure_renamed.xlsx": {
+  "other/frbny-sce-data_column_renamed.xlsx": {
     "xl/sharedStrings.xml": replacing(
       ">Mean probability that the U.S. unemployment rate will be higher one year from now<",
       ">Median probability that the U.S. unemployment rate will be higher one year from now<",

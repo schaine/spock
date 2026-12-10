@@ -21,12 +21,12 @@ XML as text, so all it does not touch stays as the New York Fed wrote it.
 - `other/frbny-sce-data_without_november_2026.xlsx`: November 2026's row left
   out, standing for the file before that month's release. The New York Fed
   keeps no earlier version of the file online.
-- `other/frbny-sce-data_no_months.xlsx`: the source line, the title and the
-  measure's name, no month. The harness gives it for tests about other
+- `other/frbny-sce-data_no_months.xlsx`: the credit line, the title and the
+  column's name, no month. The harness gives it for tests about other
   Series, so this Series stays quiet.
-- `other/frbny-sce-data_measure_renamed.xlsx`: the measure named "Median
+- `other/frbny-sce-data_column_renamed.xlsx`: the column named "Median
   probability..." instead of "Mean probability...", standing for the New York
-  Fed giving another measure in the sheet.
+  Fed giving another figure in the sheet.
 - `other/frbny-sce-data_text_for_a_value.xlsx`: October 2026's value replaced
   by the text "n/a". No file of 10 December 2026 holds a text in place of a
   value; this stands for one that would.

@@ -516,6 +516,9 @@ the starter list, labelled as such. The OECD's US confidence index on FRED
     or Federal Reserve logo, seal or trademark.
   - **Changed figures** (Spock's Rebased or 12-month views) must be labelled
     as Spock's, never attributed to the New York Fed.
+  - **No liability:** the data come "as is"; users are solely responsible
+    for their use of it and agree to indemnify and hold the New York Fed
+    harmless from any claim arising from it.
   - The License may change, and the New York Fed may stop publishing the
     data at any time.
 

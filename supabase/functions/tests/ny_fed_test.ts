@@ -114,8 +114,8 @@ async function assertRefused(answer: SavedAnswer, whatChanged: string) {
   assertEquals(await sentences(), []);
 }
 
-Deno.test("a file whose column names another measure is refused, never read as the same one", async () => {
-  await assertRefused("other/frbny-sce-data_measure_renamed.xlsx", '"Median probability');
+Deno.test("a file whose column is named differently is refused, never read as the same figure", async () => {
+  await assertRefused("other/frbny-sce-data_column_renamed.xlsx", '"Median probability');
 });
 
 Deno.test("a text in place of a value is refused, never read as a number or left out", async () => {
