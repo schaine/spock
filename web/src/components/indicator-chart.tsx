@@ -8,6 +8,7 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
+import { BreakTicks, type TimeAxis } from "@/components/break-ticks";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatNumberIn, formatPeriod, formatValue, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -183,6 +184,14 @@ export function IndicatorChart({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // Where the chart drew its time axis, so the Break ticks sit on it (issue #82).
+  const [axis, setAxis] = useState<{ left: number; width: number; bottom: number } | null>(null);
+  const timeAxis = useMemo<TimeAxis | null>(() => {
+    if (!axis) return null;
+    // The time scale is linear in time, from the chart's start to its end.
+    const span = end.getTime() - start.getTime();
+    return { x: (date) => axis.left + ((date.getTime() - start.getTime()) / span) * axis.width, bottom: axis.bottom };
+  }, [axis, start, end]);
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   // The date in the tooltip reads like the most frequent line's periods, the ones it can land on.
   const tooltipFrequency = figures.frequencies[0] ?? "monthly";
@@ -336,7 +345,7 @@ export function IndicatorChart({
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
       <div
         ref={frame}
-        className="min-h-0 min-w-0 flex-1"
+        className="relative min-h-0 min-w-0 flex-1"
         onPointerMove={followPointer}
         onPointerLeave={(e) => e.pointerType === "mouse" && settleOn(null)}
       >
@@ -358,7 +367,17 @@ export function IndicatorChart({
         onFocusGroupChange={(points) => {
           pointsAtDate.current = points;
         }}
+        onRender={({ scene }) => {
+          const { x, width, y, height: plotHeight } = scene.chart;
+          const next = { left: x, width, bottom: y + plotHeight };
+          setAxis((previous) =>
+            previous && previous.left === next.left && previous.width === next.width && previous.bottom === next.bottom
+              ? previous
+              : next,
+          );
+        }}
       />
+      {timeAxis && <BreakTicks regions={regions} axis={timeAxis} focusRegion={focusRegion} />}
       </div>
     </div>
   );

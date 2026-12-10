@@ -183,9 +183,27 @@ const FAILING_SERIES = {
 /** The day France's business failures last brought a new value, as a Visitor reads it. */
 export const FAILING_NOT_UPDATED_SINCE = "15 Oct 2026";
 
+/**
+ * Breaks on the unemployment rate (issue #82), each in the 10 years shown by default: in France a major one,
+ * which charts show, and a minor one, which they never show; in the EU a minor one only.
+ */
+export const BREAKS = {
+  major: {
+    region: "FR",
+    period: "2021-01-01",
+    explanation: "The survey follows new EU rules from this month, which changed how people are counted as unemployed",
+  },
+  minor: { region: "FR", period: "2023-01-01", explanation: "Eurostat marks a break in the series here" },
+  minorOnly: { region: "EU", period: "2021-01-01", explanation: "Eurostat marks a break in the series here" },
+} as const;
+
+/** The major Break's date, as a Visitor reads it. */
+export const MAJOR_BREAK_DATE = "Jan 2021";
+
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
 export default async function loadTestDatabase(): Promise<() => Promise<void>> {
   let restoreStatuses: { id: number; status: string }[] = [];
+  let addedBreaks: number[] = [];
   const sql = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
   try {
     for (const { code, options, values } of OTHER_SERIES) {
@@ -240,6 +258,18 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       await sql`insert into public.series_checks (series_id, last_checked_at, last_success_at, last_new_value_at)
         values (${id}, ${checked}, ${checked}, ${checked})`;
     }
+
+    for (const [kind, { region, period, explanation }] of Object.entries(BREAKS)) {
+      const importance = kind === "major" ? "major" : "minor";
+      const { publisher_series_code, geo } = UNEMPLOYMENT_SERIES[region];
+      const [{ id }] = await sql<{ id: number }[]>`
+        insert into public.breaks (series_id, period, importance, explanation)
+        select id, ${period}, ${importance}, ${explanation} from public.series
+        where indicator_number = 1 and region_code = ${region} and name is null
+          and publisher_series_code = ${publisher_series_code} and publisher_options ->> 'geo' = ${geo}
+        returning id`;
+      addedBreaks.push(id);
+    }
   } finally {
     await sql.end();
   }
@@ -247,6 +277,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     const restore = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
     try {
       for (const { id, status } of restoreStatuses) await restore`update public.series set status = ${status} where id = ${id}`;
+      if (addedBreaks.length > 0) await restore`delete from public.breaks where id in ${restore(addedBreaks)}`;
     } finally {
       await restore.end();
     }
