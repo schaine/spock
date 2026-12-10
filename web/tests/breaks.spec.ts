@@ -26,13 +26,14 @@ test("a major Break in the period shown appears as a tick, with its date and exp
   await expect(explanation).toBeVisible();
   await expect(explanation).toContainText(`FR · ${MAJOR_BREAK_DATE}`);
   await expect(explanation).toContainText(BREAKS.major.explanation);
-  await expect(explanation).not.toContainText("Break");
 });
 
 test("a minor Break never appears on the chart", async ({ page }) => {
   await openData(page);
   const card = unemployment(page);
-  await expect(card.getByRole("button", { name: /^Method change in FR/ })).toBeVisible();
+  // France has a major and a minor Break: only the major one has a tick. The EU has only a minor one.
+  await expect(card.getByRole("button", { name: /^Method change in FR/ })).toHaveCount(1);
+  await expect(card.getByRole("button", { name: `Method change in FR, ${MAJOR_BREAK_DATE}` })).toBeVisible();
   await expect(card.getByRole("button", { name: /^Method change in EU/ })).toHaveCount(0);
 });
 

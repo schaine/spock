@@ -184,8 +184,8 @@ const FAILING_SERIES = {
 export const FAILING_NOT_UPDATED_SINCE = "15 Oct 2026";
 
 /**
- * Breaks on the unemployment rate (issue #82), each in the 10 years shown by default: a major one in France,
- * which charts show, and a minor one in the EU, which they never show.
+ * Breaks on the unemployment rate (issue #82), each in the 10 years shown by default: in France a major one,
+ * which charts show, and a minor one, which they never show; in the EU a minor one only.
  */
 export const BREAKS = {
   major: {
@@ -193,7 +193,8 @@ export const BREAKS = {
     period: "2021-01-01",
     explanation: "The survey follows new EU rules from this month, which changed how people are counted as unemployed",
   },
-  minor: { region: "EU", period: "2021-01-01", explanation: "Eurostat marks a break in the series here" },
+  minor: { region: "FR", period: "2023-01-01", explanation: "Eurostat marks a break in the series here" },
+  minorOnly: { region: "EU", period: "2021-01-01", explanation: "Eurostat marks a break in the series here" },
 } as const;
 
 /** The major Break's date, as a Visitor reads it. */
@@ -258,7 +259,8 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         values (${id}, ${checked}, ${checked}, ${checked})`;
     }
 
-    for (const [importance, { region, period, explanation }] of Object.entries(BREAKS)) {
+    for (const [kind, { region, period, explanation }] of Object.entries(BREAKS)) {
+      const importance = kind === "major" ? "major" : "minor";
       const { publisher_series_code, geo } = UNEMPLOYMENT_SERIES[region];
       const [{ id }] = await sql<{ id: number }[]>`
         insert into public.breaks (series_id, period, importance, explanation)

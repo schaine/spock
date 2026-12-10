@@ -21,7 +21,7 @@ export interface TimeAxis {
 /** The tick's height above the axis line: short, so it never reaches into the lines. */
 const TICK_LENGTH = 10;
 /** The tap target around the tick (24 px, the smallest WCAG 2.2 allows). */
-const TARGET = 24;
+const TAP_TARGET = 24;
 /** Ticks closer than this are moved apart, so two Regions' Breaks on one date stay apart. */
 const MIN_GAP = 6;
 
@@ -90,10 +90,10 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
             faded && "opacity-20 duration-250 ease-out",
           )}
           style={{
-            left: tick.x - TARGET / 2,
-            top: bottom - TICK_LENGTH - (TARGET - TICK_LENGTH) / 2,
-            width: TARGET,
-            height: TARGET,
+            left: tick.x - TAP_TARGET / 2,
+            top: bottom - TICK_LENGTH - (TAP_TARGET - TICK_LENGTH) / 2,
+            width: TAP_TARGET,
+            height: TAP_TARGET,
           }}
           onPointerEnter={(e) => {
             if (e.pointerType !== "mouse") return;
@@ -131,10 +131,11 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
 
 /** The tick in its Region's line style: US solid black, FR solid grey, EU dashed black (data-visualisation.md). */
 function TickMark({ region }: { region: Region }) {
-  const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
-  const top = (TARGET - TICK_LENGTH) / 2;
+  // EU's line is black, as the chart draws it: its silver token is too faint for a line.
+  const stroke = { US: "var(--color-series-us)", FR: "var(--color-series-fr)", EU: "var(--color-black)" }[region];
+  const top = (TAP_TARGET - TICK_LENGTH) / 2;
   return (
-    <svg aria-hidden="true" width="4" height={TARGET} viewBox={`0 0 4 ${TARGET}`}>
+    <svg aria-hidden="true" width="4" height={TAP_TARGET} viewBox={`0 0 4 ${TAP_TARGET}`}>
       <line
         x1="2"
         y1={top}
