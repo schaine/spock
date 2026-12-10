@@ -29,8 +29,11 @@ export interface RegionFigures {
   unit: string;
   decimals: number;
   frequency: Frequency;
-  /** The last successful check of the Series, if any; for "Not updated since…" (#81), no longer shown on its own. */
-  checkedAt: Date | null;
+  /**
+   * When the Series' last new value arrived, while it is failing for more than a week or late (the rule
+   * of spec #15, worked out by the collection); null while it is up to date (spec #71, story 38).
+   */
+  notUpdatedSince: Date | null;
   /** The line the chart draws: real values, or rebased to 100 when the chart is (`rebasedAt`). */
   points: LinePoint[];
   /** The latest value, always real (spec #71, story 23). */
@@ -59,7 +62,7 @@ interface SeriesRow {
   unit: string;
   decimals: number;
   frequency: Frequency;
-  series_checks: { last_success_at: string | null } | null;
+  series_checks: { not_updated_since: string | null } | null;
 }
 
 /** The first day of this month, `years` years ago (10Y on 5 Dec 2026 starts on 1 Dec 2016). */
@@ -206,7 +209,7 @@ export async function loadIndicatorFigures(
   const today = new Date();
   const series = await visitorDatabase()
     .from("series")
-    .select("id, region_code, unit, decimals, frequency, series_checks(last_success_at)")
+    .select("id, region_code, unit, decimals, frequency, series_checks(not_updated_since)")
     .in("id", seriesIds)
     .overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
@@ -243,7 +246,7 @@ async function regionFigures(region: Region, s: SeriesRow, start: Date): Promise
     unit: s.unit,
     decimals: s.decimals,
     frequency: s.frequency,
-    checkedAt: s.series_checks?.last_success_at ? new Date(s.series_checks.last_success_at) : null,
+    notUpdatedSince: s.series_checks?.not_updated_since ? new Date(s.series_checks.not_updated_since) : null,
     points: withGaps(
       own.filter((v) => v.date >= start),
       s.frequency,

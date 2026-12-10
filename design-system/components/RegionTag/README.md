@@ -10,6 +10,7 @@ A chip naming a Region, with a small sample of its chart mark, so the tags doubl
 - Above a bar chart, the sample is a swatch `size-2.5 rounded-[3px]` in `series-us` (black), `series-fr` (grey) or `series-eu` (silver), the bars' colours.
 
 - Off / hidden: `bg-transparent text-muted-foreground shadow-[inset_0_0_0_1px_var(--color-hairline)]`, no swatch.
+- No data (Chart card, All regions): the hidden style, reading "No data for FR" (spec #71, story 36).
 - With a count, like the inspiration's referrer chips: the count in `text-muted-foreground` in brackets.
 - On a Chart card, with the latest value (ADR 0008): after the Region, its latest real figure in `font-medium` and its period in `text-muted-foreground`, separated by a middle dot: "US 4.1% · Oct 2026". The chip grows to fit; on a narrow card the tags wrap to a second line.
 

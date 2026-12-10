@@ -86,6 +86,7 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
  * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
  * - Labour productivity per hour, quarterly to Q3 2026, starting at a different date in each Region (PRODUCTIVITY_STARTS).
+ * - Real compensation per hour in the United States, quarterly to Q3 2026 (REAL_PAY_LATEST_US).
  * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
  *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
  */
@@ -95,6 +96,9 @@ function risingValues(last: string, monthsApart: number, first: number, step: nu
   for (const [period] of flatValues("2014-01-01", last, monthsApart, 0)) values.set(period, first + step * values.size);
   return values;
 }
+
+/** The United States' latest real compensation per hour, Q3 2026 (an index, 2017 = 100). */
+export const REAL_PAY_LATEST_US = "112.4";
 
 /** The United States' latest total employment, Oct 2026, in thousand people. */
 export const TOTAL_EMPLOYMENT_LATEST_US = "165,300";
@@ -124,6 +128,7 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     options: { geo: "EU27_2020", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
     values: flatValues(PRODUCTIVITY_STARTS.EU, "2026-07-01", 3, 103.8),
   },
+  { code: "COMPRNFB", options: {}, values: flatValues("2014-01-01", "2026-07-01", 3, 112.4) },
   { code: "PAYEMS", options: {}, values: risingValues("2026-10-01", 1, 150_000, 100) },
   {
     code: "namq_10_pe",
@@ -157,11 +162,30 @@ const AI_USE_VALUES: Record<"US" | "FR" | "EU", Map<string, number>> = {
 /** The United States' latest share of firms using AI, as a Visitor reads it. */
 export const AI_USE_LATEST_US = "24.6 percent of firms";
 
-/** An Indicator whose Series are all "coming soon" while the tests run: data-centre construction spending. */
-export const COMING_SOON_INDICATOR = 23;
+/** An Indicator whose Series are all "coming soon" while the tests run: output of the information and communication industry. */
+export const COMING_SOON_INDICATOR = 24;
+
+/** Real compensation per hour: its French and EU Series are "coming soon" while the tests run (issue #81). */
+const REAL_PAY_PER_HOUR = 8;
+
+/**
+ * France's business failures (the quarterly Series the card draws): its checks have failed every night since
+ * 27 Nov 2026, 8 days before TODAY, and its last new value came on 15 Oct 2026 (issue #81).
+ */
+const FAILING_SERIES = {
+  code: "sts_rb_q",
+  options: { geo: "FR", unit: "I21", s_adj: "SCA", nace_r2: "B-S_X_O_S94", indic_bt: "BKRT" },
+  lastNewValueAt: "2026-10-15T21:30:00Z",
+  failingSince: "2026-11-27T22:30:00Z",
+  lastCheckedAt: "2026-12-04T22:30:00Z",
+};
+
+/** The day France's business failures last brought a new value, as a Visitor reads it. */
+export const FAILING_NOT_UPDATED_SINCE = "15 Oct 2026";
 
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
 export default async function loadTestDatabase(): Promise<() => Promise<void>> {
+  let restoreStatuses: { id: number; status: string }[] = [];
   const sql = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
   try {
     for (const { code, options, values } of OTHER_SERIES) {
@@ -172,7 +196,24 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         [...values].map(([period, value]) => ({ series_id: id, period, value, is_new: false })),
       )}`;
     }
-    await sql`update public.series set status = 'coming_soon' where indicator_number = ${COMING_SOON_INDICATOR}`;
+    // Kept to be put back after the tests, whatever each Series' status is in this database.
+    const statuses = await sql<{ id: number; status: string }[]>`
+      select id, status from public.series
+      where indicator_number = ${COMING_SOON_INDICATOR}
+        or (indicator_number = ${REAL_PAY_PER_HOUR} and region_code in ('FR', 'EU'))`;
+    await sql`update public.series set status = 'coming_soon' where id in ${sql(statuses.map((s) => s.id))}`;
+    restoreStatuses = statuses;
+
+    const [failing] = await sql<{ id: number }[]>`
+      select id from public.series
+      where publisher_series_code = ${FAILING_SERIES.code} and publisher_options = ${sql.json(FAILING_SERIES.options)}`;
+    await sql`delete from public.series_checks where series_id = ${failing.id}`;
+    // As the collection leaves it after more than a week of failed nights (spec #15).
+    await sql`insert into public.series_checks
+      (series_id, last_checked_at, last_success_at, last_new_value_at, consecutive_failed_nights, failing_since,
+       problem, problem_since, not_updated_since)
+      values (${failing.id}, ${FAILING_SERIES.lastCheckedAt}, ${FAILING_SERIES.lastNewValueAt}, ${FAILING_SERIES.lastNewValueAt},
+        8, ${FAILING_SERIES.failingSince}, 'failing', ${FAILING_SERIES.failingSince}, ${FAILING_SERIES.lastNewValueAt})`;
 
     for (const [region, values] of Object.entries(AI_USE_VALUES)) {
       const [{ id }] = await sql<{ id: number }[]>`
@@ -205,8 +246,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
   return async () => {
     const restore = postgres(setting("SUPABASE_DB_URL"), { onnotice: () => {} });
     try {
-      // Its only Series is active in every other database (20261206180000_census_data_centre_construction.sql).
-      await restore`update public.series set status = 'active' where indicator_number = ${COMING_SOON_INDICATOR}`;
+      for (const { id, status } of restoreStatuses) await restore`update public.series set status = ${status} where id = ${id}`;
     } finally {
       await restore.end();
     }
