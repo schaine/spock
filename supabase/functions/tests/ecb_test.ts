@@ -237,3 +237,100 @@ Deno.test("financial stress quiet for a week is not late; quiet for 13 days, it 
   await runNightAt("2027-04-07T21:30:00Z", before);
   assertEquals((await checkOf(US_STRESS)).problem, "late");
 });
+
+const STRESS_ANSWERS = ["US", "FR", "U2"].map((region) => `CISS.D.${region}.Z0Z.4F.EC.SS_CIN.IDX`);
+
+/**
+ * The ECB's answer of 10 December 2026 for a financial stress Series: its
+ * saved answer of 30 November up to 1 November, then the days the ECB gave
+ * again, corrected, and the new ones, as saved in `2026-12-10/`. With `only`,
+ * just those days are taken from the later answer.
+ */
+async function tenDecember(name: string, only?: string[]): Promise<SavedAnswer> {
+  const read = (file: string) =>
+    Deno.readTextFile(new URL(`./saved_answers/ecb/${file}`, import.meta.url)).then((t) => t.trimEnd().split("\n"));
+  const earlier = await read(ECB_FULL_HISTORIES[name]);
+  const later = (await read(`2026-12-10/${name}.csv`)).slice(1);
+  const periodOf = (line: string) => line.split(",")[8];
+  const given = new Map(later.map((line) => [periodOf(line), line]));
+  const lines = only
+    ? earlier.map((line) => (only.includes(periodOf(line)) ? given.get(periodOf(line))! : line))
+    : [earlier[0], ...earlier.slice(1).filter((line) => periodOf(line) < "2026-11-02"), ...later];
+  return { body: lines.join("\n") + "\n" };
+}
+
+Deno.test("the ECB correcting days of financial stress it gives again writes one Revision line for the ECB, with the count, the largest change and every change", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
+  const before = await lastLineId();
+  const answers: Record<string, SavedAnswer> = { ...ECB_FULL_HISTORIES };
+  for (const name of STRESS_ANSWERS) answers[name] = await tenDecember(name);
+
+  await runNightAt(night("12-10"), { fred: {}, ecb: answers });
+
+  const series = await ecbSeries();
+  const ciss = STRESS_ANSWERS.map((answer) => series.find((s) => s.answer === answer)!.id);
+  const revisions = (await linesAfter(before)).filter((l) => l.kind === "revision");
+  // Counted from the two saved answers: 18 corrections for the United
+  // States, 3 for France and 5 for the member states using the euro that
+  // show at the index's 4 decimals; 3 and 13 more change only further
+  // decimals. The largest is the United States on 25 November.
+  assertEquals(revisions.map((l) => l.sentence), [
+    "26 Revisions from ECB, 2 November 2026 to 25 November 2026; largest change: " +
+    "Financial stress index, United States, 25 November 2026: 0.0100 index (0 to 1) → 0.0216 index (0 to 1)",
+  ]);
+  const [line] = revisions;
+  assertEquals(line.series_id, null);
+  assertEquals(line.series_ids, ciss);
+  assertEquals(line.details.count, 26);
+  assertEquals(line.details.largest, {
+    series_id: ciss[0],
+    period: "2026-11-25",
+    old_value: 0.010021279089799977,
+    new_value: 0.021558754761737443,
+  });
+  const changes: { series_id: number; old_value: number; new_value: number }[] = line.details.changes;
+  assertEquals(ciss.map((id) => changes.filter((c) => c.series_id === id).length), [18, 3, 5]);
+  // Every change shows: no line reads the same value twice.
+  assert(changes.every((c) => c.old_value.toFixed(4) !== c.new_value.toFixed(4)));
+});
+
+Deno.test("a correction that shows only past the index's 4 decimals is not a Revision, but the corrected value is stored", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
+  const before = await lastLineId();
+  const france = STRESS_ANSWERS[1];
+
+  // On 10 December the ECB gave 18 November as 0.09643138151305101, not
+  // 0.09642489702486148: 0.0964 either way.
+  await runNightAt(night("12-10"), {
+    fred: {},
+    ecb: { ...ECB_FULL_HISTORIES, [france]: await tenDecember(france, ["2026-11-18"]) },
+  });
+
+  assertEquals((await linesAfter(before)).filter((l) => l.kind === "revision"), []);
+  const id = (await ecbSeries()).find((s) => s.answer === france)!.id;
+  const { data } = await visitor.from("series_values").select("value").eq("series_id", id).eq("period", "2026-11-18")
+    .single();
+  assertEquals(data!.value, 0.09643138151305101);
+});
+
+Deno.test("a single correction of financial stress is one Revision line for the ECB, with its old and new value", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
+  const before = await lastLineId();
+  const france = STRESS_ANSWERS[1];
+
+  await runNightAt(night("12-10"), {
+    fred: {},
+    ecb: { ...ECB_FULL_HISTORIES, [france]: await tenDecember(france, ["2026-11-25"]) },
+  });
+
+  const revisions = (await linesAfter(before)).filter((l) => l.kind === "revision");
+  assertEquals(revisions.map((l) => [l.series_id, l.sentence]), [[
+    null,
+    // 0.14433147642125194 on 30 November, 0.1448028444506259 on 10 December.
+    "Revision from ECB: Financial stress index, France, 25 November 2026: 0.1443 index (0 to 1) → 0.1448 index (0 to 1)",
+  ]]);
+  assertEquals(revisions[0].details.count, 1);
+});
