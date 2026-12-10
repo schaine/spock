@@ -5,6 +5,7 @@ import type { Collector } from "./collector.ts";
 import { ecbCollector } from "./ecb.ts";
 import { eurostatCollector } from "./eurostat.ts";
 import { fredCollector } from "./fred.ts";
+import { nyFedCollector } from "./ny_fed.ts";
 import { secCollector } from "./sec.ts";
 import { usCourtsCollector } from "./us_courts.ts";
 
@@ -18,4 +19,5 @@ export const collectors: Record<string, Collector> = {
   CENSUS: censusCollector,
   US_COURTS: usCourtsCollector,
   BLS: blsCollector,
+  NY_FED: nyFedCollector,
 };

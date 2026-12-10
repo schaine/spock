@@ -25,6 +25,7 @@ The previews in this system are plain HTML renderings for reference. Build the r
 - **Sources live on the Sources page,** not under charts: cards carry no "Source", "Computed by Spock" or "Data coverage" line (spec #71, grill decision). The Sources page says where each Series comes from, which values Spock computes, and what coverage is missing.
 - **Missing data is labelled, not hidden:** "No data for FR" on the card; the reason on the Sources page.
 - **FRED attribution** sits at the top of the Sources page, with a link to FRED's terms of use and to Spock's Terms page: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." No page has a footer or a FRED line at the bottom (Owner, 2026-12-01).
+- **Other Publishers' required credits** sit in their Indicator's section of the Sources page, word for word, with links to the Publisher's page and terms: the New York Fed's credit and disclaimer in "Consumer confidence and unemployment fears" (issue #31).
 - Interpretation belongs only in an Insight, written by the Owner.
 
 ## Visual foundations

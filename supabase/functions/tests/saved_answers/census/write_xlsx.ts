@@ -1,7 +1,7 @@
-// Writes edited copies of the Census Bureau's Excel files, for the scripts
-// that make the test files (make_variants.ts, make_btos_variants.ts). Edits
-// a sheet's XML as text, so everything the edit does not touch stays exactly
-// as the Census Bureau wrote it.
+// Writes edited copies of Publishers' Excel files, for the scripts that make
+// the test files (make_variants.ts, make_btos_variants.ts, and the New York
+// Fed's ../ny_fed/make_variants.ts). Edits a sheet's XML as text, so
+// everything the edit does not touch stays exactly as the Publisher wrote it.
 import { unzip } from "../../../_shared/collectors/xlsx.ts";
 
 export const ROW = /<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g;

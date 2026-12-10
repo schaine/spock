@@ -84,7 +84,7 @@ Deno.test("a Visitor sees the 26 Indicators with their Core family and whether t
   assertEquals(data[18].timing, "lagging", "Household loan arrears lag");
 });
 
-Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series, the Census Bureau's construction file and AI-use survey, US Courts' bankruptcy files and BLS's AI-exposed occupations are collected; every other Series reads coming soon, with its wave", async () => {
+Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series, the Census Bureau's construction file and AI-use survey, US Courts' bankruptcy files, BLS's AI-exposed occupations and the New York Fed's unemployment expectations are collected; every other Series reads coming soon, with its wave", async () => {
   const series = await listedSeries();
 
   const fred = series.filter((s) => s.publisher_code === "FRED");
@@ -98,13 +98,14 @@ Deno.test("every FRED, Eurostat, ECB, SEC and AMECO Series, the Census Bureau's 
   // data-centre construction (the Census Bureau's file privsatime.xlsx) in census_test.ts,
   // firms using AI (the Census Bureau's survey, BTOS) in census_btos_test.ts,
   // business bankruptcies (US Courts' table F-2) in us_courts_test.ts,
-  // employment in AI-exposed occupations (BLS's OEWS survey) in bls_test.ts.
+  // employment in AI-exposed occupations (BLS's OEWS survey) in bls_test.ts,
+  // US unemployment expectations (the New York Fed's survey) in ny_fed_test.ts.
   const collected = (s: { publisher_code: string; publisher_series_code: string }) =>
-    ["EUROSTAT", "ECB", "SEC", "AMECO", "US_COURTS", "BLS"].includes(s.publisher_code) ||
+    ["EUROSTAT", "ECB", "SEC", "AMECO", "US_COURTS", "BLS", "NY_FED"].includes(s.publisher_code) ||
     ["privsatime.xlsx", "BTOS"].includes(s.publisher_series_code);
   assert(
     others.every((s) => (s.status === "active") === collected(s)),
-    "Only FRED, Eurostat, the ECB, the SEC, AMECO, the Census Bureau's construction file and AI-use survey, US Courts and BLS are collected so far",
+    "Only FRED, Eurostat, the ECB, the SEC, AMECO, the Census Bureau's construction file and AI-use survey, US Courts, BLS and the New York Fed are collected so far",
   );
 
   // Waves (spec #15, stories 43 and 44): easiest Publishers first.
