@@ -353,7 +353,7 @@ export function IndicatorChart({
             ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
             : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
         )}
-        ariaLabel={`${name}, ${regions.map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaLabel={`${name}, ${regions.filter((r) => r.points.some((p) => p.value !== null)).map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
         ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
         onFocusGroupChange={(points) => {
           pointsAtDate.current = points;

@@ -1,5 +1,5 @@
 // One Indicator's Chart card on the Data dashboard (spec #71, stories 15, 17,
-// 19–23, 72 and 73; design-system/components/ChartCard). Each card loads its
+// 19–23, 36–38, 72 and 73; design-system/components/ChartCard). Each card loads its
 // own data, so "Reload data" reloads this card only.
 import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,9 @@ import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatChange, formatNumberIn, formatPeriod, type Frequency, unitWords } from "@/lib/format";
 import {
+  type IndicatorFigures,
   loadIndicatorFigures,
+  REGIONS,
   type Period,
   type Region,
   type RegionChoice,
@@ -50,6 +52,17 @@ function LineSample({ region }: { region: Region }) {
         strokeDasharray={region === "EU" ? "5 4" : undefined}
       />
     </svg>
+  );
+}
+
+/** A Region with no data, as its tag says it with All regions: the hidden Region tag, with no line sample (spec #71, story 36). */
+function NoDataTag({ region }: { region: Region }) {
+  return (
+    <li className="flex min-w-0 flex-col items-start">
+      <span className="inline-flex h-7 w-fit items-center rounded-full px-3 text-[15px] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--color-hairline)]">
+        No data for {region}
+      </span>
+    </li>
   );
 }
 
@@ -116,6 +129,9 @@ export function IndicatorCard({
             name={name}
             timing={timing}
             rebasedOn={figures.data ? rebasedOn(figures.data) : null}
+            notUpdated={(figures.data?.regions ?? []).flatMap((r) =>
+              r.latest && r.notUpdatedSince ? [{ region: r.region, since: r.notUpdatedSince }] : [],
+            )}
           />
           {/* The large view (#85) comes later. */}
           <IconButton label={`Expand ${name}`} icon={<ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />} />
@@ -129,8 +145,8 @@ export function IndicatorCard({
             Reload data
           </Cta>
         </div>
-      ) : figures.data.regions.length === 0 ? (
-        // Only a single Region can have no Series: All regions shows a card only when one has data.
+      ) : regionChoice !== "All regions" && !hasData(figures.data) ? (
+        // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37).
         <div className="flex flex-1 items-center justify-center rounded-md text-center">
           <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
         </div>
@@ -138,13 +154,12 @@ export function IndicatorCard({
         <>
           {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
           <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
-            {figures.data.regions.map((r) =>
-              regionChoice === "All regions" ? (
-                <LatestValue key={r.region} regionFigures={r} />
-              ) : (
-                <LargeLatestValue key={r.region} regionFigures={r} />
-              ),
-            )}
+            {regionChoice === "All regions"
+              ? REGIONS.map((region) => {
+                  const r = figures.data.regions.find((f) => f.region === region);
+                  return r?.latest ? <LatestValue key={region} regionFigures={r} /> : <NoDataTag key={region} region={region} />;
+                })
+              : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
           </ul>
           <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
         </>
@@ -152,6 +167,9 @@ export function IndicatorCard({
     </Card>
   );
 }
+
+/** Whether any Region shown has a value: a Region whose Series has none yet has no data either. */
+const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.latest !== null);
 
 function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
   return (

@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { TODAY } from "./test-database";
 
 // Every Core family tab and Indicator card of the Data dashboard (issue #78),
-// read from the test database, where data-centre construction spending is
-// still "coming soon".
+// read from the test database, where the output of the information and
+// communication industry is still "coming soon".
 
 const TABS = [
   {
@@ -56,7 +56,7 @@ const TABS = [
     cards: [
       "Business investment in IT equipment and software",
       "Share of firms using AI",
-      "Output of the information and communication industry",
+      "Data-centre construction spending",
     ],
   },
 ];
@@ -94,7 +94,7 @@ for (const { tab, title, address, cards } of TABS) {
 test("an Indicator whose Series are all coming soon has no card", async ({ page }) => {
   await openData(page, "/data?tab=ai-investment");
   await expect(cardTitles(page)).toHaveCount(3);
-  await expect(page.getByRole("region", { name: "Data-centre construction spending" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Output of the information and communication industry" })).toHaveCount(0);
 });
 
 test("the number of unemployed people is not shown, only the unemployment rate", async ({ page }) => {

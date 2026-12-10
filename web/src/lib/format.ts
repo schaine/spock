@@ -59,3 +59,15 @@ export function formatChange(latest: number, yearBefore: number, unit: string, d
   const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
   return `${sign}${shown}${suffix} (1Y)`;
 }
+
+/** A moment as the day it was in Paris, where Spock's nightly checks run: "22 Nov 2026". */
+export function formatDay(moment: Date): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(moment);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return `${part("day")} ${MONTHS[part("month") - 1]} ${part("year")}`;
+}

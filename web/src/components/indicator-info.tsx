@@ -1,12 +1,14 @@
 // The "i" panel of an Indicator card (spec #71, stories 40 to 43 and 65; issue
 // #83): what the Indicator measures, why it matters for AI, Leading or Lagging,
-// what rebasing means when the chart is Rebased, and a link to its section of
-// the Sources page. A pop-over on a computer, a sheet from the bottom on a phone.
+// what rebasing means when the chart is Rebased, which Regions are not updated
+// (issue #81), and a link to its section of the Sources page. A pop-over on a computer, a sheet from the bottom on a phone.
 import { Info } from "@phosphor-icons/react";
 import { useId, useSyncExternalStore } from "react";
 import { PageLink } from "@/components/text-link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { formatDay } from "@/lib/format";
+import type { Region } from "@/lib/indicator-data";
 import { INDICATOR_NOTES, sourcesAnchor, TIMING_MEANING, type Timing } from "@/lib/indicator-notes";
 
 // Under Tailwind's `md` breakpoint, as the rest of the card's phone layout.
@@ -28,18 +30,23 @@ function useIsPhone(): boolean {
 const TRIGGER =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-export function IndicatorInfo({
-  number,
-  name,
-  timing,
-  rebasedOn,
-}: {
+/** A Region shown on the card whose Series is failing for more than a week or late, and when its last new value came. */
+export interface NotUpdated {
+  region: Region;
+  since: Date;
+}
+
+interface PanelProps {
   number: number;
   name: string;
   timing: Timing;
   /** The date the chart sets every Region to 100 ("Jan 2017"), or null when it is not Rebased. */
   rebasedOn: string | null;
-}) {
+  notUpdated: NotUpdated[];
+}
+
+export function IndicatorInfo(props: PanelProps) {
+  const { name } = props;
   const isPhone = useIsPhone();
   const titleId = useId();
   const trigger = (
@@ -56,7 +63,7 @@ export function IndicatorInfo({
           <SheetTitle>{name}</SheetTitle>
           <SheetDescription asChild>
             <div>
-              <PanelBody number={number} name={name} timing={timing} rebasedOn={rebasedOn} />
+              <PanelBody {...props} />
             </div>
           </SheetDescription>
         </SheetContent>
@@ -70,13 +77,13 @@ export function IndicatorInfo({
         <h4 id={titleId} className="font-display text-heading-3">
           {name}
         </h4>
-        <PanelBody number={number} name={name} timing={timing} rebasedOn={rebasedOn} />
+        <PanelBody {...props} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function PanelBody({ number, name, timing, rebasedOn }: { number: number; name: string; timing: Timing; rebasedOn: string | null }) {
+function PanelBody({ number, name, timing, rebasedOn, notUpdated }: PanelProps) {
   const note = INDICATOR_NOTES[number];
   const { label, meaning } = TIMING_MEANING[timing];
   return (
@@ -101,6 +108,15 @@ function PanelBody({ number, name, timing, rebasedOn }: { number: number; name: 
           </span>
         </p>
       )}
+      {/* Here rather than on the card, so the card stays calm (Owner, 2026-12-10); Regions sharing a date share a line. */}
+      {notUpdatedLines(notUpdated).map(({ day, regions }) => (
+        <p key={day}>
+          <span className="font-medium">Not updated since {day}.</span>{" "}
+          <span className="text-muted-foreground">
+            Spock has had no new value for {regions} since that day.
+          </span>
+        </p>
+      ))}
       <p className="text-label-2">
         <PageLink to="/sources" hash={sourcesAnchor(name)}>
           Sources for {name}
@@ -108,4 +124,17 @@ function PanelBody({ number, name, timing, rebasedOn }: { number: number; name: 
       </p>
     </div>
   );
+}
+
+/** One line per day, naming its Regions in the card's order: "FR and EU". */
+function notUpdatedLines(notUpdated: NotUpdated[]): { day: string; regions: string }[] {
+  const byDay = new Map<string, Region[]>();
+  for (const { region, since } of notUpdated) {
+    const day = formatDay(since);
+    byDay.set(day, [...(byDay.get(day) ?? []), region]);
+  }
+  return [...byDay].map(([day, regions]) => ({
+    day,
+    regions: regions.length > 1 ? `${regions.slice(0, -1).join(", ")} and ${regions.at(-1)}` : regions[0],
+  }));
 }
