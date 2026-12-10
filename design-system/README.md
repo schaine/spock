@@ -30,9 +30,11 @@ The previews in this system are plain HTML renderings for reference. Build the r
 
 ## Visual foundations
 
-**Colour.** Cool and almost colourless. The neutrals follow the Owner's reference dashboard step for step in lightness, but share the cyan's hue (195°), so the accent belongs to the palette instead of fighting it. A cool off-white page (`light-grey`, #F2F7F7 from the Figma brand page) holds near-white cards (`paper`); the greys do the rest: `soft-grey` for row pills and segmented tracks, `chip` for filter chips and Region tags, `hairline` for outlines, `silver` for light chart fills, `grey` for muted text, `dark-grey` and `black` (#121717) for ink. `tertiary` (#17E5E5) is the only hue in the interface and is spent sparingly: the one value a chart puts forward, a live marker. It is a **fill only** (1.5:1 on paper): cyan text, links and the focus ring use `tertiary-ink` (#0B7A7A, 5.1:1).
+**Colour.** Cool and almost colourless. The neutrals follow the Owner's reference dashboard step for step in lightness, but share the cyan's hue (195°), so the accent belongs to the palette instead of fighting it. A cool off-white page (`light-grey`, #F2F7F7 from the Figma brand page) holds near-white cards (`paper`); the greys do the rest: `soft-grey` for row pills and segmented tracks, `chip` for filter chips and Region tags, `hairline` for outlines, `silver` for light chart fills, `grey` for muted text, `dark-grey` and `black` (#121717) for ink. `tertiary` (#17E5E5) is the only hue in the interface, apart from the three kind colours below, and is spent sparingly: the one value a chart puts forward, a live marker. It is a **fill only** (1.5:1 on paper): cyan text, links and the focus ring use `tertiary-ink` (#0B7A7A, 5.1:1).
 
-Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or detection banners; form errors stay black and factual. Light theme only for the first build.
+Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, `danger-subtle`, `danger-foreground`) for destructive actions only; `warning` (#DE9866), a fill that always carries `warning-foreground` (black) text, since white on it is 2.4:1. Neither appears in charts or detection banners; form errors stay black and factual.
+
+Three **kind colours** mark the kind of a detection: one for Unusual value, one for Divergence, one for Pattern (Owner, 2026-12-10, grill #60). Calm, of the same lightness, none red, orange or yellow; used only as a small marker on the Detection banner and in the Status grid, never in charts and never as the only clue, since the words always name the kind. Not chosen yet: the ticket that builds the banner proposes them in `tokens.json` and `code/app.css` for the Owner to approve in its pull request. Light theme only for the first build.
 
 **Type.** Newsreader (display) speaks for the numbers and the questions, like a financial paper; Urbanist (UI) runs the interface and stays out of the way. Newsreader tracks −2%, Urbanist −1%. Headings and labels sit at line-height 1; prose at 1.35. Metric values always use Newsreader 600 (`metric-0`, `metric-1`, `metric-2`).
 
@@ -40,7 +42,7 @@ Two semantic colours, never decoration: `danger` (#CA2347, with `danger-hover`, 
 
 **Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
 
-**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard, on the line of the "Data" title, at the right (under the title on a phone; Owner, 2026-12-06).
+**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard, on the line of the "Data" title, at the right (under the title on a phone; Owner, 2026-12-06). On the Signals dashboard they sit the same way on the line of the "Over time" heading, under the Status grid, so they do not seem to filter it (ADR 0009).
 
 **Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls (the five Core family tabs too, scrolling sideways on a phone); filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px (inside the option in a track that scrolls).
 
@@ -56,8 +58,9 @@ Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phos
 | --- | --- | --- |
 | Chart card | `Card` | Data display |
 | Metric tile | `Card` | Data display |
-| Watched relationship panel | `Card` + `Collapsible` | Data display |
+| Watched relationship panel | `Card` + `DropdownMenu` | Data display |
 | Detection banner (folder `FlagBanner`) | custom | Data display |
+| Status grid | custom | Data display |
 | Region tag | `Badge` / `Toggle` (chip) | Data display |
 | Ranked list | custom | Data display |
 | Data-coverage notice | custom inline | Data display |

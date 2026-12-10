@@ -6,7 +6,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled just above the plot in `label-2`, `muted-foreground`, so a peak never runs into the name.
-3. **Watched relationship charts overlay two or more Indicators** on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
+3. **Watched relationship charts overlay two or more Indicators** (until the brainstorms of the Divergence and Pattern chart tickets decide, Owner 2026-12-10) on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
 4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
@@ -122,7 +122,14 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 
 ## Signals dashboard layout
 
-Four sections, following an AI shock from early signs to late consequences. Each opens with a Section header (number, question, one-line summary).
+From top to bottom (ADR 0009, grill #60):
+
+1. The "Signals" title.
+2. The **Status grid** ("What's open now?"), all three Regions (see Status grid).
+3. An **"Over time"** heading with the Region (US · FR · EU, United States by default, no All regions) and period (5Y · 10Y · 30Y · Max, 10Y by default) choices on its line, at the right (under it on a phone). The row stays pinned at the top of the screen while the charts scroll; both choices are kept in the page address.
+4. Four sections, following an AI shock from early signs to late consequences. Each opens with a Section header (number, question, one-line summary). The summary says what the section checks and never changes; what is Open shows on the cards and in the Status grid.
+
+Each card shows one chart for the chosen Region, with no Measure switch (see Watched relationship panel).
 
 | Section | Question | Watched relationships | Cards |
 | --- | --- | --- | --- |

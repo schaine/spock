@@ -86,6 +86,10 @@ _Avoid_: Period, era, precedent
 A notice that one Indicator is moving unusually compared with its own history, or breaks a rule the Owner wrote for it. An Unusual value opens on a date and ends on a later one, and stays on record, dated, after it ends. Each carries a plain factual sentence, never an interpretation.
 _Avoid_: Flag, outlier, anomaly, alert, alarm, warning
 
+**Open**:
+Said of an Unusual value, a Divergence or a Pattern between the date it opens and the date it ends.
+_Avoid_: Active, live, ongoing, triggered
+
 **Usual range**:
 The values an Indicator took in 90% of its own history, leaving out its highest 5% and its lowest 5%. An Unusual value opens when the Indicator leaves its Usual range, in either direction.
 _Avoid_: Normal range, band, threshold
@@ -125,6 +129,10 @@ One of Spock's two screens for exploring Indicators and their connections over t
 **Signals dashboard**:
 The main Dashboard: it shows the Watched relationships, arranged so that their Divergences and Patterns can be read together. Its on-screen label is "Signals".
 _Avoid_: Signals (on its own), main page, overview
+
+**Status grid**:
+The grid at the top of the Signals dashboard that shows, for each Watched relationship and each Region, whether a Divergence or a Pattern is Open, and if not, why. Its on-screen title is "What's open now?".
+_Avoid_: Overview, scoreboard, heatmap, summary
 
 **Data dashboard**:
 The secondary Dashboard: it shows the Indicators grouped by Core family, for exploring them one by one. Its on-screen label is "Data".
