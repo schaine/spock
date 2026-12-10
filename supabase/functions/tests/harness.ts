@@ -237,7 +237,7 @@ export interface PublisherRequest {
   headers: Headers;
 }
 
-type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census" | "us_courts" | "bls";
+type PublisherName = "fred" | "eurostat" | "ecb" | "sec" | "ameco" | "census" | "us_courts" | "bls" | "ny_fed";
 
 async function readAnswer(publisher: PublisherName, file: string): Promise<string> {
   return await Deno.readTextFile(new URL(`./saved_answers/${publisher}/${file}`, import.meta.url));
@@ -251,6 +251,14 @@ const CENSUS_NO_VALUES: Record<string, string> = {
   "privsatime.xlsx": "other/privsatime_no_months.xlsx",
   "National.xlsx": "other/National_no_cycles.xlsx",
   "AI Core Questions.xlsx": "other/ai_core_questions_no_cycles.xlsx",
+};
+
+/**
+ * The New York Fed's file for a test not about its Series, by file name: its
+ * layout with no month, so the Series stays quiet.
+ */
+const NY_FED_NO_VALUES: Record<string, string> = {
+  "frbny-sce-data.xlsx": "other/frbny-sce-data_no_months.xlsx",
 };
 
 /** US Courts' real file at this path, saved under `saved_answers/us_courts/files/`; any other path is not found. */
@@ -300,7 +308,7 @@ async function answerFor(
   if (typeof answer === "object" && "status" in answer) {
     return new Response(answer.body ?? "{}", { status: answer.status });
   }
-  if ((publisher === "census" || publisher === "us_courts") && typeof answer === "string") {
+  if ((publisher === "census" || publisher === "us_courts" || publisher === "ny_fed") && typeof answer === "string") {
     // An Excel file (or a US Courts web page): bytes, not text.
     const file = await Deno.readFile(new URL(`./saved_answers/${publisher}/${answer}`, import.meta.url));
     const type = answer.endsWith(".html") ? "text/html" : "application/octet-stream";
@@ -317,7 +325,7 @@ async function answerFor(
       body = withoutLatestEcbPeriod(text);
     } else if (publisher === "sec") {
       body = withoutLatestSecFiling(text);
-    } else if (publisher === "census" || publisher === "us_courts") {
+    } else if (publisher === "census" || publisher === "us_courts" || publisher === "ny_fed") {
       throw new Error("Give the file as the Publisher gave it before its latest release by name, in other/.");
     } else {
       const full = JSON.parse(text);
@@ -347,7 +355,9 @@ async function answerFor(
  * it gives tonight (see `saved_answers/census/README.md`); `usCourts` maps
  * a path at US Courts (`sites/default/files/...` for a file,
  * `data-news/data-tables/...` for a quarter's page) to the saved answer it
- * gives tonight; `bls` maps BLS's Series id to the answer BLS gives tonight.
+ * gives tonight; `bls` maps BLS's Series id to the answer BLS gives tonight;
+ * `nyFed` maps the name of a New York Fed file (`frbny-sce-data.xlsx`) to
+ * the saved file it gives tonight (see `saved_answers/ny_fed/README.md`).
  * A Series they leave out gets an answer with no values, except US Courts'
  * bankruptcy Series: each of its files holds one quarter, so by default US
  * Courts gives its real files (see `saved_answers/us_courts/README.md`) and
@@ -366,6 +376,7 @@ export async function runNightAt(
     census?: Record<string, SavedAnswer>;
     usCourts?: Record<string, SavedAnswer>;
     bls?: Record<string, SavedAnswer>;
+    nyFed?: Record<string, SavedAnswer>;
   },
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
@@ -418,6 +429,13 @@ export async function runNightAt(
       const path = decodeURIComponent(requestUrl.pathname.slice(1));
       const answer = saved.usCourts?.[path] ?? usCourtsDefault(path);
       return await answerFor("us_courts", answer, requestUrl);
+    }
+    if (requestUrl.hostname === "www.newyorkfed.org") {
+      record();
+      const file = decodeURIComponent(requestUrl.pathname.split("/").at(-1)!);
+      const answer = saved.nyFed?.[file] ?? NY_FED_NO_VALUES[file];
+      if (answer === undefined) throw new Error(`No saved New York Fed file for ${file}`);
+      return await answerFor("ny_fed", answer, requestUrl);
     }
     if (requestUrl.hostname === "api.bls.gov") {
       record();

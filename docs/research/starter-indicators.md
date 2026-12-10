@@ -460,7 +460,7 @@ before it shows in spending.
 
 | Region | Publisher | Publisher code | Frequency | Since | Before 1995? | Free API |
 | --- | --- | --- | --- | --- | --- | --- |
-| United States | **New York Fed** (Survey of Consumer Expectations): mean probability that US unemployment will be higher in a year (decision 22) | To be checked at the publisher before the build [U] | Monthly [S] | 2013 [U] | No | Downloadable file [U] |
+| United States | **New York Fed** (Survey of Consumer Expectations): mean probability that US unemployment will be higher in a year (decision 22) | Chart data file `frbny-sce-data.xlsx`, sheet "Unemployment Expectations" [V] | Monthly [V] | June 2013 [V] | No | **No API**: one Excel file, no key [V] |
 | France | European Commission survey, via Eurostat | `ei_bsco_m`, geo `FR`, `BS-CSMCI` (confidence) and `BS-UE-NY` (unemployment expectations), `SA` [V] | Monthly [V] | January 1985 [V] | Yes | Eurostat API |
 | European Union | European Commission survey, via Eurostat | `ei_bsco_m`, geo `EU27_2020`, same codes [V] | Monthly [V] | January 1985 [V] | Yes | Eurostat API |
 
@@ -478,6 +478,49 @@ it also asks almost the same question as the European Commission's
 unemployment expectations (`BS-UE-NY`). The US has no confidence figure in
 the starter list, labelled as such. The OECD's US confidence index on FRED
 (`CSCICP03USM665S`) stopped in January 2024 [V].
+
+**Checked at the New York Fed on 2026-12-10 (ticket #31):**
+
+- **Data file:** the survey's page
+  ([Survey of Consumer Expectations](https://www.newyorkfed.org/microeconomics/sce))
+  links its "Chart Data" file,
+  `www.newyorkfed.org/medialibrary/interactives/sce/sce/downloads/data/frbny-sce-data.xlsx`
+  (1.3 MB, 43 sheets), downloaded with no key and no particular sender [V].
+  Its sheet "Unemployment Expectations" holds one column, "Mean probability
+  that the U.S. unemployment rate will be higher one year from now", one
+  value a month from June 2013 to November 2026 (41.8% in November 2026),
+  no month missing [V]. The New York Fed adds each month's survey with its
+  monthly press release [V]. The survey is not seasonally adjusted. The
+  file's "Notes" sheet lists the survey's changes since 2013; none is about
+  this measure, so the Series has no Break [V].
+- **Terms:** the New York Fed's
+  [Terms of Use](https://www.newyorkfed.org/privacy/termsofuse) (last
+  updated 9 June 2023), section "Survey of Consumer Expectations (SCE)", and
+  the file's own "License" sheet allow anyone to reproduce, use and
+  distribute the published SCE data, and to make derived works from it, free
+  of charge [V]. Conditions [V]:
+  - **Attribution and disclaimer**, required "with any publication or
+    presentation of the SCE data", in the License sheet's current words:
+    "Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve
+    Bank of New York (FRBNY). The SCE data are available without charge at
+    http://www.newyorkfed.org/microeconomics/sce and may be used subject to
+    license terms posted there. FRBNY disclaims any responsibility for this
+    analysis and interpretation of Survey of Consumer Expectations data."
+    The Terms of Use page gives the same text with "©2013-2020"; the file's
+    year range is the current one.
+  - **On a chart**, in a publication that credits each chart separately, the
+    short form is enough: "Source: Survey of Consumer Expectations, New York
+    Fed."
+  - **No endorsement:** Spock must not say or suggest that the New York Fed
+    takes part in, sponsors or endorses it, and must not use any New York Fed
+    or Federal Reserve logo, seal or trademark.
+  - **Changed figures** (Spock's Rebased or 12-month views) must be labelled
+    as Spock's, never attributed to the New York Fed.
+  - The License may change, and the New York Fed may stop publishing the
+    data at any time.
+
+  The Sources page (issue #84) carries the full attribution and disclaimer;
+  the short form fits a chart's own credit.
 
 Industry breakdown: not applicable.
 
@@ -1126,7 +1169,7 @@ Two lists: hosts the **daily data collection** must reach, and hosts a
 | `webgate.ec.europa.eu` | AMECO's Statistics API (`/ecfin/redisstat/api/dissemination/...`), which the collector uses since ticket #27: AMECO moved to the Commission's Redisstat platform, a copy of Eurostat's [V] |
 | `data-api.ecb.europa.eu` | ECB API: lending survey, CISS [V] |
 | `www.uscourts.gov` | US business bankruptcy tables [V] |
-| `www.newyorkfed.org` | New York Fed unemployment expectations (decision 22) [U] |
+| `www.newyorkfed.org` | New York Fed unemployment expectations (decision 22): the survey's chart data file [V] |
 
 **Dropped since the first pass**, because nothing in the starter list uses
 them any more: `bdm.insee.fr` and `api.insee.fr` (INSEE, decision 1),
@@ -1273,7 +1316,8 @@ questions.
     (12, 15, 16, 21), both are collected.
 22. **US consumer confidence (14)**: the University of Michigan index is
     replaced by the New York Fed's unemployment expectations. Its terms and
-    data file must be read at `www.newyorkfed.org` before it is built.
+    data file were read at `www.newyorkfed.org` on 2026-12-10 (ticket #31):
+    free reuse with an attribution and a disclaimer, see Indicator 14.
 23. **Anthropic's prospectus figures** (25, 26) are entered once by hand, by
     the agent, labelled "from the prospectus" with a link, until its first
     machine-readable report takes over.
