@@ -170,13 +170,13 @@ const REAL_PAY_PER_HOUR = 8;
 
 /**
  * France's business failures (the quarterly Series the card draws): its checks have failed every night since
- * 27 Nov 2026, 8 days before TODAY, and its last new value came on 15 Oct 2026 (issue #81).
+ * 26 Nov 2026, 8 days before its last check, and its last new value came on 15 Oct 2026 (issue #81).
  */
 const FAILING_SERIES = {
   code: "sts_rb_q",
   options: { geo: "FR", unit: "I21", s_adj: "SCA", nace_r2: "B-S_X_O_S94", indic_bt: "BKRT" },
   lastNewValueAt: "2026-10-15T21:30:00Z",
-  failingSince: "2026-11-27T22:30:00Z",
+  failingSince: "2026-11-26T22:30:00Z",
   lastCheckedAt: "2026-12-04T22:30:00Z",
 };
 
