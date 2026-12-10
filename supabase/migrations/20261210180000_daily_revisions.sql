@@ -1,6 +1,6 @@
 -- Revisions of daily Series (ticket #56, spec #15 story 39): one Update log
 -- line per day per Publisher, as their new values already are. Each release,
--- the ECB gives the last three weeks of financial stress again and corrects
+-- the ECB gives the last three weeks of financial stress again and revises
 -- some of those days; one Revision line per Series each night would fill the
 -- Update log.
 --
@@ -14,7 +14,8 @@
 -- new_value}]`) to its Publisher's Revision line of the day (Paris time),
 -- writing that line the first time, and rewrites its sentence: "26 Revisions
 -- from ECB, 2 November 2026 to 25 November 2026; largest change: Financial
--- stress index, United States, 25 November 2026: 0.0100 → 0.0216".
+-- stress index, United States, 25 November 2026: 0.0100 index (0 to 1) →
+-- 0.0216 index (0 to 1)".
 create function public.log_daily_revisions(p_publisher_code text, p_changes jsonb, p_checked_at timestamptz)
 returns void
 language plpgsql
@@ -63,6 +64,11 @@ begin
     when v_summary.count = 1 then
       format('Revision from %s: %s, %s: %s → %s', v_summary.publisher, v_summary.label,
         public.format_period(v_summary.period, 'daily'),
+        public.format_value(v_summary.old_value, v_summary.unit, v_summary.decimals),
+        public.format_value(v_summary.new_value, v_summary.unit, v_summary.decimals))
+    when v_summary.first = v_summary.last then
+      format('%s Revisions from %s for %s; largest change: %s: %s → %s', v_summary.count,
+        v_summary.publisher, public.format_period(v_summary.first, 'daily'), v_summary.label,
         public.format_value(v_summary.old_value, v_summary.unit, v_summary.decimals),
         public.format_value(v_summary.new_value, v_summary.unit, v_summary.decimals))
     else
@@ -237,8 +243,8 @@ begin
   from summary s
   cross join largest l;
 
-  -- A value given again is no longer withdrawn; if it changed, the Revision
-  -- step above has already logged it.
+  -- A value given again is no longer withdrawn; if it changed in a way that
+  -- shows, the Revision step above has already logged it.
   update public.series_values v
   set withdrawn_at = null
   where v.series_id = p_series_id and v.withdrawn_at is not null

@@ -243,7 +243,7 @@ const STRESS_ANSWERS = ["US", "FR", "U2"].map((region) => `CISS.D.${region}.Z0Z.
 /**
  * The ECB's answer of 10 December 2026 for a financial stress Series: its
  * saved answer of 30 November up to 1 November, then the days the ECB gave
- * again, corrected, and the new ones, as saved in `2026-12-10/`. With `only`,
+ * again, revised, and the new ones, as saved in `2026-12-10/`. With `only`,
  * just those days are taken from the later answer.
  */
 async function tenDecember(name: string, only?: string[]): Promise<SavedAnswer> {
@@ -259,7 +259,7 @@ async function tenDecember(name: string, only?: string[]): Promise<SavedAnswer> 
   return { body: lines.join("\n") + "\n" };
 }
 
-Deno.test("the ECB correcting days of financial stress it gives again writes one Revision line for the ECB, with the count, the largest change and every change", async () => {
+Deno.test("the ECB revising days of financial stress it gives again writes one Revision line for the ECB, with the count, the largest change and every change", async () => {
   await resetCollectedData();
   await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
   const before = await lastLineId();
@@ -271,7 +271,7 @@ Deno.test("the ECB correcting days of financial stress it gives again writes one
   const series = await ecbSeries();
   const ciss = STRESS_ANSWERS.map((answer) => series.find((s) => s.answer === answer)!.id);
   const revisions = (await linesAfter(before)).filter((l) => l.kind === "revision");
-  // Counted from the two saved answers: 18 corrections for the United
+  // Counted from the two saved answers: 18 Revisions for the United
   // States, 3 for France and 5 for the member states using the euro that
   // show at the index's 4 decimals; 3 and 13 more change only further
   // decimals. The largest is the United States on 25 November.
@@ -295,7 +295,7 @@ Deno.test("the ECB correcting days of financial stress it gives again writes one
   assert(changes.every((c) => c.old_value.toFixed(4) !== c.new_value.toFixed(4)));
 });
 
-Deno.test("a correction that shows only past the index's 4 decimals is not a Revision, but the corrected value is stored", async () => {
+Deno.test("a change that shows only past the index's 4 decimals is not a Revision, but the new value is stored", async () => {
   await resetCollectedData();
   await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
   const before = await lastLineId();
@@ -315,7 +315,7 @@ Deno.test("a correction that shows only past the index's 4 decimals is not a Rev
   assertEquals(data!.value, 0.09643138151305101);
 });
 
-Deno.test("a single correction of financial stress is one Revision line for the ECB, with its old and new value", async () => {
+Deno.test("a single Revision of financial stress is one line for the ECB, with its old and new value", async () => {
   await resetCollectedData();
   await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
   const before = await lastLineId();
@@ -333,4 +333,33 @@ Deno.test("a single correction of financial stress is one Revision line for the 
     "Revision from ECB: Financial stress index, France, 25 November 2026: 0.1443 index (0 to 1) → 0.1448 index (0 to 1)",
   ]]);
   assertEquals(revisions[0].details.count, 1);
+});
+
+Deno.test("a second run the same day adds its Revisions to the ECB's Revision line of the day", async () => {
+  await resetCollectedData();
+  await runNightAt(night("11-30"), { fred: {}, ecb: ECB_FULL_HISTORIES });
+  const before = await lastLineId();
+  const [us, france] = [STRESS_ANSWERS[0], STRESS_ANSWERS[1]];
+  await runNightAt(night("12-10"), {
+    fred: {},
+    ecb: { ...ECB_FULL_HISTORIES, [france]: await tenDecember(france, ["2026-11-25"]) },
+  });
+
+  // Twenty minutes later, the same evening in Paris.
+  await runNightAt("2026-12-10T22:50:00Z", {
+    fred: {},
+    ecb: {
+      ...ECB_FULL_HISTORIES,
+      [france]: await tenDecember(france, ["2026-11-25"]),
+      [us]: await tenDecember(us, ["2026-11-25"]),
+    },
+  });
+
+  const revisions = (await linesAfter(before)).filter((l) => l.kind === "revision");
+  assertEquals(revisions.map((l) => l.sentence), [
+    "2 Revisions from ECB for 25 November 2026; largest change: " +
+    "Financial stress index, United States: 0.0100 index (0 to 1) → 0.0216 index (0 to 1)",
+  ]);
+  const series = await ecbSeries();
+  assertEquals(revisions[0].series_ids, [us, france].map((answer) => series.find((s) => s.answer === answer)!.id));
 });

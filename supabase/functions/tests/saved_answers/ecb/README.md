@@ -20,7 +20,7 @@ The ECB sends every value at a computer's full precision (`0.010021279089799977`
 
 - `2026-12-10/`, one per financial stress Series: its days from 2 November 2026 to 8 December 2026 as the ECB gave
   them on 10 December 2026 (`format=csvdata&detail=dataonly&startPeriod=2026-11-02`), downloaded with `curl` and saved
-  unchanged. The ECB gave those days again and corrected some of them: 18 for the United States, 6 for France and 18
+  unchanged. The ECB gave those days again and revised some of them: 18 for the United States, 6 for France and 18
   for the member states using the euro, of which 3 and 13 change only decimals past the index's 4. `ecb_test.ts`
   (`tenDecember`) gives them after the 30 November answer's days before 2 November, to stand for the ECB's answer of
   10 December. The ECB also changed older days by then; trimming to November leaves those out, so the tests see only the
