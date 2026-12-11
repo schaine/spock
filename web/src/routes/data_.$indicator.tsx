@@ -76,7 +76,7 @@ function LargeView() {
   const regionChoice: RegionChoice = search.region ?? "All regions";
   const period = search.period ?? "10Y";
   const breakdowns = breakdownsOf(indicator.series);
-  // The total by default, or the first group where there is none (story 48); an unknown name in a link falls back to it too.
+  // The total by default, or the first group in alphabetical order where there is none (story 48); an unknown name in a link falls back to it too.
   const breakdown = breakdowns.find((b) => b.slug === search.breakdown) ?? breakdowns[0];
   // The switch shows only where a Region shown has the group both monthly and quarterly (story 50);
   // elsewhere a Monthly left in the address from another choice is ignored.

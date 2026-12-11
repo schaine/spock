@@ -107,13 +107,17 @@ const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.sli
 
 /**
  * The breakdown dropdown's choices: the total first where any Region has one, then each group in
- * the research note's order (story 48). A group in only some Regions is still offered (story 49).
+ * alphabetical order; the large view starts on the first (story 48). A group in only some Regions is
+ * still offered (story 49).
  */
 export function breakdownsOf(series: ShownSeries[]): Breakdown[] {
   const groups = groupsOf(series);
-  const ordered = [...series].sort((a, b) => a.id - b.id).map((s) => groups.get(s.id) ?? null);
-  const unique = [...new Set(ordered)].sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
-  return unique.map((group) =>
+  const unique = [...new Set(series.map((s) => groups.get(s.id) ?? null))];
+  // The total first, then the groups in alphabetical order (Owner, 2026-12-11).
+  const sorted = unique.sort((a, b) =>
+    a === null ? -1 : b === null ? 1 : a.localeCompare(b, "en", { sensitivity: "base" }),
+  );
+  return sorted.map((group) =>
     group === null
       ? { group, label: totalLabel(series), slug: "total" }
       : { group, label: capitalised(group), slug: slugOf(group) },

@@ -122,3 +122,22 @@ test("from a shared link, the breadcrumb goes back to its Indicator's tab", asyn
   await expect(page).toHaveURL("/data?tab=finance-and-failures");
   await expect(page.getByRole("tab", { name: "Finance & failures", selected: true })).toBeVisible();
 });
+
+test("the breakdowns are listed in alphabetical order, after the total; with no total, the first one is shown", async ({
+  page,
+}) => {
+  await openData(page, "/data/job-openings");
+  await page.getByRole("combobox", { name: "Breakdown" }).click();
+  await expect(page.getByRole("option")).toHaveText([
+    "All industries",
+    "Information",
+    "Professional, scientific, technical, administrative and support services",
+    "Publishing, broadcasting and content",
+    "Telecoms, IT and information services",
+  ]);
+  await page.keyboard.press("Escape");
+
+  // Employment in the information and professional-services industries has no total.
+  await openData(page, "/data/employment-in-the-information-and-professional-services-industries");
+  await expect(page.getByRole("combobox", { name: "Breakdown" })).toHaveText("Computer systems design");
+});
