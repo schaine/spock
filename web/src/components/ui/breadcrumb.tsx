@@ -1,7 +1,8 @@
 // shadcn/ui Breadcrumb (new-york-v4), restyled to the design system: the trail
 // that titles a page opened from another one, such as "← Jobs / Unemployment
-// rate" on a large view (issue #85). Links are tertiary-ink; the separator is
-// a slash in muted-foreground. The ellipsis part is left out: no trail is long.
+// rate" on a large view (issue #85). The whole trail is set as a link is
+// (Urbanist, label-1; Owner, 2026-12-11): links are tertiary-ink, the
+// separator a slash in muted-foreground. The ellipsis part is left out: no trail is long.
 import { Slot } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/lib/utils";

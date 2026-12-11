@@ -197,12 +197,12 @@ function TrailFromDashboard({
   const [dashboard, setDashboard] = useState<DashboardChoices>({ tab });
   useEffect(() => setDashboard(remembered ?? { tab }), [remembered, tab]);
   return (
-    <Breadcrumb className="font-display text-heading-1">
+    <Breadcrumb className="font-ui text-label-1">
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/data" search={dashboard} className="inline-flex items-baseline gap-2">
-              <ArrowLeft weight="bold" aria-hidden="true" className="size-[0.7em] self-center" />
+            <Link to="/data" search={dashboard} className="inline-flex items-baseline gap-1.5">
+              <ArrowLeft size={14} weight="bold" aria-hidden="true" className="self-center" />
               {tabName}
             </Link>
           </BreadcrumbLink>
