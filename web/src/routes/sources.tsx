@@ -30,10 +30,6 @@ async function loadIndicators(): Promise<IndicatorSources[]> {
 
 const REGION_NAMES: Record<Region, string> = { US: "the United States", EU: "the European Union", FR: "France" };
 
-/** "France and the European Union". */
-const listOf = (words: string[]) =>
-  words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function SourcesPage() {
@@ -132,23 +128,27 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
         ))}
       </ul>
 
-      {/* Known gaps, so a "No data" on a card has its explanation here (spec #71, story 63). */}
+      {/* Known gaps, one line per Region, so a "No data" on a card has its explanation here (spec #71, story 63). */}
       {missing.length > 0 && (
-        <Notice label="Data coverage">
-          {missing.join(", ")} · No Publisher gives this figure for {listOf(missing.map((r) => REGION_NAMES[r]))}
-        </Notice>
+        <Notices>
+          {missing.map((region) => (
+            <Notice key={region} label="Data coverage">
+              {region} · No Publisher gives this figure for {REGION_NAMES[region]}
+            </Notice>
+          ))}
+        </Notices>
       )}
 
-      {indicator.methodChanges.length > 0 && (
+      {indicator.majorBreaks.length > 0 && (
         <div className="mt-2 border-t border-dashed border-hairline pt-4">
           <h4 className="text-label-2 font-medium">Method changes</h4>
           <ul className="mt-3 flex flex-col gap-2 text-label-2">
-            {indicator.methodChanges.map((change) => (
-              <li key={`${change.region}-${change.seriesName}-${change.date}`}>
+            {indicator.majorBreaks.map((b) => (
+              <li key={`${b.region}-${b.seriesName}-${b.date}`}>
                 <span className="font-medium">
-                  {[change.region, change.seriesName && capitalised(change.seriesName), change.date].filter(Boolean).join(" · ")}
+                  {[b.region, b.seriesName && capitalised(b.seriesName), b.date].filter(Boolean).join(" · ")}
                 </span>{" "}
-                <span className="text-muted-foreground">{change.explanation}.</span>
+                <span className="text-muted-foreground">{b.explanation}.</span>
               </li>
             ))}
           </ul>
@@ -191,27 +191,38 @@ function SeriesEntry({ series: s }: { series: SeriesSource }) {
         ))}
         {s.accessed && `, accessed ${s.accessed}`}
       </p>
-      {s.computedBy !== null && <Notice label="Computed by Spock">{s.computedBy}</Notice>}
-      {s.enteredFrom && (
-        <Notice label={capitalised(s.enteredFrom.label)}>
-          Figures the Publisher does not give yet are entered by hand from{" "}
-          <ExternalLink href={s.enteredFrom.link}>{s.enteredFrom.title}</ExternalLink>.
-        </Notice>
-      )}
-      {s.pastYearsFrom && (
-        <Notice label={capitalised(s.pastYearsFrom.label)}>
-          Past years come from <ExternalLink href={s.pastYearsFrom.link}>{s.pastYearsFrom.title}</ExternalLink>, not from
-          the Publisher's data service.
-        </Notice>
-      )}
-      {/* The plain "EU" on the card is not the whole European Union here (spec #71, story 60). */}
-      {s.coverage && (
-        <Notice label="Data coverage">
-          {s.region} · Covers only the {s.coverage}, not all 27 member states
-        </Notice>
-      )}
-      {s.notCollectedYet && <Notice label="Not collected yet">Spock does not collect this Series yet.</Notice>}
+      <Notices>
+        {s.computedBy !== null && <Notice label="Computed by Spock">{s.computedBy}</Notice>}
+        {s.enteredFrom && (
+          <Notice label={capitalised(s.enteredFrom.label)}>
+            Figures the Publisher does not give yet are entered by hand from{" "}
+            <ExternalLink href={s.enteredFrom.link}>{s.enteredFrom.title}</ExternalLink>.
+          </Notice>
+        )}
+        {s.pastYearsFrom && (
+          <Notice label={capitalised(s.pastYearsFrom.label)}>
+            Past years come from <ExternalLink href={s.pastYearsFrom.link}>{s.pastYearsFrom.title}</ExternalLink>, not from
+            the Publisher's data service.
+          </Notice>
+        )}
+        {/* The plain "EU" on the card is not the whole European Union here (spec #71, story 60). */}
+        {s.coverage && (
+          <Notice label="Data coverage">
+            {s.region} · Covers only the {s.coverage}, not all 27 member states
+          </Notice>
+        )}
+        {s.notCollectedYet && <Notice label="Not collected yet">Spock does not collect this Series yet.</Notice>}
+      </Notices>
     </li>
+  );
+}
+
+/** Several notices, a dashed hairline rule between them (Data-coverage notice); nothing when there is none. */
+function Notices({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col divide-y divide-dashed divide-hairline empty:hidden [&>*]:py-2 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+      {children}
+    </div>
   );
 }
 

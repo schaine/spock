@@ -45,7 +45,7 @@ test("the real pay per hour section says which Series Spock computes, and how", 
   await expect(
     section.getByText(
       "Eurostat's compensation of employees, divided by the hours worked, then by the price of household consumption " +
-        "(consumption at current prices divided by consumption at 2020 prices).",
+        "(consumption at current prices divided by consumption at 2020 prices). Eurostat is not responsible for this figure.",
     ),
   ).toHaveCount(2);
   // The United States' Series comes ready-made from FRED.
@@ -77,9 +77,8 @@ test("a section lists its Indicator's major Breaks, never its minor ones", async
 test("a section names the Regions no Publisher gives its figure for, and where each Series starts", async ({ page }) => {
   await page.goto("/sources");
   const construction = page.getByRole("region", { name: "Data-centre construction spending" });
-  await expect(
-    construction.getByText("EU, FR · No Publisher gives this figure for the European Union and France"),
-  ).toBeVisible();
+  await expect(construction.getByText("EU · No Publisher gives this figure for the European Union")).toBeVisible();
+  await expect(construction.getByText("FR · No Publisher gives this figure for France")).toBeVisible();
   // France's business failures start in 2015 (spec #71, story 63).
   const failures = page.getByRole("region", { name: "Business failures" });
   await expect(failures.getByText("Quarterly · index (2021 = 100) · Seasonally adjusted · From Q1 2015").first()).toBeVisible();
