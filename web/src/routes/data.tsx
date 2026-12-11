@@ -1,36 +1,19 @@
 import { createFileRoute, type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { IndicatorCard } from "@/components/indicator-card";
+import { RegionAndPeriod } from "@/components/region-and-period";
 import { Page } from "@/components/page";
 import { Cta } from "@/components/ui/cta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CORE_FAMILIES, type CoreFamilySlug, isCoreFamily, loadDataDashboardCards } from "@/lib/core-families";
-import {
-  isPeriod,
-  isRegion,
-  PERIODS,
-  type Period,
-  type Region,
-  REGION_CHOICES,
-  type RegionChoice,
-} from "@/lib/indicator-data";
-
-interface DataSearch {
-  tab?: CoreFamilySlug;
-  region?: Region;
-  period?: Period;
-}
+import { CORE_FAMILIES, type CoreFamilySlug, loadDataDashboardCards } from "@/lib/core-families";
+import { type DashboardChoices, dashboardChoicesFrom } from "@/lib/dashboard-choices";
+import type { RegionChoice } from "@/lib/indicator-data";
 
 export const Route = createFileRoute("/data")({
   head: () => ({ meta: [{ title: "Data · Spock" }] }),
   // The open tab, the Region and the period live in the address, so a shared link opens what the
   // Visitor saw (spec #71, story 14); the defaults (Jobs, All regions, 10Y) are left out of it.
-  validateSearch: (search: Record<string, unknown>): DataSearch => ({
-    ...(isCoreFamily(search.tab) && { tab: search.tab }),
-    ...(isRegion(search.region) && { region: search.region }),
-    ...(isPeriod(search.period) && search.period !== "10Y" && { period: search.period }),
-  }),
+  validateSearch: dashboardChoicesFrom,
   // Which cards each tab shows changes at most once a night: read once per visit, not on every tab change.
   loader: () => loadDataDashboardCards(),
   staleTime: Number.POSITIVE_INFINITY,
@@ -40,42 +23,13 @@ export const Route = createFileRoute("/data")({
 
 function DataDashboard() {
   const cards = Route.useLoaderData();
-  const { tab = "jobs", region, period = "10Y" } = Route.useSearch();
+  const search = Route.useSearch();
+  const { tab = "jobs", region, period = "10Y" } = search;
   const regionChoice: RegionChoice = region ?? "All regions";
   const navigate = Route.useNavigate();
-  const choose = (change: DataSearch) => navigate({ search: (previous) => ({ ...previous, ...change }) });
+  const choose = (change: DashboardChoices) => navigate({ search: (previous) => ({ ...previous, ...change }) });
   // One Region and one period for every card in every tab (spec #71, stories 8 and 9).
-  const choices = (
-      <div className="flex flex-wrap gap-3">
-        <ToggleGroup
-          type="single"
-          aria-label="Region"
-          value={regionChoice}
-          // Choosing the selected option again keeps it: a choice is never empty.
-          onValueChange={(value: string) =>
-            value && choose({ region: isRegion(value) ? value : undefined })
-          }
-        >
-          {REGION_CHOICES.map((choice) => (
-            <ToggleGroupItem key={choice} value={choice}>
-              {choice}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <ToggleGroup
-          type="single"
-          aria-label="Period"
-          value={period}
-          onValueChange={(value: string) => isPeriod(value) && choose({ period: value === "10Y" ? undefined : value })}
-        >
-          {PERIODS.map((choice) => (
-            <ToggleGroupItem key={choice} value={choice}>
-              {choice}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-  );
+  const choices = <RegionAndPeriod region={regionChoice} period={period} onChange={choose} />;
   return (
     <Page title="Data" actions={choices}>
       <Tabs
@@ -105,6 +59,12 @@ function DataDashboard() {
                     seriesIds={indicator.seriesIds}
                     regionChoice={regionChoice}
                     period={period}
+                    // The large view starts from the page's Region and period (spec #71, story 45).
+                    expandTo={{
+                      slug: indicator.slug,
+                      search: { region: search.region, period: search.period },
+                      dashboard: { ...search, tab: family.slug },
+                    }}
                   />
                 </div>
               ))}

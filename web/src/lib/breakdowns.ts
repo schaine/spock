@@ -1,0 +1,126 @@
+// An Indicator's Series sorted into breakdowns (industries, occupations, types of
+// investment) and frequencies (spec #71, stories 47 to 50; issue #85). A card
+// draws each Region's default Series; the large view lets a Visitor pick the group
+// and, where both exist, the frequency.
+import type { Frequency } from "@/lib/format";
+import { REGIONS, type Region } from "@/lib/indicator-data";
+
+/** A Series as the Data dashboard reads it. */
+export interface ShownSeries {
+  id: number;
+  indicator_number: number;
+  region_code: Region;
+  name: string | null;
+  frequency: Frequency;
+}
+
+/** The two frequencies a Visitor can switch between where a Series comes in both (story 50). */
+export const SWITCHABLE_FREQUENCIES = ["monthly", "quarterly"] as const;
+export type SwitchableFrequency = (typeof SWITCHABLE_FREQUENCIES)[number];
+export const isSwitchableFrequency = (value: unknown): value is SwitchableFrequency =>
+  SWITCHABLE_FREQUENCIES.some((f) => f === value);
+
+/** One choice of the breakdown dropdown: the total (group null) or one group. */
+export interface Breakdown {
+  group: string | null;
+  /** On screen: "Total", "Publishing, broadcasting and content". */
+  label: string;
+  /** In the address: "total", "publishing-broadcasting-and-content". */
+  slug: string;
+}
+
+// A Series that comes both monthly and quarterly is named after its frequency
+// ("quarterly", "information and communication, monthly"): stripping it gives
+// the group it belongs to, null for the Indicator's main Series.
+const FREQUENCY_IN_NAME = /(?:^|, )(?:monthly|quarterly)$/;
+const withoutFrequency = (s: ShownSeries) => s.name?.replace(FREQUENCY_IN_NAME, "") || null;
+
+/** Lower case words joined by hyphens: "Publishing, broadcasting and content" → "publishing-broadcasting-and-content". */
+export const slugOf = (words: string) =>
+  words
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/**
+ * Each Series' group in its Region, null for the total. Where a Region has no unnamed Series but its
+ * first one names what the others break down ("vacancy rate", then "vacancy rate, publishing, …":
+ * the EU counts job openings as a rate, not a number), that first one is the Region's total and the
+ * others belong to the group after the comma, as in the other Regions.
+ */
+function groupsOf(series: ShownSeries[]): Map<number, string | null> {
+  const groups = new Map<number, string | null>();
+  for (const region of REGIONS) {
+    const inRegion = series.filter((s) => s.region_code === region).sort((a, b) => a.id - b.id);
+    const named = inRegion.map((s) => ({ id: s.id, group: withoutFrequency(s) }));
+    const first = named[0]?.group;
+    const totalNamed =
+      first && named.every((s) => s.group !== null) && named.some((s) => s.group?.startsWith(`${first}, `)) ? first : null;
+    for (const { id, group } of named) {
+      if (totalNamed && group === totalNamed) groups.set(id, null);
+      else if (totalNamed && group?.startsWith(`${totalNamed}, `)) groups.set(id, group.slice(totalNamed.length + 2));
+      else groups.set(id, group);
+    }
+  }
+  return groups;
+}
+
+/** The quarterly Series where a group comes in both frequencies (story 50), unless the Visitor chose another. */
+function pick(inGroup: ShownSeries[], frequency: SwitchableFrequency): ShownSeries | undefined {
+  return inGroup.find((s) => s.frequency === frequency) ?? inGroup.find((s) => s.frequency === "quarterly") ?? inGroup[0];
+}
+
+/**
+ * The Series a card draws in each Region: the total, or the Region's first group in the research
+ * note's order where there is none (the lowest id: Series were entered in that order).
+ */
+export function cardSeries(series: ShownSeries[]): number[] {
+  const groups = groupsOf(series);
+  return REGIONS.flatMap((region) => {
+    const inRegion = series.filter((s) => s.region_code === region).sort((a, b) => a.id - b.id);
+    if (inRegion.length === 0) return [];
+    const group = inRegion.some((s) => groups.get(s.id) === null) ? null : groups.get(inRegion[0].id);
+    const chosen = pick(
+      inRegion.filter((s) => groups.get(s.id) === group),
+      "quarterly",
+    );
+    return chosen ? [chosen.id] : [];
+  });
+}
+
+const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/**
+ * The breakdown dropdown's choices: the total first where any Region has one, then each group in
+ * the research note's order (story 48). A group in only some Regions is still offered (story 49).
+ */
+export function breakdownsOf(series: ShownSeries[]): Breakdown[] {
+  const groups = groupsOf(series);
+  const ordered = [...series].sort((a, b) => a.id - b.id).map((s) => groups.get(s.id) ?? null);
+  const unique = [...new Set(ordered)].sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
+  return unique.map((group) =>
+    group === null
+      ? { group, label: "Total", slug: "total" }
+      : { group, label: capitalised(group), slug: slugOf(group) },
+  );
+}
+
+/** What the large view draws for a breakdown: one Series per Region that has the group, and the frequencies it can switch between. */
+export function seriesForBreakdown(
+  series: ShownSeries[],
+  breakdown: Breakdown,
+  frequency: SwitchableFrequency,
+): { seriesIds: number[]; bothFrequencies: Region[] } {
+  const groups = groupsOf(series);
+  const seriesIds: number[] = [];
+  const bothFrequencies: Region[] = [];
+  for (const region of REGIONS) {
+    const inGroup = series
+      .filter((s) => s.region_code === region && groups.get(s.id) === breakdown.group)
+      .sort((a, b) => a.id - b.id);
+    const chosen = pick(inGroup, frequency);
+    if (chosen) seriesIds.push(chosen.id);
+    if (SWITCHABLE_FREQUENCIES.every((f) => inGroup.some((s) => s.frequency === f))) bothFrequencies.push(region);
+  }
+  return { seriesIds, bothFrequencies };
+}

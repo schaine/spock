@@ -18,7 +18,17 @@ Wraps one Indicator's chart with its name, frequency, Measure switch and Region 
 - No footer: no "Source", "Computed by Spock" or "Data coverage" line under the chart (spec #71, grill decision). The Sources page carries them.
 - One fixed height in every state (loading, failed, loaded), so the grid does not jump. A card that fails says "Couldn't load this chart" in `text-label-1 text-muted-foreground` with a secondary cta "Reload data", which reloads this card only.
 
-**Two chart forms:** lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
+## Large view
+
+The Expand button opens one Indicator on its own page (spec #71, stories 44–51; issue #85), at `/data/<indicator name>`, with Region, period, breakdown and frequency in the address:
+
+- Above the title, "← Back to Jobs" in `text-label-1 text-tertiary-ink`, underlined on hover: back to the Data dashboard as the Visitor left it.
+- The title is the Indicator name (`font-display text-heading-1`); Region and period sit on its line, at the right, as on the Data dashboard, but change this Indicator only.
+- Under the title, in one wrapping row (`gap-x-4 gap-y-3`): the breakdown dropdown, a shadcn `Select` styled as an input (`h-10 w-96 bg-white rounded-md`, inset `input` outline, `CaretDown` bold 14 px; full width on a phone), its list a pop-over (`rounded-md bg-card p-1 shadow-overlay`, highlighted option `bg-muted`), "Total" first; a Segmented control "Monthly · Quarterly" where a Region shown has the group in both; and a filter chip "Method changes" (shadcn `Toggle`: on `bg-chip`, off the hidden Region tag style, 44 px hit area) where the chart has major Breaks, to hide their ticks.
+- Then one Chart card spanning 12 columns, taller (`h-[38rem]`, `h-[32rem]` on a phone), with no title (the page has it): the frequency and the "i" button in its header, then the Region tags and the chart as on a card. A group a Region does not have reads "No data for US", as a Region with no data.
+- The time axis keeps at most one year label a year, however wide the chart.
+
+ lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
 
 **The consumer provides:** Indicator name, Regions, frequency, series, latest values, the default Measure, optional Unusual value sentence and highlighted value.
 
