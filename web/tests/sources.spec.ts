@@ -36,3 +36,55 @@ test("the consumer confidence section credits the New York Fed's survey word for
   // Only that section carries it.
   await expect(page.getByText(NY_FED_SENTENCE)).toHaveCount(1);
 });
+
+test("the real pay per hour section says which Series Spock computes, and how", async ({ page }) => {
+  await page.goto("/sources");
+  const section = page.getByRole("region", { name: "Real compensation per hour" });
+  // France and the European Union: computed from Eurostat's figures (spec #71, story 58).
+  await expect(section.getByText("Computed by Spock")).toHaveCount(2);
+  await expect(
+    section.getByText(
+      "Eurostat's compensation of employees, divided by the hours worked, then by the price of household consumption " +
+        "(consumption at current prices divided by consumption at 2020 prices). Eurostat is not responsible for this figure.",
+    ),
+  ).toHaveCount(2);
+  // The United States' Series comes ready-made from FRED.
+  await expect(section.getByRole("link", { name: "COMPRNFB" })).toHaveAttribute(
+    "href",
+    "https://fred.stlouisfed.org/series/COMPRNFB",
+  );
+});
+
+test("the financial stress section says its EU figures cover only the euro members, and credits the ECB", async ({ page }) => {
+  await page.goto("/sources");
+  const section = page.getByRole("region", { name: "Financial stress index" });
+  // Spec #71, stories 60 and 64: the ECB's reuse policy asks for "Source: ECB statistics".
+  await expect(section.getByText("EU · Covers only the member states using the euro, not all 27 member states")).toBeVisible();
+  await expect(section.getByText(/^Source: ECB statistics, /)).toHaveCount(3);
+  await expect(section.getByRole("link", { name: "CISS.D.U2.Z0Z.4F.EC.SS_CIN.IDX" })).toBeVisible();
+});
+
+test("a section lists its Indicator's major Breaks, never its minor ones", async ({ page }) => {
+  await page.goto("/sources");
+  const section = page.getByRole("region", { name: "Unemployment rate", exact: true });
+  await expect(section.getByText("FR · Jan 2021")).toBeVisible();
+  await expect(
+    section.getByText("The survey follows new EU rules from this month, which changed how people are counted as unemployed."),
+  ).toBeVisible();
+  await expect(section.getByText("Eurostat marks a break in the series here.")).toHaveCount(0);
+});
+
+test("a section names the Regions no Publisher gives its figure for, and where each Series starts", async ({ page }) => {
+  await page.goto("/sources");
+  const construction = page.getByRole("region", { name: "Data-centre construction spending" });
+  await expect(construction.getByText("EU · No Publisher gives this figure for the European Union")).toBeVisible();
+  await expect(construction.getByText("FR · No Publisher gives this figure for France")).toBeVisible();
+  // France's business failures start in 2015 (spec #71, story 63).
+  const failures = page.getByRole("region", { name: "Business failures" });
+  await expect(failures.getByText("Quarterly · index (2021 = 100) · Seasonally adjusted · From Q1 2015").first()).toBeVisible();
+});
+
+test("the Sources link of an Indicator's address lands on its section", async ({ page }) => {
+  await page.goto("/sources#household-saving-rate");
+  await expect(page.getByRole("region", { name: "Household saving rate" })).toBeInViewport();
+});
