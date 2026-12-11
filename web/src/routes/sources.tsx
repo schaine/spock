@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { Page } from "@/components/page";
 import { ExternalLink, PageLink } from "@/components/text-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { CORE_FAMILIES } from "@/lib/core-families";
 import { FRED_NOTICE, FRED_TERMS_URL } from "@/lib/fred";
+import type { Region } from "@/lib/indicator-data";
 import { INDICATOR_NOTES, sourcesAnchor } from "@/lib/indicator-notes";
 import { NY_FED_SCE_INDICATOR, NY_FED_SCE_NOTICE, NY_FED_SCE_URL, NY_FED_TERMS_URL } from "@/lib/ny-fed";
-import { visitorDatabase } from "@/lib/supabase";
+import { loadSources, type IndicatorSources, type SeriesSource } from "@/lib/sources";
 
 export const Route = createFileRoute("/sources")({
   head: () => ({ meta: [{ title: "Sources · Spock" }] }),
@@ -16,25 +18,23 @@ export const Route = createFileRoute("/sources")({
   component: SourcesPage,
 });
 
-interface IndicatorRow {
-  number: number;
-  name: string;
-  core_family: string;
-}
-
-async function loadIndicators(): Promise<IndicatorRow[]> {
-  const { data, error } = await visitorDatabase()
-    .from("indicators")
-    .select("number, name, core_family")
-    .order("number")
-    .overrideTypes<IndicatorRow[], { merge: false }>();
-  // The FRED notice at the top must show whatever happens: without the database, the page shows it alone.
-  if (error) {
+async function loadIndicators(): Promise<IndicatorSources[]> {
+  try {
+    return await loadSources();
+  } catch (error) {
+    // The FRED notice at the top must show whatever happens: without the database, the page shows it alone.
     console.error("Couldn't load the Indicators of the Sources page:", error);
     return [];
   }
-  return data;
 }
+
+const REGION_NAMES: Record<Region, string> = { US: "the United States", EU: "the European Union", FR: "France" };
+
+/** "France and the European Union". */
+const listOf = (words: string[]) =>
+  words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function SourcesPage() {
   const indicators = Route.useLoaderData();
@@ -49,8 +49,9 @@ function SourcesPage() {
           </p>
         </CardContent>
       </Card>
+      <HowChartsCompareRegions />
       {/* One section per Indicator, in Core family order, each with its own anchor, so an Indicator's "i" panel
-          links straight to it (spec #71, story 65). Its Series and methods come with issue #84. */}
+          links straight to it (spec #71, stories 57 and 65). */}
       {CORE_FAMILIES.map((family) => (
         <section key={family.slug} aria-labelledby={`${family.slug}-sources`} className="mt-16 max-w-3xl">
           <h2 id={`${family.slug}-sources`} className="font-display text-heading-2">
@@ -58,37 +59,168 @@ function SourcesPage() {
           </h2>
           <div className="mt-6 flex flex-col gap-6 max-md:gap-4">
             {indicators
-              .filter((indicator) => indicator.core_family === family.name)
-              .map((indicator) => {
-                const anchor = sourcesAnchor(indicator.name);
-                return (
-                  <Card
-                    key={indicator.number}
-                    id={anchor}
-                    role="region"
-                    aria-labelledby={`${anchor}-title`}
-                    className="scroll-mt-8 max-md:p-5"
-                  >
-                    <h3 id={`${anchor}-title`} className="font-display text-heading-3">
-                      {indicator.name}
-                    </h3>
-                    <p className="text-p-md text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
-                    {/* The New York Fed's terms require its credit wherever its survey's figures are shown (issue #31). */}
-                    {indicator.number === NY_FED_SCE_INDICATOR && (
-                      <>
-                        <p className="mt-4 text-p-md">{NY_FED_SCE_NOTICE}</p>
-                        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
-                          <ExternalLink href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
-                          <ExternalLink href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
-                        </p>
-                      </>
-                    )}
-                  </Card>
-                );
-              })}
+              .filter((indicator) => indicator.coreFamily === family.name)
+              .map((indicator) => (
+                <IndicatorSection key={indicator.number} indicator={indicator} />
+              ))}
           </div>
         </section>
       ))}
     </Page>
+  );
+}
+
+/** How Spock arranges figures to compare Regions, and that the Publishers are not responsible for it (spec #71, story 61). */
+function HowChartsCompareRegions() {
+  return (
+    <section aria-labelledby="how-charts-compare-regions" className="mt-16 max-w-3xl">
+      <h2 id="how-charts-compare-regions" className="font-display text-heading-2">
+        How charts compare Regions
+      </h2>
+      <Card className="mt-6 max-md:p-5">
+        <CardContent className="flex flex-col gap-4 text-p-md">
+          <p>
+            <span className="font-medium">Same scale.</span>{" "}
+            <span className="text-muted-foreground">
+              When every Region's figures are rates, percentages, survey balances or indexes on a fixed range, such as
+              0 to 100, a chart with All regions shows them as they are.
+            </span>
+          </p>
+          <p>
+            <span className="font-medium">Rebased to 100.</span>{" "}
+            <span className="text-muted-foreground">
+              Otherwise, the Regions' figures cannot be compared as they are: different units, base years or sizes.
+              Each Region's line is then divided by its own value at the first date all the Regions share, times 100,
+              and the axis reads "Index, Jan 2017 = 100". The chart shows how far each Region moved since that date.
+              One Region on its own is always shown in its real values, and the values next to the Region names are
+              never rebased.
+            </span>
+          </p>
+          <p>
+            <span className="font-medium">MAX.</span>{" "}
+            <span className="text-muted-foreground">
+              With All regions, MAX starts at the latest of the Regions' first dates, so every line covers the same
+              years. A Region with no data is left out of that choice. With one Region, MAX shows its full history.
+            </span>
+          </p>
+          <p>
+            <span className="font-medium">Spock's own figures.</span>{" "}
+            <span className="text-muted-foreground">
+              Rebased lines and the Series computed by Spock are Spock's own work from the Publishers' figures. The
+              Publishers, Eurostat included, are not responsible for them.
+            </span>
+          </p>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
+  const anchor = sourcesAnchor(indicator.name);
+  const missing = indicator.regionsWithoutSeries;
+  return (
+    <Card id={anchor} role="region" aria-labelledby={`${anchor}-title`} className="scroll-mt-8 max-md:p-5">
+      <h3 id={`${anchor}-title`} className="font-display text-heading-3">
+        {indicator.name}
+      </h3>
+      <p className="text-p-md text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
+
+      <ul className="mt-2 flex flex-col">
+        {indicator.series.map((s) => (
+          <SeriesEntry key={s.id} series={s} />
+        ))}
+      </ul>
+
+      {/* Known gaps, so a "No data" on a card has its explanation here (spec #71, story 63). */}
+      {missing.length > 0 && (
+        <Notice label="Data coverage">
+          {missing.join(", ")} · No Publisher gives this figure for {listOf(missing.map((r) => REGION_NAMES[r]))}
+        </Notice>
+      )}
+
+      {indicator.methodChanges.length > 0 && (
+        <div className="mt-2 border-t border-dashed border-hairline pt-4">
+          <h4 className="text-label-2 font-medium">Method changes</h4>
+          <ul className="mt-3 flex flex-col gap-2 text-label-2">
+            {indicator.methodChanges.map((change) => (
+              <li key={`${change.region}-${change.seriesName}-${change.date}`}>
+                <span className="font-medium">
+                  {[change.region, change.seriesName && capitalised(change.seriesName), change.date].filter(Boolean).join(" · ")}
+                </span>{" "}
+                <span className="text-muted-foreground">{change.explanation}.</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* The New York Fed's terms require its credit wherever its survey's figures are shown (issue #31). */}
+      {indicator.number === NY_FED_SCE_INDICATOR && (
+        <div className="mt-2 border-t border-dashed border-hairline pt-4">
+          <p className="text-p-md">{NY_FED_SCE_NOTICE}</p>
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
+            <ExternalLink href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
+            <ExternalLink href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** One Series: which part of the Indicator it is, its unit and frequency, and where to check it. */
+function SeriesEntry({ series: s }: { series: SeriesSource }) {
+  return (
+    <li className="flex flex-col gap-2 border-t border-dashed border-hairline py-4 first:border-t-0">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {s.region && (
+          <span className="inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
+            {s.region}
+          </span>
+        )}
+        {s.name && <span className="text-p-md font-medium">{capitalised(s.name)}</span>}
+      </p>
+      <p className="text-label-2 text-muted-foreground">{s.details}</p>
+      <p className="text-label-2">
+        Source: {s.credit}
+        {s.links.map((link) => (
+          <span key={link.href}>
+            , <ExternalLink href={link.href}>{link.text}</ExternalLink>
+          </span>
+        ))}
+        {s.accessed && `, accessed ${s.accessed}`}
+      </p>
+      {s.computedBy !== null && <Notice label="Computed by Spock">{s.computedBy}</Notice>}
+      {s.enteredFrom && (
+        <Notice label={capitalised(s.enteredFrom.label)}>
+          Figures the Publisher does not give yet are entered by hand from{" "}
+          <ExternalLink href={s.enteredFrom.link}>{s.enteredFrom.title}</ExternalLink>.
+        </Notice>
+      )}
+      {s.pastYearsFrom && (
+        <Notice label={capitalised(s.pastYearsFrom.label)}>
+          Past years come from <ExternalLink href={s.pastYearsFrom.link}>{s.pastYearsFrom.title}</ExternalLink>, not from
+          the Publisher's data service.
+        </Notice>
+      )}
+      {/* The plain "EU" on the card is not the whole European Union here (spec #71, story 60). */}
+      {s.coverage && (
+        <Notice label="Data coverage">
+          {s.region} · Covers only the {s.coverage}, not all 27 member states
+        </Notice>
+      )}
+      {s.notCollectedYet && <Notice label="Not collected yet">Spock does not collect this Series yet.</Notice>}
+    </li>
+  );
+}
+
+/** A labelled line (Data-coverage notice): the label, then the detail in muted text. */
+function Notice({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-label-2">
+      <span className="text-foreground">{label}</span>
+      <span className="text-muted-foreground">{children}</span>
+    </p>
   );
 }
