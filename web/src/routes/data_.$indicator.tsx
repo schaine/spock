@@ -95,14 +95,15 @@ function LargeView() {
     navigate({ search: (previous) => ({ ...previous, ...change }), replace: true, state: true, resetScroll: false });
 
   const frequencies = frequencyWords(figures.data);
-  const options = (
-    <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
+  // The breakdown and the frequency sit with Region and period, on the title's line (Owner, 2026-12-11).
+  const choices = (
+    <div className="flex flex-wrap items-center gap-3 max-md:w-full">
       {breakdowns.length > 1 && (
         <Select
           value={breakdown.slug}
           onValueChange={(slug) => choose({ breakdown: slug === breakdowns[0].slug ? undefined : slug })}
         >
-          <SelectTrigger aria-label="Breakdown" className="w-96 max-w-full max-md:w-full">
+          <SelectTrigger aria-label="Breakdown" className="w-72 max-w-full max-md:w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -130,11 +131,7 @@ function LargeView() {
           ))}
         </ToggleGroup>
       )}
-      {hasBreaks && (
-        <Toggle pressed={showBreaks} onPressedChange={setShowBreaks}>
-          Method changes
-        </Toggle>
-      )}
+      <RegionAndPeriod region={regionChoice} period={period} onChange={choose} />
     </div>
   );
 
@@ -142,11 +139,10 @@ function LargeView() {
     <Page
       title={indicator.name}
       heading={<TrailFromDashboard tab={indicator.family.slug} tabName={indicator.family.tab} title={indicator.name} />}
-      actions={<RegionAndPeriod region={regionChoice} period={period} onChange={choose} />}
+      actions={choices}
     >
-      {options}
       {figures.isPending ? (
-        <Card className={`mt-6 ${VIEW_SIZE}`} aria-busy="true">
+        <Card className={`mt-8 ${VIEW_SIZE}`} aria-busy="true">
           <span className="sr-only">Loading {indicator.name}</span>
           <Skeleton className="h-[22px] w-1/4" />
           <div className="flex gap-3">
@@ -157,14 +153,21 @@ function LargeView() {
           <Skeleton className="w-full flex-1 rounded-md" style={{ minHeight: CHART_HEIGHT }} />
         </Card>
       ) : (
-        <Card role="region" aria-labelledby={titleId} className={`mt-6 ${VIEW_SIZE}`}>
+        <Card role="region" aria-labelledby={titleId} className={`mt-8 ${VIEW_SIZE}`}>
           <header className="flex items-center justify-between gap-3">
             <span className="text-label-2 text-muted-foreground">{frequencies}</span>
             {/* The chart's accessible name; the page's title already shows it. */}
             <span id={titleId} className="sr-only">
               {indicator.name}
             </span>
-            <IndicatorInfo {...infoProps(indicator.number, indicator.name, indicator.timing, figures.data)} />
+            <div className="flex items-center gap-2">
+              {hasBreaks && (
+                <Toggle pressed={showBreaks} onPressedChange={setShowBreaks}>
+                  Method changes
+                </Toggle>
+              )}
+              <IndicatorInfo {...infoProps(indicator.number, indicator.name, indicator.timing, figures.data)} />
+            </div>
           </header>
           <IndicatorFiguresView
             name={indicator.name}

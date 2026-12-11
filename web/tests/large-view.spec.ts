@@ -17,6 +17,7 @@ const largeView = card;
 
 test("Expand on job openings opens its page; an industry group shows France's group and No data for the US", async ({
   page,
+  isMobile,
 }) => {
   await openData(page, "/data?region=FR");
   await card(page, "Job openings").getByRole("link", { name: "Expand Job openings" }).click();
@@ -31,7 +32,14 @@ test("Expand on job openings opens its page; an industry group shows France's gr
   await expect(page.getByRole("radiogroup", { name: "Region" }).getByRole("radio", { checked: true })).toHaveText("FR");
   await expect(page.getByRole("radiogroup", { name: "Period" }).getByRole("radio", { checked: true })).toHaveText("10Y");
   const breakdown = page.getByRole("combobox", { name: "Breakdown" });
-  await expect(breakdown).toHaveText("Total");
+  // The total is named for what it adds up: every industry.
+  await expect(breakdown).toHaveText("All industries");
+  // The breakdown sits on the line of the Region and period choices.
+  const regionBox = (await page.getByRole("radiogroup", { name: "Region" }).boundingBox())!;
+  const breakdownBox = (await breakdown.boundingBox())!;
+  if (!isMobile) {
+    expect(Math.abs(breakdownBox.y + breakdownBox.height / 2 - (regionBox.y + regionBox.height / 2))).toBeLessThan(2);
+  }
 
   await page.getByRole("radio", { name: "All regions" }).click();
   await breakdown.click();
@@ -50,7 +58,10 @@ test("Expand on job openings opens its page; an industry group shows France's gr
   await expect(largeView(page, "Job openings").getByText("No data for US", { exact: true })).toBeVisible();
 });
 
-test("the Monthly switch on business failures shows the monthly Series, and the address keeps it", async ({ page }) => {
+test("the Monthly switch on business failures shows the monthly Series, and the address keeps it", async ({
+  page,
+  isMobile,
+}) => {
   await openData(page, "/data/business-failures?region=FR");
   const view = largeView(page, "Business failures");
   // Quarterly by default, as on the card.
@@ -58,6 +69,12 @@ test("the Monthly switch on business failures shows the monthly Series, and the 
     "Quarterly",
   );
   await expect(view.getByRole("listitem")).toContainText("Q2 2026");
+  // The switch sits on the line of the Region and period choices; on a phone they wrap.
+  if (!isMobile) {
+    const frequencyBox = (await page.getByRole("radiogroup", { name: "Frequency" }).boundingBox())!;
+    const periodBox = (await page.getByRole("radiogroup", { name: "Period" }).boundingBox())!;
+    expect(Math.abs(frequencyBox.y - periodBox.y)).toBeLessThan(2);
+  }
 
   await page.getByRole("radio", { name: "Monthly" }).click();
   await expect(page).toHaveURL("/data/business-failures?region=FR&frequency=monthly");

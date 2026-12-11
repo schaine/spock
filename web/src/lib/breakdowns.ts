@@ -88,6 +88,21 @@ export function cardSeries(series: ShownSeries[]): number[] {
   });
 }
 
+/**
+ * What a total adds up, named in the dropdown: "All industries". Every Indicator whose breakdown has a
+ * total is broken down by industry (unemployment, job openings, business failures and creations, firms
+ * using AI); the others (occupations, investment types, survey questions) have no total. A new kind
+ * of breakdown with a total needs its own words here.
+ */
+const TOTAL_LABELS: Record<number, string> = {
+  1: "All industries",
+  3: "All industries",
+  15: "All industries",
+  16: "All industries",
+  22: "All industries",
+};
+const totalLabel = (series: ShownSeries[]) => TOTAL_LABELS[series[0]?.indicator_number] ?? "Total";
+
 const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
@@ -100,7 +115,7 @@ export function breakdownsOf(series: ShownSeries[]): Breakdown[] {
   const unique = [...new Set(ordered)].sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
   return unique.map((group) =>
     group === null
-      ? { group, label: "Total", slug: "total" }
+      ? { group, label: totalLabel(series), slug: "total" }
       : { group, label: capitalised(group), slug: slugOf(group) },
   );
 }
