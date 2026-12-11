@@ -66,7 +66,7 @@ function groupsOf(series: ShownSeries[]): Map<number, string | null> {
 }
 
 /** The quarterly Series where a group comes in both frequencies (story 50), unless the Visitor chose another. */
-function pick(inGroup: ShownSeries[], frequency: SwitchableFrequency): ShownSeries | undefined {
+function seriesOfFrequency(inGroup: ShownSeries[], frequency: SwitchableFrequency): ShownSeries | undefined {
   return inGroup.find((s) => s.frequency === frequency) ?? inGroup.find((s) => s.frequency === "quarterly") ?? inGroup[0];
 }
 
@@ -80,7 +80,7 @@ export function cardSeries(series: ShownSeries[]): number[] {
     const inRegion = series.filter((s) => s.region_code === region).sort((a, b) => a.id - b.id);
     if (inRegion.length === 0) return [];
     const group = inRegion.some((s) => groups.get(s.id) === null) ? null : groups.get(inRegion[0].id);
-    const chosen = pick(
+    const chosen = seriesOfFrequency(
       inRegion.filter((s) => groups.get(s.id) === group),
       "quarterly",
     );
@@ -105,22 +105,26 @@ export function breakdownsOf(series: ShownSeries[]): Breakdown[] {
   );
 }
 
-/** What the large view draws for a breakdown: one Series per Region that has the group, and the frequencies it can switch between. */
-export function seriesForBreakdown(
-  series: ShownSeries[],
-  breakdown: Breakdown,
-  frequency: SwitchableFrequency,
-): { seriesIds: number[]; bothFrequencies: Region[] } {
+/** The Series of one breakdown in one Region, in the research note's order. */
+function inBreakdown(series: ShownSeries[], breakdown: Breakdown, region: Region): ShownSeries[] {
   const groups = groupsOf(series);
-  const seriesIds: number[] = [];
-  const bothFrequencies: Region[] = [];
-  for (const region of REGIONS) {
-    const inGroup = series
-      .filter((s) => s.region_code === region && groups.get(s.id) === breakdown.group)
-      .sort((a, b) => a.id - b.id);
-    const chosen = pick(inGroup, frequency);
-    if (chosen) seriesIds.push(chosen.id);
-    if (SWITCHABLE_FREQUENCIES.every((f) => inGroup.some((s) => s.frequency === f))) bothFrequencies.push(region);
-  }
-  return { seriesIds, bothFrequencies };
+  return series
+    .filter((s) => s.region_code === region && groups.get(s.id) === breakdown.group)
+    .sort((a, b) => a.id - b.id);
+}
+
+/** What the large view draws for a breakdown: one Series per Region that has the group (story 49). */
+export function seriesForBreakdown(series: ShownSeries[], breakdown: Breakdown, frequency: SwitchableFrequency): number[] {
+  return REGIONS.flatMap((region) => {
+    const chosen = seriesOfFrequency(inBreakdown(series, breakdown, region), frequency);
+    return chosen ? [chosen.id] : [];
+  });
+}
+
+/** The Regions that have this breakdown both monthly and quarterly, where the Visitor can switch (story 50). */
+export function regionsWithBothFrequencies(series: ShownSeries[], breakdown: Breakdown): Region[] {
+  return REGIONS.filter((region) => {
+    const inGroup = inBreakdown(series, breakdown, region);
+    return SWITCHABLE_FREQUENCIES.every((f) => inGroup.some((s) => s.frequency === f));
+  });
 }

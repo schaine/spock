@@ -18,6 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   breakdownsOf,
   isSwitchableFrequency,
+  regionsWithBothFrequencies,
   type SwitchableFrequency,
   seriesForBreakdown,
 } from "@/lib/breakdowns";
@@ -65,13 +66,16 @@ function LargeView() {
   const titleId = useId();
   const regionChoice: RegionChoice = search.region ?? "All regions";
   const period = search.period ?? "10Y";
-  const frequency = search.frequency ?? "quarterly";
   const breakdowns = breakdownsOf(indicator.series);
   // The total by default, or the first group where there is none (story 48); an unknown name in a link falls back to it too.
   const breakdown = breakdowns.find((b) => b.slug === search.breakdown) ?? breakdowns[0];
-  const { seriesIds, bothFrequencies } = seriesForBreakdown(indicator.series, breakdown, frequency);
-  // The switch shows only where a Region shown has the group both monthly and quarterly (story 50).
-  const canSwitchFrequency = bothFrequencies.some((r) => regionChoice === "All regions" || r === regionChoice);
+  // The switch shows only where a Region shown has the group both monthly and quarterly (story 50);
+  // elsewhere a Monthly left in the address from another choice is ignored.
+  const canSwitchFrequency = regionsWithBothFrequencies(indicator.series, breakdown).some(
+    (r) => regionChoice === "All regions" || r === regionChoice,
+  );
+  const frequency = canSwitchFrequency ? (search.frequency ?? "quarterly") : "quarterly";
+  const seriesIds = seriesForBreakdown(indicator.series, breakdown, frequency);
   const figures = useIndicatorFigures(indicator.name, seriesIds, regionChoice, period);
   const [showBreaks, setShowBreaks] = useState(true);
   const hasBreaks = figures.data?.regions.some((r) => r.breaks.length > 0) ?? false;

@@ -15,12 +15,18 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
 
-function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+function SelectTrigger({
+  className,
+  size = "default",
+  children,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: "sm" | "default" }) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
+      data-size={size}
       className={cn(
-        "inline-flex h-10 min-w-0 items-center justify-between gap-2 rounded-md bg-white px-3 text-left text-p-md text-foreground shadow-[inset_0_0_0_1px_var(--color-input)]",
+        "inline-flex h-10 min-w-0 data-[size=sm]:h-8 items-center justify-between gap-2 rounded-md bg-white px-3 text-left text-p-md text-foreground shadow-[inset_0_0_0_1px_var(--color-input)]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring *:data-[slot=select-value]:truncate",
         className,
       )}

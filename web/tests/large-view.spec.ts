@@ -11,10 +11,9 @@ async function openData(page: Page, address = "/data") {
   await page.goto(address);
 }
 
+/** A card on the Data dashboard, or the large view's chart with its Region tags: a region named after the Indicator. */
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-
-/** The large view's chart, with its Region tags: one region named after the Indicator. */
-const largeView = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const largeView = card;
 
 test("Expand on job openings opens its page; an industry group shows France's group and No data for the US", async ({
   page,

@@ -28,7 +28,7 @@ The Expand button opens one Indicator on its own page (spec #71, stories 44–51
 - Then one Chart card spanning 12 columns, taller (`h-[38rem]`, `h-[32rem]` on a phone), with no title (the page has it): the frequency and the "i" button in its header, then the Region tags and the chart as on a card. A group a Region does not have reads "No data for US", as a Region with no data.
 - The time axis keeps at most one year label a year, however wide the chart.
 
- lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
+**Two chart forms:** lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
 
 **The consumer provides:** Indicator name, Regions, frequency, series, latest values, the default Measure, optional Unusual value sentence and highlighted value.
 
