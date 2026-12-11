@@ -89,6 +89,7 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Real compensation per hour in the United States, quarterly to Q3 2026 (REAL_PAY_LATEST_US).
  * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
  *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
+ * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
  */
 /** A path from January 2014 that grows by `step` each period. */
 function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
@@ -102,6 +103,18 @@ export const REAL_PAY_LATEST_US = "112.4";
 
 /** The United States' latest total employment, Oct 2026, in thousand people. */
 export const TOTAL_EMPLOYMENT_LATEST_US = "165,300";
+
+/**
+ * Job openings in France (issue #85): the total, and one industry group the United States does not have,
+ * "publishing, broadcasting and content". Both quarterly to Q3 2026.
+ */
+const JOB_VACANCIES_FR = {
+  total: { geo: "FR", s_adj: "NSA", indic_em: "JOBVAC", sizeclas: "TOTAL", nace_r2_1: "B-T" },
+  publishing: { geo: "FR", s_adj: "NSA", indic_em: "JOBVAC", sizeclas: "TOTAL", nace_r2_1: "J" },
+};
+
+/** France's latest job vacancies in publishing, broadcasting and content, Q3 2026. */
+export const JOB_VACANCIES_FR_PUBLISHING_LATEST = 4_210;
 
 const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
@@ -139,6 +152,13 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     code: "namq_10_pe",
     options: { unit: "THS_PER", s_adj: "SCA", na_item: "EMP_DC", geo: "EU27_2020" },
     values: risingValues("2026-07-01", 3, 210_000, 300),
+  },
+  { code: "JTSJOL", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 7_200) },
+  { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
+  {
+    code: "jvs_q_r21",
+    options: JOB_VACANCIES_FR.publishing,
+    values: flatValues("2014-01-01", "2026-07-01", 3, JOB_VACANCIES_FR_PUBLISHING_LATEST),
   },
 ];
 

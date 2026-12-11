@@ -2,8 +2,9 @@
 // 19–23, 36–38, 72 and 73; design-system/components/ChartCard). Each card loads its
 // own data, so "Reload data" reloads this card only.
 import { ArrowsOutSimple } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Fragment, useEffect, useId, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import {
   type RegionFigures,
 } from "@/lib/indicator-data";
 import type { Timing } from "@/lib/indicator-notes";
+import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
@@ -76,6 +78,14 @@ function RegionTag({ region }: { region: Region }) {
   );
 }
 
+/** Where a card's Expand button leads: its large view, starting from the Data dashboard's choices (spec #71, story 45). */
+export interface ExpandTo {
+  slug: string;
+  search: { region?: Region; period?: Period };
+  /** The Data dashboard as the Visitor left it, so "← Back" returns to it. */
+  dashboard: DashboardChoices;
+}
+
 export function IndicatorCard({
   number,
   name,
@@ -83,6 +93,7 @@ export function IndicatorCard({
   seriesIds,
   regionChoice,
   period,
+  expandTo,
 }: {
   number: number;
   name: string;
@@ -90,22 +101,13 @@ export function IndicatorCard({
   seriesIds: number[];
   regionChoice: RegionChoice;
   period: Period;
+  expandTo: ExpandTo;
 }) {
   const titleId = useId();
-  // The line the mouse is on, so the chart can fade the other lines.
-  const [focusRegion, setFocusRegion] = useState<Region | null>(null);
-  const figures = useQuery({
-    queryKey: ["indicator", seriesIds, regionChoice, period],
-    queryFn: () => loadIndicatorFigures(seriesIds, regionChoice, period),
-    retry: 1,
-  });
-  // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
-  useEffect(() => {
-    if (figures.error) console.error(`Couldn't load ${name}:`, figures.error);
-  }, [figures.error, name]);
+  const figures = useIndicatorFigures(name, seriesIds, regionChoice, period);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
-  const frequencies = figures.data?.frequencies.map((f) => FREQUENCY_LABEL[f]).join(" · ");
+  const frequencies = frequencyWords(figures.data);
 
   return (
     <Card
@@ -124,65 +126,120 @@ export function IndicatorCard({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
-          <IndicatorInfo
-            number={number}
-            name={name}
-            timing={timing}
-            rebasedOn={figures.data ? rebasedOn(figures.data) : null}
-            notUpdated={(figures.data?.regions ?? []).flatMap((r) =>
-              r.latest && r.notUpdatedSince ? [{ region: r.region, since: r.notUpdatedSince }] : [],
-            )}
-          />
-          {/* The large view (#85) comes later. */}
-          <IconButton label={`Expand ${name}`} icon={<ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />} />
+          <IndicatorInfo {...infoProps(number, name, timing, figures.data)} />
+          <Link
+            to="/data/$indicator"
+            params={{ indicator: expandTo.slug }}
+            search={expandTo.search}
+            state={{ dashboard: expandTo.dashboard }}
+            aria-label={`Expand ${name}`}
+            className={ICON_BUTTON}
+          >
+            <ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />
+          </Link>
         </div>
       </header>
-
-      {figures.isError ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
-          <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
-          <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
-            Reload data
-          </Cta>
-        </div>
-      ) : regionChoice !== "All regions" && !hasData(figures.data) ? (
-        // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37).
-        <div className="flex flex-1 items-center justify-center rounded-md text-center">
-          <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
-        </div>
-      ) : (
-        <>
-          {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-          <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
-            {regionChoice === "All regions"
-              ? REGIONS.map((region) => {
-                  const r = figures.data.regions.find((f) => f.region === region);
-                  return r?.latest ? <LatestValue key={region} regionFigures={r} /> : <NoDataTag key={region} region={region} />;
-                })
-              : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
-          </ul>
-          <IndicatorChart name={name} figures={figures.data} focusRegion={focusRegion} onFocusRegion={setFocusRegion} />
-        </>
-      )}
+      <IndicatorFiguresView name={name} figures={figures} regionChoice={regionChoice} />
     </Card>
+  );
+}
+
+/** One Indicator's figures for the Region and period chosen, loaded on their own so "Reload data" reloads them only. */
+export function useIndicatorFigures(name: string, seriesIds: number[], regionChoice: RegionChoice, period: Period) {
+  const figures = useQuery({
+    queryKey: ["indicator", seriesIds, regionChoice, period],
+    queryFn: () => loadIndicatorFigures(seriesIds, regionChoice, period),
+    retry: 1,
+  });
+  // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
+  useEffect(() => {
+    if (figures.error) console.error(`Couldn't load ${name}:`, figures.error);
+  }, [figures.error, name]);
+  return figures;
+}
+
+/** The frequencies of the Series drawn, as the header writes them: "Quarterly · Yearly". */
+export function frequencyWords(figures: IndicatorFigures | undefined): string | undefined {
+  return figures?.frequencies.map((f) => FREQUENCY_LABEL[f]).join(" · ");
+}
+
+/** What the "i" panel says beyond the Indicator: whether the chart is Rebased, and which Regions are not updated. */
+export function infoProps(number: number, name: string, timing: Timing, figures: IndicatorFigures | undefined) {
+  return {
+    number,
+    name,
+    timing,
+    rebasedOn: figures ? rebasedOn(figures) : null,
+    notUpdated: (figures?.regions ?? []).flatMap((r) =>
+      r.latest && r.notUpdatedSince ? [{ region: r.region, since: r.notUpdatedSince }] : [],
+    ),
+  };
+}
+
+/**
+ * Under the header of a card or of a large view: the Region tags with their latest values and the
+ * chart, or why there is none (spec #71, stories 36, 37 and 73).
+ */
+export function IndicatorFiguresView({
+  name,
+  figures,
+  regionChoice,
+  showBreaks = true,
+}: {
+  name: string;
+  figures: Exclude<UseQueryResult<IndicatorFigures>, { status: "pending" }>;
+  regionChoice: RegionChoice;
+  /** Whether the chart shows its major Breaks (the large view can hide them; story 51). */
+  showBreaks?: boolean;
+}) {
+  // The line the mouse is on, so the chart can fade the other lines.
+  const [focusRegion, setFocusRegion] = useState<Region | null>(null);
+  if (figures.isError) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
+        <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
+        <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
+          Reload data
+        </Cta>
+      </div>
+    );
+  }
+  if (regionChoice !== "All regions" && !hasData(figures.data)) {
+    // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37).
+    return (
+      <div className="flex flex-1 items-center justify-center rounded-md text-center">
+        <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
+      <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
+        {regionChoice === "All regions"
+          ? REGIONS.map((region) => {
+              const r = figures.data.regions.find((f) => f.region === region);
+              return r?.latest ? <LatestValue key={region} regionFigures={r} /> : <NoDataTag key={region} region={region} />;
+            })
+          : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
+      </ul>
+      <IndicatorChart
+        name={name}
+        figures={figures.data}
+        focusRegion={focusRegion}
+        onFocusRegion={setFocusRegion}
+        showBreaks={showBreaks}
+      />
+    </>
   );
 }
 
 /** Whether any Region shown has a value: a Region whose Series has none yet has no data either. */
 const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.latest !== null);
 
-function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled
-      className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground disabled:cursor-not-allowed"
-    >
-      {icon}
-    </button>
-  );
-}
+// A 32 px round hit area for an icon (design-system/components/ChartCard).
+const ICON_BUTTON =
+  "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A Region's latest value, its period and its change over a year. Plain text: nothing happens on pointing or tapping (Owner, 2026-12-06). */
 function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {

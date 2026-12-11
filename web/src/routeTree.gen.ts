@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DataRouteImport } from './routes/data'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as DataIndicatorRouteImport } from './routes/data_.$indicator'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DataIndicatorRoute = DataIndicatorRouteImport.update({
+  id: '/data_/$indicator',
+  path: '/data/$indicator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/data': typeof DataRoute
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
+  '/data/$indicator': typeof DataIndicatorRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/data': typeof DataRoute
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
+  '/data/$indicator': typeof DataIndicatorRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/data': typeof DataRoute
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
+  '/data_/$indicator': typeof DataIndicatorRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/data' | '/sources' | '/terms'
+  fullPaths: '/' | '/data' | '/sources' | '/terms' | '/data/$indicator'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/data' | '/sources' | '/terms'
-  id: '__root__' | '/' | '/data' | '/sources' | '/terms'
+  to: '/' | '/data' | '/sources' | '/terms' | '/data/$indicator'
+  id: '__root__' | '/' | '/data' | '/sources' | '/terms' | '/data_/$indicator'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   DataRoute: typeof DataRoute
   SourcesRoute: typeof SourcesRoute
   TermsRoute: typeof TermsRoute
+  DataIndicatorRoute: typeof DataIndicatorRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/data_/$indicator': {
+      id: '/data_/$indicator'
+      path: '/data/$indicator'
+      fullPath: '/data/$indicator'
+      preLoaderRoute: typeof DataIndicatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataRoute: DataRoute,
   SourcesRoute: SourcesRoute,
   TermsRoute: TermsRoute,
+  DataIndicatorRoute: DataIndicatorRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

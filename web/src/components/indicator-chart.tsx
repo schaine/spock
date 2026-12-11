@@ -89,6 +89,8 @@ function yearLabel(width: number) {
   return (value: Date) => (width < 480 ? `’${String(value.getUTCFullYear()).slice(2)}` : String(value.getUTCFullYear()));
 }
 
+const yearsBetween = (start: Date, end: Date) => Math.floor((end.getTime() - start.getTime()) / (365.25 * 24 * 3600 * 1000));
+
 /** Keeps a band's full name only where it fits (Historical episode band). */
 function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date, end: Date) {
   const bandWidth = ((episode.end.getTime() - episode.start.getTime()) / (end.getTime() - start.getTime())) * plotWidth;
@@ -118,6 +120,7 @@ export function IndicatorChart({
   figures,
   focusRegion = null,
   onFocusRegion,
+  showBreaks = true,
 }: {
   name: string;
   figures: IndicatorFigures;
@@ -125,6 +128,8 @@ export function IndicatorChart({
   focusRegion?: Region | null;
   /** Called with the line the mouse is on, or null when it leaves the lines. */
   onFocusRegion?: (region: Region | null) => void;
+  /** Whether the major Breaks' ticks show; a large view can hide them (spec #71, story 51). */
+  showBreaks?: boolean;
 }) {
   const { start, end, regions, rebasedAt } = figures;
   // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
@@ -314,7 +319,8 @@ export function IndicatorChart({
           x: {
             scale: scaleUtc().domain([start, end]),
             axis: {
-              ticks: { count: Math.max(2, Math.floor(width / 60)), format: yearLabel(width) },
+              // At most one label a year: a wide chart (a large view) would otherwise repeat a year.
+              ticks: { count: Math.max(2, Math.min(Math.floor(width / 60), yearsBetween(start, end))), format: yearLabel(width) },
               // label-2 at full strength: the library's default is 10–11 px at 76% opacity.
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
             },
@@ -377,7 +383,7 @@ export function IndicatorChart({
           );
         }}
       />
-      {timeAxis && <BreakTicks regions={regions} axis={timeAxis} focusRegion={focusRegion} />}
+      {showBreaks && timeAxis && <BreakTicks regions={regions} axis={timeAxis} focusRegion={focusRegion} />}
       </div>
     </div>
   );
