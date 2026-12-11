@@ -3,6 +3,7 @@
 // Data dashboard's Region and period and changes them for this Indicator only; it
 // adds the choice of breakdown, Monthly or Quarterly where both exist, and a switch
 // for the Break ticks. Its address keeps Region, period, breakdown and frequency.
+import { ArrowLeft } from "@phosphor-icons/react";
 import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures } from "@/components/indicator-card";
@@ -10,6 +11,14 @@ import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Page } from "@/components/page";
 import { RegionAndPeriod } from "@/components/region-and-period";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,7 +89,7 @@ function LargeView() {
   const [showBreaks, setShowBreaks] = useState(true);
   const hasBreaks = figures.data?.regions.some((r) => r.breaks.length > 0) ?? false;
 
-  // Choices replace the address rather than add to the history, so "← Back" and the browser's Back
+  // Choices replace the address rather than add to the history, so the breadcrumb and the browser's Back
   // both return to the Data dashboard; the dashboard it came from stays in the history's state.
   const choose = (change: LargeViewSearch) =>
     navigate({ search: (previous) => ({ ...previous, ...change }), replace: true, state: true, resetScroll: false });
@@ -132,7 +141,7 @@ function LargeView() {
   return (
     <Page
       title={indicator.name}
-      back={<BackToDashboard tab={indicator.family.slug} tabName={indicator.family.tab} />}
+      heading={<TrailFromDashboard tab={indicator.family.slug} tabName={indicator.family.tab} title={indicator.name} />}
       actions={<RegionAndPeriod region={regionChoice} period={period} onChange={choose} />}
     >
       {options}
@@ -170,21 +179,41 @@ function LargeView() {
 }
 
 /**
- * "← Back to Jobs": to the Data dashboard as the Visitor left it, kept in the browser's history;
- * from a shared link, to the Indicator's tab.
+ * The page's title as breadcrumbs, "← Jobs / Unemployment rate" (Owner, 2026-12-11). The tab leads back to
+ * the Data dashboard as the Visitor left it, kept in the browser's history; from a shared link, to the
+ * Indicator's tab.
  */
-function BackToDashboard({ tab, tabName }: { tab: DashboardChoices["tab"]; tabName: string }) {
+function TrailFromDashboard({
+  tab,
+  tabName,
+  title,
+}: {
+  tab: DashboardChoices["tab"];
+  tabName: string;
+  title: string;
+}) {
   const remembered = useRouterState({ select: (s) => s.location.state.dashboard });
   // The server cannot see the history: the link reads it once in the browser, so both draw the same page first.
   const [dashboard, setDashboard] = useState<DashboardChoices>({ tab });
   useEffect(() => setDashboard(remembered ?? { tab }), [remembered, tab]);
   return (
-    <Link
-      to="/data"
-      search={dashboard}
-      className="text-tertiary-ink underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      ← Back to {tabName}
-    </Link>
+    <Breadcrumb className="font-display text-heading-1">
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild>
+            <Link to="/data" search={dashboard} className="inline-flex items-baseline gap-2">
+              <ArrowLeft weight="bold" aria-hidden="true" className="size-[0.7em] self-center" />
+              {tabName}
+            </Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <h1>
+            <BreadcrumbPage>{title}</BreadcrumbPage>
+          </h1>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }

@@ -69,6 +69,7 @@ Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phos
 | Section header | custom | Navigation |
 | Segmented control | `ToggleGroup` / `Tabs` | Navigation |
 | Breakdown dropdown (see Chart card, Large view) | `Select` | Navigation |
+| Breadcrumbs (see Chart card, Large view) | `Breadcrumb` | Navigation |
 | cta | `Button` | Actions |
 | Insight composer | `Card` + `Textarea` | Insight |
 | Insight card | `Card` | Insight |

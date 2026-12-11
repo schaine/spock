@@ -22,8 +22,11 @@ test("Expand on job openings opens its page; an industry group shows France's gr
   await card(page, "Job openings").getByRole("link", { name: "Expand Job openings" }).click();
 
   await expect(page).toHaveURL("/data/job-openings?region=FR");
-  await expect(page.getByRole("heading", { level: 1, name: "Job openings" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "← Back to Jobs" })).toBeVisible();
+  // Breadcrumbs, "← Jobs / Job openings", stand for the title: the tab is a link, the Indicator is the page.
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb).toHaveText(/^\s*Jobs\s*\/\s*Job openings\s*$/);
+  await expect(breadcrumb.getByRole("heading", { level: 1, name: "Job openings" })).toBeVisible();
+  await expect(breadcrumb.getByRole("link", { name: "Jobs", exact: true })).toBeVisible();
   // It starts from the Data dashboard's Region and period, and from the total.
   await expect(page.getByRole("radiogroup", { name: "Region" }).getByRole("radio", { checked: true })).toHaveText("FR");
   await expect(page.getByRole("radiogroup", { name: "Period" }).getByRole("radio", { checked: true })).toHaveText("10Y");
@@ -88,7 +91,7 @@ test("hiding Method changes removes the Break ticks; the period changed here lea
   await expect(page).toHaveURL("/data/unemployment-rate?region=FR&period=30Y");
   await expect(view.getByRole("img", { name: /Unemployment rate/ })).toHaveAccessibleName(/Dec 1996 to Dec 2026/);
 
-  await page.getByRole("link", { name: "← Back to Jobs" }).click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Jobs", exact: true }).click();
   await expect(page).toHaveURL("/data?region=FR&tab=jobs");
   await expect(page.getByRole("radiogroup", { name: "Period" }).getByRole("radio", { checked: true })).toHaveText("10Y");
   await expect(card(page, "Unemployment rate").getByRole("img", { name: /Unemployment rate/ })).toHaveAccessibleName(
@@ -96,9 +99,9 @@ test("hiding Method changes removes the Break ticks; the period changed here lea
   );
 });
 
-test("a shared link to a large view goes back to its Indicator's tab", async ({ page }) => {
+test("from a shared link, the breadcrumb goes back to its Indicator's tab", async ({ page }) => {
   await openData(page, "/data/business-failures?region=FR&period=30Y");
-  await page.getByRole("link", { name: "← Back to Finance & failures" }).click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Finance & failures" }).click();
   await expect(page).toHaveURL("/data?tab=finance-and-failures");
   await expect(page.getByRole("tab", { name: "Finance & failures", selected: true })).toBeVisible();
 });
