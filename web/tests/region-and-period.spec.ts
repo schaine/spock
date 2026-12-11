@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { TODAY } from "./test-database";
 
 // The Region and period choices at the top of the Data dashboard (issue #79),
@@ -12,11 +12,6 @@ async function openData(page: Page, address = "/data") {
 }
 
 const cards = (page: Page) => page.getByRole("tabpanel").getByRole("region");
-
-/** Waits until a card has loaded, or has said it has nothing to show. */
-async function loaded(card: Locator) {
-  await expect(card.getByRole("img", { name: /, (US|EU|FR)/ }).or(card.getByText(/^No data for /))).toBeVisible();
-}
 
 test("the page opens on All regions and 10Y", async ({ page }) => {
   await openData(page);
@@ -32,14 +27,24 @@ test("choosing FR shows only France on every card in every tab, and the address 
   for (const tab of TABS) {
     await page.getByRole("tab", { name: tab }).click();
     await expect(page).toHaveURL(/region=FR/);
+    // A card still loading is not a region yet, so list the cards only once none is loading.
+    await expect(cards(page).first()).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByText(/^Loading /)).toHaveCount(0);
     for (const card of await cards(page).all()) {
-      await loaded(card);
-      // Either France's latest value and line, or the reason there is none.
-      const shown = await card.getByRole("listitem").allInnerTexts();
-      expect(shown.length).toBeLessThanOrEqual(1);
-      for (const text of shown) expect(text).toMatch(/^FR/);
-      if (shown.length === 0) await expect(card).toContainText("No data for FR");
-      else await expect(card.getByRole("img", { name: /, FR, / })).toBeVisible();
+      // Either France's latest value and line, or the reason there is none. Waits until the
+      // card has left All regions, whose tags can also say "No data for FR".
+      const france = card.getByRole("listitem").filter({ hasText: /^FR/ });
+      const noData = card.getByText("No data for FR", { exact: true });
+      await expect(france.or(noData)).toBeVisible();
+      await expect(card.getByRole("listitem").filter({ hasNotText: /^FR/ })).toHaveCount(0);
+      if (await noData.isVisible()) {
+        await expect(card.getByRole("listitem")).toHaveCount(0);
+      } else {
+        await expect(card.getByRole("listitem")).toHaveCount(1);
+        const chart = card.getByRole("img", { name: /, FR, / });
+        await expect(chart).toBeVisible();
+        await expect(chart).not.toHaveAccessibleName(/, (US|EU), /);
+      }
     }
   }
 
