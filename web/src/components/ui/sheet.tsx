@@ -46,7 +46,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-        <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <SheetPrimitive.Close className="hit-area absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground active:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <X size={20} weight="bold" aria-hidden="true" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>

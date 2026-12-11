@@ -43,9 +43,10 @@ function SourcesPage() {
       <Card className="mt-8 max-w-3xl max-md:p-5">
         <CardContent>
           <p className="text-p-md">{FRED_NOTICE}</p>
-          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
-            <ExternalLink href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>
-            <PageLink to="/terms">Spock's terms</PageLink>
+          {/* When the links wrap, rows sit 28 px apart, so their 44 px hit areas never overlap (README, Polish). */}
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+            <ExternalLink standalone href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>
+            <PageLink standalone to="/terms">Spock's terms</PageLink>
           </p>
         </CardContent>
       </Card>
@@ -77,9 +78,9 @@ function SourcesPage() {
                     {indicator.number === NY_FED_SCE_INDICATOR && (
                       <>
                         <p className="mt-4 text-p-md">{NY_FED_SCE_NOTICE}</p>
-                        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
-                          <ExternalLink href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
-                          <ExternalLink href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
+                        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+                          <ExternalLink standalone href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
+                          <ExternalLink standalone href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
                         </p>
                       </>
                     )}

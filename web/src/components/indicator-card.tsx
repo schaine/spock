@@ -122,7 +122,8 @@ export function IndicatorCard({
           {/* On a phone the frequency sits under the name, which keeps the width it needs. */}
           {frequencies && <span className="text-label-2 text-muted-foreground md:hidden">{frequencies}</span>}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        {/* 8 px apart (12 px on a phone), so the two buttons' hit areas never overlap (README, Polish). */}
+        <div className="flex shrink-0 items-center gap-2 max-md:gap-3">
           {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
           <IndicatorInfo
             number={number}
@@ -140,7 +141,7 @@ export function IndicatorCard({
 
       {figures.isError ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
-          <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
+          <p className="text-label-1 text-pretty text-muted-foreground">Couldn't load this chart</p>
           <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
             Reload data
           </Cta>
@@ -148,7 +149,7 @@ export function IndicatorCard({
       ) : regionChoice !== "All regions" && !hasData(figures.data) ? (
         // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37).
         <div className="flex flex-1 items-center justify-center rounded-md text-center">
-          <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
+          <p className="text-label-1 text-pretty text-muted-foreground">No data for {regionChoice}</p>
         </div>
       ) : (
         <>
@@ -177,7 +178,7 @@ function IconButton({ label, icon }: { label: string; icon: ReactNode }) {
       type="button"
       aria-label={label}
       disabled
-      className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground disabled:cursor-not-allowed"
+      className="hit-area relative inline-flex size-8 items-center justify-center rounded-full text-muted-foreground disabled:cursor-not-allowed"
     >
       {icon}
     </button>

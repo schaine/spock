@@ -33,8 +33,8 @@ function NavigationMenuLink({ className, ...props }: React.ComponentProps<typeof
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-label-1 text-muted-foreground outline-none",
-        "hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "hit-area relative inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-label-1 text-muted-foreground outline-none",
+        "hover:bg-muted hover:text-foreground active:bg-muted active:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         "data-[active]:bg-muted data-[active]:text-foreground",
         className,
       )}

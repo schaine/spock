@@ -14,4 +14,4 @@ A chip naming a Region, with a small sample of its chart mark, so the tags doubl
 - With a count, like the inspiration's referrer chips: the count in `text-muted-foreground` in brackets.
 - On a Chart card, with the latest value (ADR 0008): after the Region, its latest real figure in `font-medium` and its period in `text-muted-foreground`, separated by a middle dot: "US 4.1% · Oct 2026". The chip grows to fit; on a narrow card the tags wrap to a second line.
 
-As a toggle it needs `aria-pressed` and a 44 px hit area (pad the button, not the chip).
+As a toggle it needs `aria-pressed` and a 40 px hit area (44 px on a phone) without changing the chip: `hit-area relative` (README, Polish). It needs hover, pressed and focus states too.

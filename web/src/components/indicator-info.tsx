@@ -28,7 +28,7 @@ function useIsPhone(): boolean {
 }
 
 const TRIGGER =
-  "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "hit-area relative inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground active:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A Region shown on the card whose Series is failing for more than a week or late, and when its last new value came. */
 export interface NotUpdated {
@@ -118,7 +118,7 @@ function PanelBody({ number, name, timing, rebasedOn, notUpdated }: PanelProps) 
         </p>
       ))}
       <p className="text-label-2">
-        <PageLink to="/sources" hash={sourcesAnchor(name)}>
+        <PageLink standalone to="/sources" hash={sourcesAnchor(name)}>
           Sources for {name}
         </PageLink>
       </p>

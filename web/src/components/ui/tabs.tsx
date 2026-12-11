@@ -9,16 +9,21 @@ function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive
   return <TabsPrimitive.Root data-slot="tabs" className={cn("flex flex-col gap-2", className)} {...props} />;
 }
 
+// The pill (the track) and the row that scrolls are two boxes: a box that scrolls clips what
+// sticks out of it, so the row reaches 5 px above and below the track (7 px on a phone) to
+// hold its options' 40 px hit areas (44 px on a phone; README, Polish).
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn(
-        "inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px] [scrollbar-width:none]",
-        className,
-      )}
-      {...props}
-    />
+    <div data-slot="tabs-track" className="inline-flex w-fit max-w-full rounded-full bg-muted p-[3px]">
+      <TabsPrimitive.List
+        data-slot="tabs-list"
+        className={cn(
+          "-my-[5px] flex min-w-0 gap-0.5 overflow-x-auto py-[5px] [scrollbar-width:none] max-md:-my-[7px] max-md:py-[7px]",
+          className,
+        )}
+        {...props}
+      />
+    </div>
   );
 }
 
@@ -28,7 +33,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex h-[30px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[15px] font-medium text-foreground transition-[background-color,box-shadow] duration-150 data-[state=active]:bg-white data-[state=active]:shadow-tab focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 motion-reduce:transition-none",
+        "hit-area relative inline-flex h-[30px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[15px] font-medium text-foreground transition-[background-color,box-shadow] duration-150 data-[state=active]:bg-white data-[state=active]:shadow-tab data-[state=inactive]:hover:bg-white/50 active:bg-white focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 motion-reduce:transition-none",
         className,
       )}
       {...props}

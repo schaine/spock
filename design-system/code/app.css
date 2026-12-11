@@ -178,3 +178,58 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-ui text-p-md antialiased; }
 }
+
+/* Polish (README, Polish). These add to the text styles of the same name, so
+   every metric value, heading and paragraph gets them with no extra class,
+   at every breakpoint (`max-md:text-metric-2` too). */
+
+/* Fixed-width digits, so a value does not jiggle when it changes. Newsreader
+   has them; Urbanist has none (no `tnum` feature), so the Urbanist styles
+   are left out. */
+@utility text-metric-0 { font-variant-numeric: tabular-nums; }
+@utility text-metric-1 { font-variant-numeric: tabular-nums; }
+@utility text-metric-2 { font-variant-numeric: tabular-nums; }
+
+/* Headings break into lines of even length; prose avoids a lone last word.
+   Never on metric values. */
+@utility text-heading-1 { text-wrap: balance; }
+@utility text-heading-2 { text-wrap: balance; }
+@utility text-heading-3 { text-wrap: balance; }
+@utility text-p-xl { text-wrap: pretty; }
+@utility text-p-md { text-wrap: pretty; }
+
+/* A control's clickable area: at least 40 × 40 px, 44 × 44 on a phone,
+   centred on the control, without changing how it looks. Add `hit-area` to a
+   control smaller than that, with `relative` (or `absolute`, when it is
+   placed); it must not clip its overflow. */
+@utility hit-area {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: 40px;
+    min-height: 40px;
+    translate: -50% -50%;
+    @variant max-md {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+/* When the device asks for less motion, nothing slides, grows or shrinks;
+   colour and opacity may still change. A safety net: components also say
+   `motion-reduce:` where they move, and a change of size on press (the cta's
+   90%) is turned off in the component, since `:active` also matches the
+   pressed control's parents. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, stroke-opacity, fill-opacity !important;
+  }
+}

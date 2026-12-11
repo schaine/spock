@@ -124,7 +124,7 @@ function DataDashboardError({ error }: ErrorComponentProps) {
   return (
     <Page title="Data">
       <div className="mt-8 flex flex-col items-start gap-4">
-        <p className="text-label-1 text-muted-foreground">Couldn't load the Data dashboard</p>
+        <p className="text-label-1 text-pretty text-muted-foreground">Couldn't load the Data dashboard</p>
         <Cta variant="secondary" onClick={() => router.invalidate()}>
           Reload data
         </Cta>
