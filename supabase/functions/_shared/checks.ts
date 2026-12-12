@@ -40,7 +40,7 @@ interface Release {
 type Direction = "up" | "down";
 
 /** An Unusual value as the history shows it tonight. */
-interface Finding {
+interface UnusualValue {
   direction: Direction;
   /** The release that opened it: the second in a row outside the Usual range. */
   opened: Release;
@@ -61,17 +61,24 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     .order("id");
   if (error) throw error;
 
-  // The first night the checks run on a database with no openings.
-  const { count, error: countError } = await db.from("openings").select("id", { count: "exact", head: true });
-  if (countError) throw countError;
-  const firstRun = count === 0;
   const foundOn = parisDate(now);
 
   for (const series of data as unknown as JudgedSeries[]) {
+    // The first night the checks judge this subject with values to judge, so
+    // that an Indicator judged later (#118) has its past labelled too and
+    // gives the Owner no issues.
+    let earlier = db.from("check_status").select("kind", { count: "exact", head: true })
+      .eq("kind", "unusual_value").eq("indicator_number", series.indicator_number).neq("status", "missing_data");
+    earlier = series.region_code === null
+      ? earlier.is("region_code", null)
+      : earlier.eq("region_code", series.region_code);
+    const { count, error: countError } = await earlier;
+    if (countError) throw countError;
+    const firstRun = count === 0;
     const values = await valuesOf(db, series.id);
     const releases = judge(values);
-    const findings = unusualValues(releases, values, series);
-    await record(db, series, findings, { foundOn, firstRun });
+    const found = unusualValues(releases, values, series);
+    await record(db, series, found, { foundOn, firstRun });
     await recordStatus(db, series, statusOf(values, releases), now);
   }
 }
@@ -146,15 +153,16 @@ function judgedAgainst(change: number, past: number[]): NonNullable<Release["jud
  * range on the same side, and ends it at the second release in a row back
  * inside. A release with too little history breaks a run.
  */
-function unusualValues(releases: Release[], values: Value[], series: JudgedSeries): Finding[] {
-  const findings: Finding[] = [];
-  let open: Finding | null = null;
+function unusualValues(releases: Release[], values: Value[], series: JudgedSeries): UnusualValue[] {
+  const found: UnusualValue[] = [];
+  let open: UnusualValue | null = null;
   let inside = 0;
   for (let i = 1; i < releases.length; i++) {
     const release = releases[i];
     const previous = releases[i - 1];
     if (open) {
-      inside = release.judged && release.judged.outside === null ? inside + 1 : 0;
+      const backInside = release.judged !== null && release.judged.outside === null;
+      inside = backInside ? (inside > 0 && consecutive(previous, release, values) ? inside + 1 : 1) : 0;
       if (inside === RELEASES_IN_A_ROW) {
         open.ended = release;
         open = null;
@@ -171,10 +179,10 @@ function unusualValues(releases: Release[], values: Value[], series: JudgedSerie
         sentence: sentence(direction, release, releases.slice(0, i), values[0].period, series),
       };
       inside = 0;
-      findings.push(open);
+      found.push(open);
     }
   }
-  return findings;
+  return found;
 }
 
 /** Two releases are in a row when no stored value lies between them. */
@@ -258,14 +266,14 @@ interface RecordedOpening {
 }
 
 /**
- * Records tonight's findings that are not recorded yet, and the end of
- * recorded ones that ended. A finding is the one recorded when the kind, the
+ * Records tonight's Unusual values that are not recorded yet, and the end of
+ * recorded ones that ended. One is the one recorded when the kind, the
  * Indicator, the Region and the period it opened match.
  */
 async function record(
   db: SupabaseClient,
   series: JudgedSeries,
-  findings: Finding[],
+  found: UnusualValue[],
   { foundOn, firstRun }: { foundOn: string; firstRun: boolean },
 ): Promise<void> {
   let query = db.from("openings").select("id, opened_period, ended_period, sentence")
@@ -275,7 +283,7 @@ async function record(
   if (error) throw error;
   const recorded = new Map((data as RecordedOpening[]).map((o) => [o.opened_period, o]));
 
-  const added = findings.filter((f) => !recorded.has(f.opened.period)).map((f) => ({
+  const added = found.filter((f) => !recorded.has(f.opened.period)).map((f) => ({
     kind: "unusual_value",
     indicator_number: series.indicator_number,
     region_code: series.region_code,
@@ -301,12 +309,12 @@ async function record(
     if (insertError) throw insertError;
   }
 
-  for (const finding of findings) {
-    const opening = recorded.get(finding.opened.period);
-    if (!opening || opening.ended_period !== null || !finding.ended) continue;
+  for (const unusualValue of found) {
+    const opening = recorded.get(unusualValue.opened.period);
+    if (!opening || opening.ended_period !== null || !unusualValue.ended) continue;
     const { error: updateError } = await db.from("openings").update({
-      ended_period: finding.ended.period,
-      sentence: opening.sentence + endedSentence(finding.ended, series.frequency),
+      ended_period: unusualValue.ended.period,
+      sentence: opening.sentence + endedSentence(unusualValue.ended, series.frequency),
     }).eq("id", opening.id);
     if (updateError) throw updateError;
   }
