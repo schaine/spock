@@ -3,7 +3,8 @@ import { TODAY } from "./test-database";
 
 // The Signals dashboard, Spock's home page (issue #151, spec #149): its title,
 // the "Over time" Region and period choices, and its four sections of
-// Watched relationship cards, before the checks and the charts arrive.
+// Watched relationship cards, before the charts arrive. The Status grid and the cards'
+// statuses have their own tests (status-grid.spec.ts).
 
 async function openSignals(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
@@ -94,7 +95,11 @@ const card = (page: Page, question: string) => page.getByRole("region", { name: 
 
 test("the four sections show their number, question and summary in order, with their cards", async ({ page }) => {
   await openSignals(page);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Over time", ...SECTIONS.map((s) => s.question)]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "What's open now?",
+    "Over time",
+    ...SECTIONS.map((s) => s.question),
+  ]);
   for (const { number, question, summary, cards } of SECTIONS) {
     const section = page.getByRole("region", { name: question, exact: true });
     await expect(section.getByText(number, { exact: true })).toBeVisible();
@@ -103,11 +108,14 @@ test("the four sections show their number, question and summary in order, with t
   }
 });
 
-test("every card shows exactly one status, Not checked yet, and Chart coming soon in place of its chart", async ({ page }) => {
+/** Every status a card's slot can show (status-grid.spec.ts says which card shows which). */
+const STATUS = /^(Divergence detected|Pattern detected|Nothing detected · checked .+|Too little history to check yet|Not checked: missing data|Not checked yet)$/;
+
+test("every card shows exactly one status, and Chart coming soon in place of its chart", async ({ page }) => {
   await openSignals(page);
   for (const question of ALL_CARDS) {
     const relationship = card(page, question);
-    await expect(relationship.getByText("Not checked yet", { exact: true })).toHaveCount(1);
+    await expect(relationship.getByText(STATUS)).toHaveCount(1);
     await expect(relationship.getByText(/^(Chart coming soon|No data for US)$/)).toHaveCount(1);
   }
   // W1 spans the full width; the others share a row with their neighbour.
@@ -176,7 +184,7 @@ test("a card whose Region has no data says so, keeping its place and height", as
   await page.getByRole("radio", { name: "FR" }).click();
   await expect(w1.getByText("No data for FR", { exact: true })).toBeVisible();
   await expect(w1.getByText("Chart coming soon", { exact: true })).toHaveCount(0);
-  await expect(w1.getByText("Not checked yet", { exact: true })).toBeVisible();
+  await expect(w1.getByText("Not checked: missing data", { exact: true })).toBeVisible();
   const after = await w1.boundingBox();
   expect(after!.height).toBe(before!.height);
   // W1 keeps its place, still the only card of its section.

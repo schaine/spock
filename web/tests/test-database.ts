@@ -220,6 +220,49 @@ export const BREAKS = {
 /** The major Break's date, as a Visitor reads it. */
 export const MAJOR_BREAK_DATE = "Jan 2021";
 
+/** When the checks last ran: 23:30 in Paris on 4 Dec 2026, the night before TODAY. */
+export const CHECKS_RAN_AT = "2026-12-04T22:30:00Z";
+
+/** The day the checks last ran, as a Visitor reads it. */
+export const CHECKS_RAN_ON = "4 Dec 2026";
+
+/**
+ * Known findings of the checks (issue #152), by Watched relationship and Region; a null Region is worldwide.
+ * Each subject has a check status, except those meant to read "Not checked yet".
+ */
+const CHECK_STATUSES: { kind: "divergence" | "pattern"; number: number; region: string | null; status: string }[] = [
+  { kind: "divergence", number: 1, region: "US", status: "checked" },
+  { kind: "divergence", number: 1, region: "FR", status: "missing_data" },
+  { kind: "divergence", number: 1, region: "EU", status: "missing_data" },
+  { kind: "divergence", number: 4, region: "US", status: "checked" },
+  { kind: "divergence", number: 4, region: "FR", status: "checked" },
+  { kind: "divergence", number: 4, region: "EU", status: "too_little_history" },
+  { kind: "pattern", number: 6, region: "US", status: "checked" },
+  { kind: "pattern", number: 6, region: "FR", status: "checked" },
+  // W9 uses worldwide figures only.
+  { kind: "divergence", number: 9, region: null, status: "too_little_history" },
+];
+
+/**
+ * Divergences and Patterns, open or ended: W1 open in the United States since Apr 2026, W4 open in France
+ * since Mar 2026 and ended in the United States in Jun 2025, W6 open in the United States since Aug 2026.
+ */
+const OPENINGS: {
+  kind: "unusual_value" | "divergence" | "pattern";
+  number: number;
+  region: string;
+  opened: string;
+  ended: string | null;
+}[] = [
+  { kind: "divergence", number: 1, region: "US", opened: "2026-04-01", ended: null },
+  { kind: "divergence", number: 4, region: "FR", opened: "2026-03-01", ended: null },
+  { kind: "divergence", number: 4, region: "US", opened: "2025-01-01", ended: "2025-06-01" },
+  { kind: "pattern", number: 6, region: "US", opened: "2026-08-01", ended: null },
+];
+
+/** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
+const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
+
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
 export default async function loadTestDatabase(): Promise<() => Promise<void>> {
   let restoreStatuses: { id: number; status: string }[] = [];
@@ -290,6 +333,51 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         returning id`;
       addedBreaks.push(id);
     }
+
+    // The Publisher tests empty these tables before each of theirs, so nothing needs putting back.
+    await sql`truncate public.openings, public.check_status restart identity`;
+    await sql`insert into public.check_status ${sql([
+      ...CHECK_STATUSES.map(({ kind, number, region, status }) => ({
+        kind,
+        indicator_number: null,
+        watched_relationship_number: number,
+        region_code: region,
+        status,
+        checked_at: CHECKS_RAN_AT,
+      })),
+      {
+        kind: "unusual_value",
+        indicator_number: OPEN_UNUSUAL_VALUE.indicator,
+        watched_relationship_number: null,
+        region_code: OPEN_UNUSUAL_VALUE.region,
+        status: "checked",
+        checked_at: CHECKS_RAN_AT,
+      },
+    ])}`;
+    const opening = (kind: string, region: string, opened: string, ended: string | null) => ({
+      kind,
+      region_code: region,
+      direction: "up",
+      basis: "usual_range",
+      opened_period: opened,
+      found_on: "2026-12-04",
+      found_on_first_run: false,
+      ended_period: ended,
+      based_on: sql.json([]),
+      sentence: "A factual sentence.",
+    });
+    await sql`insert into public.openings ${sql(
+      OPENINGS.map(({ kind, number, region, opened, ended }) => ({
+        ...opening(kind, region, opened, ended),
+        indicator_number: null,
+        watched_relationship_number: number,
+      })),
+    )}`;
+    await sql`insert into public.openings ${sql({
+      ...opening("unusual_value", OPEN_UNUSUAL_VALUE.region, OPEN_UNUSUAL_VALUE.opened, null),
+      indicator_number: OPEN_UNUSUAL_VALUE.indicator,
+      watched_relationship_number: null,
+    })}`;
   } finally {
     await sql.end();
   }

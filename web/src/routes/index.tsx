@@ -2,9 +2,12 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Page } from "@/components/page";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { SectionHeader } from "@/components/section-header";
+import { StatusGrid } from "@/components/status-grid";
 import { Cta } from "@/components/ui/cta";
 import { WatchedRelationshipCard } from "@/components/watched-relationship-card";
 import { signalsChoicesFrom } from "@/lib/dashboard-choices";
+import type { Region } from "@/lib/indicator-data";
+import { loadWatchedRelationshipStatuses, statusOf } from "@/lib/watched-relationship-statuses";
 import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, SECTIONS } from "@/lib/watched-relationships";
 
 // The Signals dashboard, Spock's home page (spec #149, issue #151).
@@ -13,26 +16,42 @@ export const Route = createFileRoute("/")({
   // The Region and period live in the address, so a shared link opens what the Visitor saw;
   // the defaults (US, 10Y) are left out of it.
   validateSearch: signalsChoicesFrom,
-  // The Watched relationships change only with a migration: read once per visit, not on every choice.
-  // When they cannot be read, the page keeps its title, choices and sections, and says so calmly in place
-  // of the cards (null); the reason goes to the console, for diagnosis.
+  // The Watched relationships change only with a migration, and what the checks found only once a night:
+  // both are read once per visit, not on every choice. When they cannot be read, the page keeps its title,
+  // choices and sections, and says so calmly in place of the grid and the cards (null); the reason goes to the
+  // console, for diagnosis.
   loader: () =>
-    loadWatchedRelationships().catch((error: unknown) => {
-      console.error("Couldn't load the Watched relationships:", error);
-      return null;
-    }),
+    Promise.all([loadWatchedRelationships(), loadWatchedRelationshipStatuses()])
+      .then(([relationships, statuses]) => ({ relationships, statuses }))
+      .catch((error: unknown) => {
+        console.error("Couldn't load the Watched relationships:", error);
+        return null;
+      }),
   staleTime: Number.POSITIVE_INFINITY,
   component: SignalsDashboard,
 });
 
 function SignalsDashboard() {
-  const relationships = Route.useLoaderData();
+  const loaded = Route.useLoaderData();
   const { region = "US", period = "10Y" } = Route.useSearch();
+  // Each Watched relationship with its status in the Region chosen for the charts.
+  const cards = loaded
+    ? loaded.relationships.map((relationship) => ({ relationship, status: statusOf(loaded.statuses, relationship.number, region) }))
+    : [];
   const navigate = Route.useNavigate();
   const router = useRouter();
+  // A cell of the Status grid chooses its Region for the charts, kept in the address, then brings its card into view.
+  const choose = async (relationship: number, chosen: Region) => {
+    await navigate({
+      search: (previous) => ({ ...previous, region: chosen === "US" ? undefined : chosen }),
+      resetScroll: false,
+    });
+    document.getElementById(cardId(relationship))?.scrollIntoView({ block: "start" });
+  };
   return (
     <Page title="Signals">
-      {/* Under the Status grid (#152) and above the charts, so the choices clearly change the charts only (ADR 0009).
+      {loaded && <StatusGrid relationships={loaded.relationships} statuses={loaded.statuses} onChoose={choose} />}
+      {/* Under the Status grid and above the charts, so the choices clearly change the charts only (ADR 0009).
           The row stays at the top of the screen while the charts scroll. */}
       <div className="sticky top-0 z-30 -mx-3 mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-background px-3 py-4">
         <h2 className="font-display text-heading-2">Over time</h2>
@@ -44,7 +63,7 @@ function SignalsDashboard() {
           onChange={(change) => navigate({ search: (previous) => ({ ...previous, ...change }) })}
         />
       </div>
-      {!relationships && (
+      {!loaded && (
         <div className="mt-8 flex flex-col items-start gap-4">
           <p className="text-label-1 text-muted-foreground">Couldn't load the Watched relationships</p>
           <Cta variant="secondary" onClick={() => router.invalidate()}>
@@ -57,15 +76,22 @@ function SignalsDashboard() {
           <section key={section.number} aria-labelledby={`section-${section.number}`} className="flex flex-col gap-8">
             <SectionHeader id={`section-${section.number}`} {...section} />
             <div className="grid grid-cols-12 gap-6 max-md:gap-4">
-              {(relationships ?? [])
-                .filter((r) => r.section === section.number)
-                .map((relationship) => (
+              {cards
+                .filter(({ relationship }) => relationship.section === section.number)
+                .map(({ relationship, status }) => (
                   // W1, the headline relationship, spans the full width; the others share a row, but not under 1024 px.
+                  // Its top stays clear of the pinned Over time row when a Status grid cell brings it into view.
                   <div
                     key={relationship.number}
-                    className={relationship.number === 1 ? "col-span-12 min-w-0" : "col-span-6 min-w-0 max-lg:col-span-12"}
+                    id={cardId(relationship.number)}
+                    className={`min-w-0 scroll-mt-28 max-md:scroll-mt-44 ${relationship.number === 1 ? "col-span-12" : "col-span-6 max-lg:col-span-12"}`}
                   >
-                    <WatchedRelationshipCard relationship={relationship} region={region} period={period} />
+                    <WatchedRelationshipCard
+                      relationship={relationship}
+                      region={region}
+                      period={period}
+                      status={status}
+                    />
                   </div>
                 ))}
             </div>
@@ -76,3 +102,6 @@ function SignalsDashboard() {
   );
 }
 
+
+/** A card's place on the page, "w4", for the Status grid to bring it into view. */
+const cardId = (relationship: number) => `w${relationship}`;

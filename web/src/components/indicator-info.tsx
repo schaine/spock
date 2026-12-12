@@ -3,29 +3,14 @@
 // what rebasing means when the chart is Rebased, which Regions are not updated
 // (issue #81), and a link to its section of the Sources page. A pop-over on a computer, a sheet from the bottom on a phone.
 import { Info } from "@phosphor-icons/react";
-import { useId, useSyncExternalStore } from "react";
+import { useId } from "react";
 import { PageLink } from "@/components/text-link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatDay } from "@/lib/format";
 import type { Region } from "@/lib/indicator-data";
 import { INDICATOR_NOTES, sourcesAnchor, TIMING_MEANING, type Timing } from "@/lib/indicator-notes";
-
-// Under Tailwind's `md` breakpoint, as the rest of the card's phone layout.
-const PHONE = "(max-width: 767.98px)";
-
-function useIsPhone(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(PHONE);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(PHONE).matches,
-    // The server cannot know the screen: the panel is closed until a tap, by which time the browser knows.
-    () => false,
-  );
-}
+import { useIsPhone } from "@/lib/use-is-phone";
 
 const TRIGGER =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

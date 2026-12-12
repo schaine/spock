@@ -1,7 +1,7 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
 // its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
-// Until the checks (#152) and the charts (#156, #157) arrive, every card reads "Not checked yet" and
-// "Chart coming soon".
+// Its status is the same as in the Status grid, in words (issue #152); until the charts (#156, #157) arrive, every
+// card reads "Chart coming soon".
 import { CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
@@ -9,6 +9,7 @@ import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Period, Region } from "@/lib/indicator-data";
+import { checkedDay, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
 import type { WatchedRelationship } from "@/lib/watched-relationships";
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
@@ -19,10 +20,13 @@ export function WatchedRelationshipCard({
   relationship,
   region,
   period,
+  status,
 }: {
   relationship: WatchedRelationship;
   region: Region;
   period: Period;
+  /** Its status in the chosen Region. */
+  status: WatchedRelationshipStatus;
 }) {
   const titleId = useId();
   const hasData = relationship.regionsWithData.includes(region);
@@ -39,12 +43,32 @@ export function WatchedRelationshipCard({
         <LinkedIndicators relationship={relationship} region={region} period={period} />
       </header>
       {/* The status slot: always exactly one status, so a card is never silent. */}
-      <p className="text-label-2 text-muted-foreground">Not checked yet</p>
+      <StatusSlot status={status} />
       {/* The chart's place keeps one height, with or without data, so the page never jumps. */}
       <div className="mt-auto flex items-center justify-center rounded-md text-center" style={{ height: CHART_HEIGHT }}>
         <p className="text-label-1 text-muted-foreground">{hasData ? "Chart coming soon" : `No data for ${region}`}</p>
       </div>
     </Card>
+  );
+}
+
+/**
+ * The card's status in words, as in the Status grid. An Open Divergence or Pattern stands out from the calm
+ * statuses until the Detection banner replaces it (#153); a calm card says when it was checked.
+ */
+function StatusSlot({ status }: { status: WatchedRelationshipStatus }) {
+  const { words, since } = statusWords(status);
+  if (status.status === "open") {
+    return (
+      <p className="text-label-2">
+        <span className="font-medium">{words}</span> <span className="text-muted-foreground">· {since}</span>
+      </p>
+    );
+  }
+  return (
+    <p className="text-label-2 text-muted-foreground">
+      {status.status === "nothing_detected" ? `${words} · checked ${checkedDay(status.checkedAt)}` : words}
+    </p>
   );
 }
 
