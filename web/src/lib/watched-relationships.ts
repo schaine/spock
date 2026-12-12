@@ -38,7 +38,7 @@ export const SECTIONS = [
   },
 ] as const;
 
-export type Kind = "divergence" | "pattern";
+export type WatchedRelationshipKind = "divergence" | "pattern";
 
 /** One Indicator a Watched relationship compares, as its "Linked to [X] Indicators" list names it. */
 export interface LinkedIndicator {
@@ -52,7 +52,7 @@ export interface WatchedRelationship {
   /** 1 for W1. */
   number: number;
   question: string;
-  kind: Kind;
+  kind: WatchedRelationshipKind;
   /** The number of its section, 1 to 4. */
   section: number;
   indicators: LinkedIndicator[];
@@ -63,7 +63,7 @@ export interface WatchedRelationship {
 interface RelationshipRow {
   number: number;
   question: string;
-  kind: Kind;
+  kind: WatchedRelationshipKind;
   section: number;
   watched_relationship_indicators: {
     indicator_number: number;
@@ -85,11 +85,15 @@ interface SeriesRow {
  * a Series "coming soon" counts as no data, as on the Data dashboard.
  */
 function hasData(relationship: RelationshipRow, region: Region, series: SeriesRow[]): boolean {
-  const collected = (indicator: number) =>
-    series.some((s) => s.indicator_number === indicator && (s.region_code === region || s.region_code === null));
+  const collected = (indicator: number, inRegion: Region = region) =>
+    series.some((s) => s.indicator_number === indicator && (s.region_code === inRegion || s.region_code === null));
   const indicators = relationship.watched_relationship_indicators;
   if (relationship.kind === "divergence") {
-    return indicators.filter((i) => i.role === "headline").every((i) => collected(i.indicator_number));
+    const headline = indicators.filter((i) => i.role === "headline");
+    // A Divergence with one headline Indicator compares Regions with each other (W8): its chart always shows
+    // the three Regions (ADR 0009), so it has data wherever any Region has.
+    if (headline.length === 1) return REGIONS.some((r) => collected(headline[0].indicator_number, r));
+    return headline.every((i) => collected(i.indicator_number, region));
   }
   return indicators.some((i) => collected(i.indicator_number));
 }

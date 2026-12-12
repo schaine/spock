@@ -193,3 +193,13 @@ test("the Over time row stays at the top of the screen while the sections scroll
   await expect(page.getByRole("radiogroup", { name: "Period" })).toBeInViewport();
   await expect(page.getByRole("heading", { level: 1, name: "Signals" })).not.toBeInViewport();
 });
+
+test("on a 375 px phone, nothing on the page is wider than the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openSignals(page);
+  await expect(card(page, "Are young people hit first?")).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await card(page, "Is AI investment replacing the jobs it targets?").getByRole("button", { name: /^Linked to/ }).click();
+  for (const item of await page.getByRole("menuitem").all()) await expect(item).toBeInViewport();
+});
