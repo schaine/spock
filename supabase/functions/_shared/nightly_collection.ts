@@ -6,6 +6,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { collectors } from "./collectors/index.ts";
 import { type CollectorTools, type Observation, PublisherError, type SeriesToCollect } from "./collectors/collector.ts";
 import { computations, type ComputedInput, type InputValues } from "./computed_series.ts";
+import { runChecks } from "./checks.ts";
 
 export interface NightlyRunInput extends CollectorTools {
   /** A database client with the collection's rights (the secret key). */
@@ -85,6 +86,9 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
   // After the Series' own lines, so a first load reads "History loaded", then its Breaks.
   const { error: breaksError } = await db.rpc("log_new_breaks", { p_checked_at: now.toISOString() });
   if (breaksError) throw breaksError;
+
+  // Last, once tonight's values, Revisions and Breaks are stored (spec #115).
+  await runChecks(db, now);
 }
 
 /**

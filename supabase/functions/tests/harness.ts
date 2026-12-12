@@ -30,7 +30,8 @@ export const TEST_FRED_KEY = "testkeytestkeytestkeytestkey1234";
 export async function resetCollectedData(): Promise<void> {
   const sql = postgres(env("SUPABASE_DB_URL"), { onnotice: () => {} });
   try {
-    await sql`truncate public.series_values, public.series_checks, public.update_log restart identity`;
+    await sql`truncate public.series_values, public.series_checks, public.update_log, public.openings,
+      public.check_status restart identity`;
     // Undo a switch to a company's first report made by an earlier test.
     await sql`update public.series set first_report_at = null where first_report_at is not null`;
   } finally {

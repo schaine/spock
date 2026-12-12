@@ -5,6 +5,9 @@ Answers of FRED's `fred/series/observations` API (JSON), used by the tests in pl
 - `UNRATE_through_2026-10.json`: `UNRATE` up to October 2026.
 - `UNRATE_through_2026-09.json`: the same answer without its last month, as FRED answered before the October 2026
   release.
+- `UNRATE_through_2020-04.json` and `UNRATE_through_2020-12.json`: `UNRATE_through_2026-10.json` cut after April
+  2020 and after December 2020, to stand for nights before the May 2020 and January 2021 releases (the values are
+  today's, not those FRED gave then).
 - `UNRATE_vintage_2020-01-09_from_2018-05.json` and `UNRATE_vintage_2020-01-10_from_2018-05.json`: `UNRATE` as FRED
   gave it on 9 and 10 January 2020, both trimmed to start in May 2018. The second adds December 2019 and revises one
   month left in the trimmed window: July 2018, from 3.9 to 3.8.
