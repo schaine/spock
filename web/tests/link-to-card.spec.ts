@@ -31,7 +31,7 @@ test("a link naming household loan arrears opens its tab, scrolled to its card, 
 });
 
 test("a link naming an Indicator opens its Core family tab even when the address names another tab", async ({ page }) => {
-  await openData(page, "/data?region=US#consumer-confidence-and-unemployment-fears");
+  await openData(page, "/data?tab=ai-investment&region=US#consumer-confidence-and-unemployment-fears");
 
   await expect(page.getByRole("tab", { name: "Households" })).toHaveAttribute("aria-selected", "true");
   await expect(card(page, "Consumer confidence and unemployment fears")).toBeInViewport();
@@ -40,17 +40,19 @@ test("a link naming an Indicator opens its Core family tab even when the address
   // Once there, the Visitor's own choices work as usual.
   await page.getByRole("tab", { name: "Jobs" }).click();
   await expect(page.getByRole("tab", { name: "Jobs" })).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL("/data?region=US&tab=jobs");
+  await expect(page).toHaveURL("/data?tab=jobs&region=US");
 });
 
-test("a link naming an unknown Indicator opens the Data dashboard as usual, with no error", async ({ page }) => {
-  const errors: Error[] = [];
-  page.on("pageerror", (error) => errors.push(error));
-  await openData(page, "/data?region=EU#no-such-indicator");
+for (const fragment of ["no-such-indicator", "%E0"]) {
+  test(`a link naming an unknown Indicator (#${fragment}) opens the Data dashboard as usual, with no error`, async ({ page }) => {
+    const errors: Error[] = [];
+    page.on("pageerror", (error) => errors.push(error));
+    await openData(page, `/data?region=EU#${fragment}`);
 
-  await expect(page.getByRole("tab", { name: "Jobs" })).toHaveAttribute("aria-selected", "true");
-  await expect(checked(page, "Region")).toHaveText("EU");
-  await expect(card(page, "Unemployment rate")).toBeVisible();
-  await expect(page.getByText("Couldn't load the Data dashboard")).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
+    await expect(page.getByRole("tab", { name: "Jobs" })).toHaveAttribute("aria-selected", "true");
+    await expect(checked(page, "Region")).toHaveText("EU");
+    await expect(card(page, "Unemployment rate")).toBeVisible();
+    await expect(page.getByText("Couldn't load the Data dashboard")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

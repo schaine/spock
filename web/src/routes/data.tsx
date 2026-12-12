@@ -5,7 +5,13 @@ import { RegionAndPeriod } from "@/components/region-and-period";
 import { Page } from "@/components/page";
 import { Cta } from "@/components/ui/cta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CORE_FAMILIES, type CoreFamilySlug, type DataDashboardCards, loadDataDashboardCards } from "@/lib/core-families";
+import {
+  CORE_FAMILIES,
+  type CoreFamilySlug,
+  coreFamilyOf,
+  type DataDashboardCards,
+  loadDataDashboardCards,
+} from "@/lib/core-families";
 import { type DashboardChoices, dashboardChoicesFrom } from "@/lib/dashboard-choices";
 import type { RegionChoice } from "@/lib/indicator-data";
 
@@ -13,7 +19,6 @@ export const Route = createFileRoute("/data")({
   head: () => ({ meta: [{ title: "Data · Spock" }] }),
   // The open tab, the Region and the period live in the address, so a shared link opens what the
   // Visitor saw (spec #71, story 14); the defaults (Jobs, All regions, 10Y) are left out of it.
-  // A fragment naming an Indicator ("#job-openings") opens on its card (issue #150).
   validateSearch: dashboardChoicesFrom,
   // Which cards each tab shows changes at most once a night: read once per visit, not on every tab change.
   loader: () => loadDataDashboardCards(),
@@ -53,7 +58,8 @@ function DataDashboard() {
             </h2>
             <div className="mt-6 grid grid-cols-12 gap-6 max-md:gap-4">
               {cards[family.slug].map((indicator) => (
-                <div key={indicator.number} id={indicator.slug} className="col-span-6 min-w-0 max-lg:col-span-12">
+                // Named by the Indicator's address name, so a link can open on it; it stops short of the screen's edge.
+                <div key={indicator.number} id={indicator.slug} className="col-span-6 min-w-0 scroll-mt-8 max-lg:col-span-12">
                   <IndicatorCard
                     number={indicator.number}
                     name={indicator.name}
@@ -79,8 +85,8 @@ function DataDashboard() {
 }
 
 /**
- * A link from the Signals dashboard names one Indicator in its fragment (#151): open the tab of its Core
- * family, even if the address names another, then bring its card into view. The browser keeps the
+ * A link from the Signals dashboard (#151) names one Indicator in its fragment, "#job-openings": open
+ * the tab of its Core family, even if the address names another, then bring its card into view. The browser keeps the
  * fragment to itself, so the server renders the page without it and this runs once in the browser.
  * An Indicator with no card here (unknown, or no data yet) leaves the page as it opened.
  */
@@ -89,8 +95,9 @@ function useOpenOnLinkedCard(cards: DataDashboardCards, tab: CoreFamilySlug) {
   const handled = useRef(false);
   useEffect(() => {
     if (handled.current) return;
-    const slug = decodeURIComponent(window.location.hash.slice(1));
-    const family = CORE_FAMILIES.find((f) => cards[f.slug].some((card) => card.slug === slug));
+    // Compared as written, never decoded: a malformed fragment ("#%E0") is just an unknown Indicator.
+    const slug = window.location.hash.slice(1);
+    const family = coreFamilyOf(cards, slug);
     if (!family) {
       handled.current = true;
       return;
