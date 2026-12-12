@@ -16,13 +16,15 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 
 ## Choosing a chart form
 
+**Understand before you draw.** Before drawing any chart, understand the data to display (its shape, units and coverage) and the question the chart must answer. Only then choose the form. If one form clearly fits, use it; if several fit, ask the Owner, with your recommendation. The list of chart types to avoid at the end of this section only helps you decide faster: it never replaces this thinking.
+
 Lines over time and grouped bars are the two forms in use (see Chart card). Use this routine before proposing any other form. It uses two references, filtered through Spock's rules: the *FT Visual Vocabulary* (the Financial Times' chart poster, github.com/Financial-Times/chart-doctor, English edition `visual-vocabulary/Visual-vocabulary-en.pdf`), which sorts forms by the message they carry, and the decision tree of *From Data to Viz* (data-to-viz.com, Yan Holtz and Conor Healy), which sorts them by the shape of the data. Link to the FT poster; do not copy it into the repository, as its content is the FT's copyright.
 
 1. **Start from the message.** Write the one question the chart answers, in plain words ("Are young people hit first?"), and name the kind of message with the FT Visual Vocabulary's word for it: Change over time, Deviation, Correlation, Ranking, Magnitude, Distribution or Part-to-whole. The form serves that question, not the other way round.
 2. **Name the data's shape.** How many Indicators (one, two, more)? How many Regions? Over time, or at one date?
 3. **Find the branch** in the table below and take its candidate forms.
 4. **Filter the candidates** through the rules on this page: monochrome with one highlight, readable at 375 px, Regions never stacked.
-5. **Recommend one form**, with the one or two forms you dropped and why. A form not yet in this design system is a product decision: propose it to the Owner before building it, and add it here once approved.
+5. **Decide, or ask.** If one form clearly fits, take it and say which one or two forms you dropped and why. If several fit, ask the Owner, recommending one. A form not yet in this design system is a product decision: propose it to the Owner before building it, and add it here once approved.
 
 | Data shape | Message (FT) | Candidates | Spock's choice |
 | --- | --- | --- | --- |
@@ -34,7 +36,7 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 | Many Indicators or Regions across time, at a glance | Change over time | Heatmap, small multiples | Heatmap with the `--color-heat-1…5` ramp, or small multiples (the same small chart repeated, one per Region) |
 | Parts that add up to a whole (for example, employment split by industry) | Part-to-whole | Stacked bars, stacked area | Stacked bars, only for true shares |
 
-**Don't use:**
+**Avoid these chart types.** Each one comes with its reason, so you can rule it out quickly; it is a shortcut for the routine above, not a substitute for it.
 
 - **Stacked area or stream graphs for Regions.** Regions do not add up to a total, and France is inside the European Union, so stacking counts France twice.
 - **Maps.** Three Regions are too few to be worth a map.
