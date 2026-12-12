@@ -1,6 +1,6 @@
 // The Data dashboard's choices as its address keeps them (spec #71, story 14):
 // the open tab, the Region and the period. The defaults (Jobs, All regions, 10Y)
-// are left out of the address.
+// are left out of the address. The Signals dashboard keeps its Region and period the same way.
 import { type CoreFamilySlug, isCoreFamily } from "@/lib/core-families";
 import { isPeriod, isRegion, type Period, type Region } from "@/lib/indicator-data";
 
@@ -16,6 +16,15 @@ export function regionAndPeriodFrom(search: Record<string, unknown>): { region?:
     ...(isRegion(search.region) && { region: search.region }),
     ...(isPeriod(search.period) && search.period !== "10Y" && { period: search.period }),
   };
+}
+
+/**
+ * The Signals dashboard's Region and period (spec #149): one Region, US by default; the defaults are left out.
+ * Both keys are always given, even undefined, so an address's own value ("All regions") never shows through.
+ */
+export function signalsChoicesFrom(search: Record<string, unknown>): { region?: Region; period?: Period } {
+  const { region, period } = regionAndPeriodFrom(search);
+  return { region: region === "US" ? undefined : region, period };
 }
 
 export function dashboardChoicesFrom(search: Record<string, unknown>): DashboardChoices {

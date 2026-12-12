@@ -1,6 +1,7 @@
 // The Region and period choices (spec #71, stories 8 and 9): side by side, as
-// Segmented controls, on the Data dashboard for every card, and on a large view
-// for its Indicator only (story 45).
+// Segmented controls, on the Data dashboard for every card, on a large view
+// for its Indicator only (story 45), and on the Signals dashboard for every
+// chart, without All regions (ADR 0009).
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { isPeriod, isRegion, PERIODS, type Period, type Region, REGION_CHOICES, type RegionChoice } from "@/lib/indicator-data";
 
@@ -8,11 +9,17 @@ export function RegionAndPeriod({
   region,
   period,
   onChange,
+  regionChoices = REGION_CHOICES,
+  defaultRegion = "All regions",
 }: {
   region: RegionChoice;
   period: Period;
-  /** Called with the new choice, defaults left out (All regions and 10Y are `undefined`). */
+  /** Called with the new choice, defaults left out (the default Region and 10Y are `undefined`). */
   onChange: (change: { region?: Region; period?: Period }) => void;
+  /** The Region options, in order: All regions and the three Regions unless a page says otherwise. */
+  regionChoices?: readonly RegionChoice[];
+  /** The Region a page opens on, left out of its address. */
+  defaultRegion?: RegionChoice;
 }) {
   return (
     <div className="flex flex-wrap gap-3">
@@ -21,9 +28,11 @@ export function RegionAndPeriod({
         aria-label="Region"
         value={region}
         // Choosing the selected option again keeps it: a choice is never empty.
-        onValueChange={(value: string) => value && onChange({ region: isRegion(value) ? value : undefined })}
+        onValueChange={(value: string) =>
+          value && onChange({ region: isRegion(value) && value !== defaultRegion ? value : undefined })
+        }
       >
-        {REGION_CHOICES.map((choice) => (
+        {regionChoices.map((choice) => (
           <ToggleGroupItem key={choice} value={choice}>
             {choice}
           </ToggleGroupItem>

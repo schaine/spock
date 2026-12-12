@@ -1,4 +1,4 @@
-import { BookOpenText, type Icon, Table } from "@phosphor-icons/react";
+import { BookOpenText, type Icon, Pulse, Table } from "@phosphor-icons/react";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   NavigationMenu,
@@ -7,8 +7,8 @@ import {
   NavigationMenuList,
 } from "@/components/ui/navigation-menu";
 
-// Signals joins the dock when its dashboard is built (#60).
-const PAGES: { to: "/data" | "/sources"; label: string; icon: Icon }[] = [
+const PAGES: { to: "/" | "/data" | "/sources"; label: string; icon: Icon }[] = [
+  { to: "/", label: "Signals", icon: Pulse },
   { to: "/data", label: "Data", icon: Table },
   { to: "/sources", label: "Sources", icon: BookOpenText },
 ];
@@ -22,7 +22,8 @@ export function NavigationDock() {
     >
       <NavigationMenuList>
         {PAGES.map(({ to, label, icon: PageIcon }) => {
-          const current = pathname === to || pathname.startsWith(`${to}/`);
+          // "/" is current on the home page only, not on every page below it.
+          const current = pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
           return (
             <NavigationMenuItem key={to}>
               <NavigationMenuLink asChild active={current}>
