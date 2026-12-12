@@ -20,7 +20,7 @@ export interface WatchedRelationshipStatuses {
   byRelationshipAndRegion: Record<string, WatchedRelationshipStatus>;
 }
 
-export const statusKey = (relationship: number, region: Region) => `${relationship}-${region}`;
+const statusKey = (relationship: number, region: Region) => `${relationship}-${region}`;
 
 export function statusOf(statuses: WatchedRelationshipStatuses, relationship: number, region: Region): WatchedRelationshipStatus {
   return statuses.byRelationshipAndRegion[statusKey(relationship, region)] ?? { status: "not_checked_yet" };
@@ -102,7 +102,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = status;
     }
   }
-  // Oldest first, so that of two Open at once, the one open the longest gives the "since" date.
+  // Newest first, so that of two Open at once the oldest is written last: the one open the longest gives the "since" date.
   for (const row of [...openings.data].reverse()) {
     for (const region of regionsOf(row.region_code)) {
       byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = {

@@ -35,7 +35,7 @@ export function StatusGrid({
   const titleId = useId();
   const isPhone = useIsPhone();
   // On a phone the cells are too narrow for the full words: a tap opens them, with a way on to the card.
-  const [opened, setOpened] = useState<{ relationship: WatchedRelationship; region: Region } | null>(null);
+  const [shownCell, setShownCell] = useState<{ relationship: WatchedRelationship; region: Region } | null>(null);
   return (
     <Card className="mt-10 gap-6 max-md:p-5">
       <header className="flex flex-col gap-2">
@@ -75,7 +75,7 @@ export function StatusGrid({
                     <span key={region} role="cell" className="min-w-0">
                       <StatusCell
                         status={statusOf(statuses, relationship.number, region)}
-                        onClick={() => (isPhone ? setOpened({ relationship, region }) : onChoose(relationship.number, region))}
+                        onClick={() => (isPhone ? setShownCell({ relationship, region }) : onChoose(relationship.number, region))}
                       />
                     </span>
                   ))}
@@ -84,14 +84,14 @@ export function StatusGrid({
           </div>
         ))}
       </div>
-      <Sheet open={opened !== null} onOpenChange={(open) => !open && setOpened(null)}>
-        {opened && (
+      <Sheet open={shownCell !== null} onOpenChange={(open) => !open && setShownCell(null)}>
+        {shownCell && (
           <SheetContent side="bottom">
-            <SheetTitle>{opened.relationship.question}</SheetTitle>
+            <SheetTitle>{shownCell.relationship.question}</SheetTitle>
             <SheetDescription asChild>
               <div className="flex flex-col gap-1 text-label-1">
-                <span className="text-muted-foreground">{opened.region}</span>
-                <FullWords status={statusOf(statuses, opened.relationship.number, opened.region)} />
+                <span className="text-muted-foreground">{shownCell.region}</span>
+                <FullWords status={statusOf(statuses, shownCell.relationship.number, shownCell.region)} />
               </div>
             </SheetDescription>
             <Cta
@@ -99,11 +99,11 @@ export function StatusGrid({
               icon={ArrowDown}
               className="w-fit"
               onClick={() => {
-                setOpened(null);
-                onChoose(opened.relationship.number, opened.region);
+                setShownCell(null);
+                onChoose(shownCell.relationship.number, shownCell.region);
               }}
             >
-              Go to its chart for {opened.region}
+              Go to its chart for {shownCell.region}
             </Cta>
           </SheetContent>
         )}
