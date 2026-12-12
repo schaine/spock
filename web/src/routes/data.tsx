@@ -1,11 +1,17 @@
 import { createFileRoute, type ErrorComponentProps, useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { IndicatorCard } from "@/components/indicator-card";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { Page } from "@/components/page";
 import { Cta } from "@/components/ui/cta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CORE_FAMILIES, type CoreFamilySlug, loadDataDashboardCards } from "@/lib/core-families";
+import {
+  CORE_FAMILIES,
+  type CoreFamilySlug,
+  coreFamilyOf,
+  type DataDashboardCards,
+  loadDataDashboardCards,
+} from "@/lib/core-families";
 import { type DashboardChoices, dashboardChoicesFrom } from "@/lib/dashboard-choices";
 import type { RegionChoice } from "@/lib/indicator-data";
 
@@ -30,6 +36,7 @@ function DataDashboard() {
   const choose = (change: DashboardChoices) => navigate({ search: (previous) => ({ ...previous, ...change }) });
   // One Region and one period for every card in every tab (spec #71, stories 8 and 9).
   const choices = <RegionAndPeriod region={regionChoice} period={period} onChange={choose} />;
+  useOpenOnLinkedCard(cards, tab);
   return (
     <Page title="Data" actions={choices}>
       <Tabs
@@ -51,7 +58,8 @@ function DataDashboard() {
             </h2>
             <div className="mt-6 grid grid-cols-12 gap-6 max-md:gap-4">
               {cards[family.slug].map((indicator) => (
-                <div key={indicator.number} className="col-span-6 min-w-0 max-lg:col-span-12">
+                // Named by the Indicator's address name, so a link can open on it; it stops short of the screen's edge.
+                <div key={indicator.number} id={indicator.slug} className="col-span-6 min-w-0 scroll-mt-8 max-lg:col-span-12">
                   <IndicatorCard
                     number={indicator.number}
                     name={indicator.name}
@@ -74,6 +82,34 @@ function DataDashboard() {
       </Tabs>
     </Page>
   );
+}
+
+/**
+ * A link from the Signals dashboard (#151) names one Indicator in its fragment, "#job-openings": open
+ * the tab of its Core family, even if the address names another, then bring its card into view. The browser keeps the
+ * fragment to itself, so the server renders the page without it and this runs once in the browser.
+ * An Indicator with no card here (unknown, or no data yet) leaves the page as it opened.
+ */
+function useOpenOnLinkedCard(cards: DataDashboardCards, tab: CoreFamilySlug) {
+  const navigate = Route.useNavigate();
+  const handled = useRef(false);
+  useEffect(() => {
+    if (handled.current) return;
+    // Compared as written, never decoded: a malformed fragment ("#%E0") is just an unknown Indicator.
+    const slug = window.location.hash.slice(1);
+    const family = coreFamilyOf(cards, slug);
+    if (!family) {
+      handled.current = true;
+      return;
+    }
+    if (family.slug !== tab) {
+      // Replaces the address rather than adding a step, so "Back" leaves the page as the link came in.
+      navigate({ search: (previous) => ({ ...previous, tab: family.slug }), hash: slug, replace: true });
+      return;
+    }
+    handled.current = true;
+    document.getElementById(slug)?.scrollIntoView({ block: "start" });
+  }, [cards, tab, navigate]);
 }
 
 /** When the list of cards cannot be read, the page says so calmly and offers to try again. */

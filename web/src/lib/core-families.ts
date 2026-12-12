@@ -33,6 +33,10 @@ export interface DashboardCard {
 /** The cards of each Core family, in the order of the research note (the Indicators' numbers). */
 export type DataDashboardCards = Record<CoreFamilySlug, DashboardCard[]>;
 
+/** The Core family whose tab shows the card of the Indicator named `slug`, or undefined when no tab does. */
+export const coreFamilyOf = (cards: DataDashboardCards, slug: string) =>
+  CORE_FAMILIES.find((family) => cards[family.slug].some((card) => card.slug === slug));
+
 interface SeriesRow extends ShownSeries {
   for_watched_relationships_only?: boolean;
 }
