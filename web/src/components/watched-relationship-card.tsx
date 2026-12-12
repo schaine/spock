@@ -1,18 +1,23 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
 // its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
-// Its status is the same as in the Status grid, in words (issue #152); until the charts (#156, #157) arrive, every
-// card reads "Chart coming soon".
+// Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156); until
+// theirs arrive, W8 (#158) and the Patterns (#157) read "Chart coming soon".
 import { CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
+import { DivergenceFiguresView } from "@/components/divergence-chart";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { drawsDivergence } from "@/lib/divergence-figures";
 import type { Period, Region } from "@/lib/indicator-data";
 import { checkedDay, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
 import type { WatchedRelationship } from "@/lib/watched-relationships";
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
+
+/** W9 uses worldwide figures only: the same chart whatever the Region (ADR 0009). */
+const WORLDWIDE = new Set([9]);
 
 const CHIP = "inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-[15px] font-medium text-foreground";
 
@@ -36,6 +41,7 @@ export function WatchedRelationshipCard({
         <div className="flex items-center gap-2">
           <span className={CHIP}>W{relationship.number}</span>
           <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
+          {WORLDWIDE.has(relationship.number) && <span className={CHIP}>Worldwide</span>}
         </div>
         <h3 id={titleId} className="font-display text-heading-2">
           {relationship.question}
@@ -45,9 +51,19 @@ export function WatchedRelationshipCard({
       {/* The status slot: always exactly one status, so a card is never silent. */}
       <StatusSlot status={status} />
       {/* The chart's place keeps one height, with or without data, so the page never jumps. */}
-      <div className="mt-auto flex items-center justify-center rounded-md text-center" style={{ height: CHART_HEIGHT }}>
-        <p className="text-label-1 text-muted-foreground">{hasData ? "Chart coming soon" : `No data for ${region}`}</p>
-      </div>
+      {drawsDivergence(relationship.number) ? (
+        <DivergenceFiguresView
+          relationship={relationship.number}
+          question={relationship.question}
+          region={region}
+          chartRegion={WORLDWIDE.has(relationship.number) ? null : region}
+          period={period}
+        />
+      ) : (
+        <div className="mt-auto flex items-center justify-center rounded-md text-center" style={{ height: CHART_HEIGHT }}>
+          <p className="text-label-1 text-muted-foreground">{hasData ? "Chart coming soon" : `No data for ${region}`}</p>
+        </div>
+      )}
     </Card>
   );
 }

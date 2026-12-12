@@ -6,7 +6,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled just above the plot in `label-2`, `muted-foreground`, so a peak never runs into the name.
-3. **Watched relationship charts overlay two or more Indicators** (until the brainstorms of the Divergence and Pattern chart tickets decide, Owner 2026-12-10) on one time axis, normalised to a common start (index = 100) or shown as 12-month growth rates. The area between the two headline lines of a Divergence may be filled with `--color-gap-wash` (a light cyan tint).
+3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** (below); how a Pattern is drawn is decided by its own ticket's brainstorm (#157).
 4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
@@ -29,7 +29,8 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 | Data shape | Message (FT) | Candidates | Spock's choice |
 | --- | --- | --- | --- |
 | One Indicator, one to three Regions, over time | Change over time | Line, area, heatmap | **Line** (rule 1) |
-| Two or more Indicators, one Region, over time (a Watched relationship) | Correlation; Deviation for a Divergence | Overlaid lines, connected scatter | **Overlaid lines** (rule 3). Connected scatter is the candidate for a pair whose path tells the story, such as W5's job openings against unemployment (the Beveridge curve). |
+| Two Indicators, one Region, over time (a Divergence) | Deviation | Two lines with the gap shaded, one line for the gap, 12-month changes, connected scatter | **Divergence chart** (below; Owner, 2026-12-12). The other three were dropped in the brainstorm of #156 (`docs/research/divergence-charts.md`). |
+| More than two Indicators, one Region, over time (a Pattern) | Correlation | Heatmap, small multiples, overlaid 12-month changes | Decided by the brainstorm of #157 |
 | One Indicator, three Regions, compared year by year | Magnitude | Grouped bars, lollipop | **Grouped bars** (Chart card) |
 | One Indicator, three Regions, two dates ("2019 against now") | Change over time | Slope chart, grouped bars | Grouped bars until a slope chart is approved |
 | Latest values ranked across Regions | Ranking | Bars, lollipop | Bars, when ranking is added |
@@ -45,6 +46,19 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 - **Dual axes** (a second scale on the right of the chart). Two scales can be stretched to suggest any link between two lines. Put Indicators on one scale instead: index = 100 or 12-month growth rates (rule 3).
 - **Fan charts** (a forecast whose band of uncertainty widens with time). Spock shows official figures, never forecasts.
 - **The posters' colour coding.** The FT Visual Vocabulary and *From Data to Viz* colour their charts by purpose (distribution, ranking, evolution and so on). Spock's charts stay black, grey and silver.
+
+## Divergence chart
+
+How a Divergence card draws its two Indicators (approved by the Owner on 2026-12-12, after the brainstorm of #156, `docs/research/divergence-charts.md`). It answers "Have these two figures drifted apart, and since when?", a Deviation.
+
+- **Two lines, the gap between them shaded.** The headline Indicator `black` 2 px, the second `grey` 2 px, the area between them `--color-gap-wash`, under the lines and above the Historical episodes. Each line ends on a 4 px dot.
+- **One scale, never two.** Two rates are shown as they are ("%" on the ticks). Two counts of people or job openings are shown as they are, in thousands, or in millions once a line reaches a million ("Thousand" or "Million" at the top of the y-axis). Anything else (indexes, money, a mix) is **Rebased to 100 at the first date both lines share in the period**, with "Index, Q1 2017 = 100" at the top of the y-axis and the index-100 line.
+- **Different frequencies:** both lines are drawn at the slower one, the faster averaged over each of its periods, as the check compares them (ADR 0007). Only complete periods count: a quarter with one month published is left out.
+- **Tags above the chart** are its legend, as Region tags are: a sample of each line, its short name, then its latest value and period ("Under 25 9.3% · Nov 2026"), or, when Rebased, how far it moved ("Productivity +23.0% since Q1 2017"). A long tag breaks between its name and its value on a narrow card. Lines are also named at their end from 480 px of chart (rule 6).
+- **The tooltip** lists both lines on the date under the pointer; a Rebased line shows its value on the chart and its real figure ("Productivity 123.0 · 122.3 index (2017 = 100)").
+- **Unchanged by the status:** no Measure switch, and the chart is the same whether or not a Detection banner shows (rule 4).
+- **Worldwide figures** (W9) draw the same chart whatever the Region, and the card carries a "Worldwide" chip. Several companies' figures are added up only on the periods where every one has published, so the line never jumps when a company starts reporting.
+- **No data:** when the Region lacks one of the two lines, the chart's place keeps its height and says "No data for FR".
 
 ## Motion and interaction
 

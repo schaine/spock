@@ -24,10 +24,10 @@ export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string 
 }
 
 /** Below this, a chart is too short to read; the card's latest values never take that much room. */
-const MIN_CHART_HEIGHT = 160;
+export const MIN_CHART_HEIGHT = 160;
 
 // The tooltip looks like Spock's other pop-overs: paper, the overlay shadow, 12 px radius, label-2.
-const TOOLTIP_STYLE = {
+export const TOOLTIP_STYLE = {
   "--ts-chart-tooltip-background": "var(--color-popover)",
   "--ts-chart-tooltip-color": "var(--color-popover-foreground)",
   "--ts-chart-tooltip-border": "none",
@@ -44,7 +44,7 @@ interface Row {
 }
 
 /** Design tokens, read from CSS so a token change restyles the chart (design-system/README.md). */
-function tokens() {
+export function tokens() {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
@@ -53,6 +53,7 @@ function tokens() {
     fr: token("--color-series-fr"),
     black: token("--color-black"),
     episode: token("--color-episode"),
+    gapWash: token("--color-gap-wash"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
     // label-1 and label-2, in pixels, for the text the chart draws itself.
@@ -85,20 +86,20 @@ function valueDomain(regions: RegionFigures[]): [number, number] {
 }
 
 /** About one year label per 60 px; years shortened ("’18") on narrow charts. */
-function yearLabel(width: number) {
+export function yearLabel(width: number) {
   return (value: Date) => (width < 480 ? `’${String(value.getUTCFullYear()).slice(2)}` : String(value.getUTCFullYear()));
 }
 
-const yearsBetween = (start: Date, end: Date) => Math.floor((end.getTime() - start.getTime()) / (365.25 * 24 * 3600 * 1000));
+export const yearsBetween = (start: Date, end: Date) => Math.floor((end.getTime() - start.getTime()) / (365.25 * 24 * 3600 * 1000));
 
 /** Keeps a band's full name only where it fits (Historical episode band). */
-function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date, end: Date) {
+export function episodeLabel(episode: HistoricalEpisode, plotWidth: number, start: Date, end: Date) {
   const bandWidth = ((episode.end.getTime() - episode.start.getTime()) / (end.getTime() - start.getTime())) * plotWidth;
   return bandWidth >= episode.name.length * 7 + 12 ? episode.name : episode.shortName;
 }
 
 /** Pushes end-of-line labels apart, in the y unit, so two close Regions' names never touch. */
-function spreadApart(ends: { region: Region; value: number }[], minGap: number) {
+export function spreadApart<K>(ends: { region: K; value: number }[], minGap: number) {
   const sorted = [...ends].sort((a, b) => a.value - b.value);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].value - sorted[i - 1].value < minGap) sorted[i] = { ...sorted[i], value: sorted[i - 1].value + minGap };
@@ -113,7 +114,7 @@ const LINE_REACH = 16;
 const REST_BEFORE_FADE = 80;
 
 /** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
-const END_LABELS_MIN_WIDTH = 480;
+export const END_LABELS_MIN_WIDTH = 480;
 
 export function IndicatorChart({
   name,

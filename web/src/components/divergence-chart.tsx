@@ -1,0 +1,348 @@
+// A Divergence card's chart on the Signals dashboard (issue #156): its two Indicators as two lines, headline black
+// and second grey, the gap between them shaded, over the Historical episodes (Owner, 2026-12-12;
+// design-system/data-visualisation.md, "Divergence chart"). It never changes with the card's status: a Detection
+// banner sits above it, never on it.
+import { type ChartPoint, crosshair, defineChart, dot, lineY, rect, ruleY, text, areaY } from "@tanstack/charts";
+import { decorative } from "@tanstack/charts/mark/decorative";
+import { Chart } from "@tanstack/charts/react";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { scaleUtc } from "@tanstack/charts/scales/time";
+import { tooltip } from "@tanstack/charts/tooltip";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  CHART_HEIGHT,
+  END_LABELS_MIN_WIDTH,
+  MIN_CHART_HEIGHT,
+  episodeLabel,
+  spreadApart,
+  TOOLTIP_STYLE,
+  tokens,
+  yearLabel,
+  yearsBetween,
+} from "@/components/indicator-chart";
+import { Cta } from "@/components/ui/cta";
+import { Skeleton } from "@/components/ui/skeleton";
+import { type DivergenceFigures, type DivergenceScale, loadDivergenceFigures } from "@/lib/divergence-figures";
+import { formatPeriod } from "@/lib/format";
+import { episodesBetween } from "@/lib/historical-episodes";
+import type { Period, Region } from "@/lib/indicator-data";
+
+/** The two lines: headline Indicator black, the second grey, both solid 2 px (data-visualisation.md, Series). */
+const LINES = ["headline", "second"] as const;
+type Line = (typeof LINES)[number];
+const LINE_SAMPLE: Record<Line, string> = { headline: "Solid black line", second: "Solid grey line" };
+const lineColour = (line: Line, colours: ReturnType<typeof tokens>) => (line === "headline" ? colours.black : colours.grey);
+
+/** The tags above the chart, the unit line and the chart: one fixed height, so every state of the card matches. */
+const AREA_HEIGHT = CHART_HEIGHT + 64;
+
+const formatNumber = (value: number, decimals: number) =>
+  new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+
+/** A value as the y-axis writes it: "4.4%", "7,200", "112.5". */
+function onAxis(value: number, scale: DivergenceScale, decimals: number) {
+  return scale === "percent" ? `${formatNumber(value, decimals)}%` : formatNumber(value, decimals);
+}
+
+/** A line's latest value in its tag: "9.3%", "350 thousand", "7.7 million", or how far it moved since it was Rebased, "+23.0%". */
+function latestWords(value: number, scale: DivergenceScale) {
+  switch (scale) {
+    case "percent":
+      return `${formatNumber(value, 1)}%`;
+    case "thousand":
+      return `${formatNumber(value, 0)} thousand`;
+    case "million":
+      return `${formatNumber(value, 1)} million`;
+    case "index": {
+      const change = value - 100;
+      const shown = formatNumber(Math.abs(change), 1);
+      const sign = Number(shown) === 0 ? "" : change > 0 ? "+" : "−";
+      return `${sign}${shown}%`;
+    }
+  }
+}
+
+/** The unit written once, at the top of the y-axis; none for rates, whose ticks carry "%". */
+function axisWords(figures: DivergenceFigures) {
+  if (figures.rebasedAt) return `Index, ${formatPeriod(figures.rebasedAt, figures.frequency)} = 100`;
+  if (figures.scale === "thousand") return "Thousand";
+  return figures.scale === "million" ? "Million" : null;
+}
+
+/**
+ * The chart of a Divergence card, loaded on its own so "Reload data" reloads it only; or why there is none.
+ * `region` is null for worldwide figures (W9), the same whatever the Region chosen.
+ */
+export function DivergenceFiguresView({
+  relationship,
+  question,
+  region,
+  chartRegion,
+  period,
+}: {
+  relationship: number;
+  question: string;
+  /** The Region chosen for the page. */
+  region: Region;
+  /** The Region whose figures the chart draws, or null for worldwide figures. */
+  chartRegion: Region | null;
+  period: Period;
+}) {
+  const figures = useQuery({
+    queryKey: ["divergence", relationship, chartRegion, period],
+    // Worldwide figures are read with any Region: only worldwide Series are chosen.
+    queryFn: () => loadDivergenceFigures(relationship, chartRegion ?? "US", period),
+    retry: 1,
+  });
+  useEffect(() => {
+    if (figures.error) console.error(`Couldn't load W${relationship}:`, figures.error);
+  }, [figures.error, relationship]);
+
+  if (figures.isPending) {
+    return (
+      <div className="mt-auto flex flex-col gap-3" style={{ height: AREA_HEIGHT }} aria-busy="true">
+        <span className="sr-only">Loading the chart</span>
+        <div className="flex gap-3">
+          <Skeleton className="h-7 w-32 rounded-full" />
+          <Skeleton className="h-7 w-32 rounded-full" />
+        </div>
+        <Skeleton className="w-full flex-1 rounded-md" />
+      </div>
+    );
+  }
+  if (figures.isError) {
+    return (
+      <div className="mt-auto flex flex-col items-center justify-center gap-4 text-center" style={{ height: AREA_HEIGHT }}>
+        <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
+        <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
+          Reload data
+        </Cta>
+      </div>
+    );
+  }
+  if (!figures.data) {
+    // The card keeps its place and height, so the page does not jump (spec #149, story 9 of the card).
+    return (
+      <div className="mt-auto flex items-center justify-center text-center" style={{ height: AREA_HEIGHT }}>
+        <p className="text-label-1 text-muted-foreground">No data for {region}</p>
+      </div>
+    );
+  }
+  const data = figures.data;
+  const unit = axisWords(data);
+  return (
+    <div className="mt-auto flex min-w-0 flex-col gap-3" style={{ height: AREA_HEIGHT }}>
+      {/* The tags are the chart's legend and carry each line's latest value, so the tooltip is never essential. */}
+      <ul className="flex flex-wrap gap-2">
+        {LINES.map((line, i) => {
+          const { name, latest } = data.lines[i];
+          return (
+            // On a narrow card a long tag breaks between its name and its value, never inside either.
+            <li
+              key={line}
+              className="inline-flex min-h-7 w-fit flex-wrap items-center gap-x-1.5 rounded-[14px] bg-chip px-3 py-1 text-[15px] leading-5 font-medium text-foreground"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <LineSample line={line} />
+                {name}
+              </span>
+              {/* Read between the name and the value; the gap draws it on screen. */}
+              {latest && " "}
+              {latest && (
+                <span className="whitespace-nowrap">
+                  <span className="font-semibold">{latestWords(latest.value, data.scale)}</span>
+                  <span className="text-muted-foreground">
+                    {data.rebasedAt
+                      ? ` since ${formatPeriod(data.rebasedAt, data.frequency)}`
+                      : ` · ${formatPeriod(latest.period, data.frequency)}`}
+                  </span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
+        {unit && <span className="text-label-2 text-muted-foreground">{unit}</span>}
+        <DivergenceChart question={question} figures={data} place={chartRegion ?? "worldwide"} />
+      </div>
+    </div>
+  );
+}
+
+function LineSample({ line }: { line: Line }) {
+  return (
+    <svg role="img" aria-label={LINE_SAMPLE[line]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+      <line
+        x1="0"
+        y1="5"
+        x2="16"
+        y2="5"
+        stroke={line === "headline" ? "var(--color-series-us)" : "var(--color-grey)"}
+        strokeWidth={2}
+      />
+    </svg>
+  );
+}
+
+interface Row {
+  line: Line;
+  date: Date;
+  value: number | null;
+}
+
+function DivergenceChart({ question, figures, place }: { question: string; figures: DivergenceFigures; place: string }) {
+  const { start, end, lines, gap, scale, rebasedAt, frequency } = figures;
+  const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
+  // The chart takes the room the tags leave it, so two tags wrapping on a narrow card never push it out of the card.
+  const frame = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(CHART_HEIGHT);
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setHeight(Math.max(MIN_CHART_HEIGHT, Math.floor(entry.contentRect.height))));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const decimals = scale === "thousand" ? 0 : 1;
+  const definition = useMemo(() => {
+    const colours = tokens();
+    const values = lines.flatMap((l) => l.points.flatMap((p) => (p.value === null ? [] : [p.value])));
+    // An index always shows its 100 line, so the start of the period stays in view.
+    if (rebasedAt) values.push(100);
+    const [low, high] = values.length
+      ? scaleLinear().domain([Math.min(...values), Math.max(...values)]).nice(5).domain()
+      : [0, 1];
+    const withLatest = LINES.flatMap((line, i) => {
+      const latest = lines[i].latest;
+      return latest ? [{ line, period: latest.period, value: latest.value, name: lines[i].name }] : [];
+    });
+    // Each line named at its end, in its colour, where the chart is wide enough (rule 6).
+    const endLabels = (width: number) => {
+      if (width < END_LABELS_MIN_WIDTH) return [];
+      const placed = spreadApart(
+        withLatest.map((r) => ({ region: r.line, value: r.value })),
+        ((colours.label1 + 4) / (height - 50)) * (high - low),
+      );
+      const rows = withLatest.map((r) => ({ ...r, value: placed.get(r.line) ?? r.value }));
+      return [
+        decorative(
+          text(rows, {
+            id: "end-labels",
+            x: "period",
+            y: "value",
+            text: "name",
+            anchor: "start",
+            dx: 8,
+            fontSize: colours.label1,
+            fontWeight: 600,
+            fill: (row) => lineColour(row.line, colours),
+          }),
+        ),
+      ];
+    };
+    const rowsOf = (line: Line, i: number): Row[] => lines[i].points.map((p) => ({ line, date: p.date, value: p.value }));
+
+    return defineChart({
+      focus: "group-x",
+      maxFocusDistance: Number.POSITIVE_INFINITY,
+      tooltip: {
+        use: tooltip,
+        content: (points: readonly ChartPoint[]) => ({
+          title: points[0] ? formatPeriod(points[0].xValue as Date, frequency) : "",
+          rows: points.flatMap((point) => {
+            const row = point.datum as Row;
+            const i = LINES.indexOf(row.line);
+            if (row.value === null || i < 0) return [];
+            const real = lines[i].realAt.get(row.date.getTime());
+            // A Rebased line shows its value on the chart and its real figure (ADR 0008).
+            const value = rebasedAt && real ? `${onAxis(row.value, scale, 1)} · ${real}` : (real ?? onAxis(row.value, scale, decimals));
+            return [{ label: lines[i].name, value }];
+          }),
+        }),
+      },
+      chart: ({ width }) => ({
+        marks: [
+          // Episode bands sit under everything, and take no pointer focus.
+          decorative(rect(episodes, { x1: "start", x2: "end", y1: () => low, y2: () => high, fill: colours.episode, inset: 0 })),
+          decorative(
+            text(episodes, {
+              x: "start",
+              y: () => high,
+              text: (e) => episodeLabel(e, width - 48, start, end),
+              anchor: "start",
+              dx: 6,
+              dy: -10,
+              fontSize: colours.label2,
+              fontWeight: 500,
+              fill: colours.muted,
+            }),
+          ),
+          // The gap between the two lines, the light cyan wash (data-visualisation.md, rule 3).
+          decorative(
+            areaY(gap, {
+              id: "gap",
+              x: "date",
+              y1: "second",
+              y2: "headline",
+              fill: colours.gapWash,
+              fillOpacity: 1,
+            }),
+          ),
+          ...(rebasedAt ? [decorative(ruleY([100], { stroke: colours.grey, strokeWidth: 1, strokeDasharray: "3 3" }))] : []),
+          crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
+          ...LINES.map((line, i) =>
+            lineY(rowsOf(line, i), {
+              id: `line-${line}`,
+              x: "date",
+              y: "value",
+              z: "line",
+              stroke: lineColour(line, colours),
+              strokeWidth: 2,
+            }),
+          ),
+          // The latest point: a 4 px dot in the line's colour.
+          ...withLatest.map((r) =>
+            decorative(
+              dot([r], { id: `latest-${r.line}`, x: "period", y: "value", r: 2, fill: lineColour(r.line, colours) }),
+            ),
+          ),
+          ...endLabels(width),
+        ],
+        scales: {
+          x: {
+            scale: scaleUtc().domain([start, end]),
+            axis: {
+              ticks: { count: Math.max(2, Math.min(Math.floor(width / 60), yearsBetween(start, end))), format: yearLabel(width) },
+              tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
+            },
+          },
+          y: {
+            scale: scaleLinear().domain([low, high]),
+            grid: { stroke: colours.hairline, strokeOpacity: 1, strokeDasharray: "3 4" },
+            axis: {
+              line: false,
+              tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
+              ticks: { count: 4, size: 0, format: (v: number) => onAxis(v, scale, Number.isInteger(v) ? 0 : 1) },
+            },
+          },
+        },
+      }),
+    });
+  }, [lines, gap, scale, rebasedAt, frequency, start, end, episodes, decimals, height]);
+
+  const episodeNames = episodes.map((e) => e.name);
+  return (
+    <div ref={frame} className="relative min-h-0 min-w-0 flex-1">
+    <Chart
+      definition={definition}
+      height={height}
+      style={TOOLTIP_STYLE}
+      className="min-w-0 font-ui text-label-2 text-muted-foreground"
+      ariaLabel={`${lines[0].name} and ${lines[1].name}, ${place}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+      ariaDescription={[`${question}`, episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : ""].join(" ").trim()}
+    />
+    </div>
+  );
+}

@@ -86,9 +86,12 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Business failures in France, both quarterly (latest Q2 2026) and monthly (latest Sep 2026): the card shows the quarterly one.
  * - Real household consumption in the United States, monthly (entered first, latest Oct 2026) and quarterly (latest Q3 2026).
  * - Labour productivity per hour, quarterly to Q3 2026, starting at a different date in each Region (PRODUCTIVITY_STARTS).
- * - Real compensation per hour in the United States, quarterly to Q3 2026 (REAL_PAY_LATEST_US).
+ * - Real compensation per hour in the United States, quarterly from Q1 2014 to Q3 2026 (REAL_PAY_US).
  * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
  *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
+ * - Hyperscaler spending and the revenue of two AI model companies, worldwide (W9).
+ * - France's number of unemployed people, monthly to Oct 2026 (W5).
+ * - Youth unemployment in the United States, monthly to Oct 2026 (YOUTH_UNEMPLOYMENT_US).
  * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
  */
 /** A path from January 2014 that grows by `step` each period. */
@@ -116,6 +119,27 @@ const JOB_VACANCIES_FR = {
 /** France's latest job vacancies in publishing, broadcasting and content, Q3 2026. */
 export const JOB_VACANCIES_FR_PUBLISHING_LATEST = 4_210;
 
+/** The same values, the last one replaced by `last`. */
+function endingOn(values: Map<string, number>, last: number): Map<string, number> {
+  const latest = [...values.keys()].at(-1);
+  if (latest) values.set(latest, last);
+  return values;
+}
+
+/** Real compensation per hour in the United States: 100 from Q1 2014, then REAL_PAY_LATEST_US in Q3 2026. */
+const REAL_PAY_US = (() => {
+  const values = flatValues("2014-01-01", "2026-07-01", 3, 100);
+  values.set("2026-07-01", 112.4);
+  return values;
+})();
+
+/** Youth unemployment in the United States (W4): monthly to Oct 2026, ending on 9.3%. */
+const YOUTH_UNEMPLOYMENT_US = (() => {
+  const values = flatValues("2014-01-01", "2026-10-01", 1, 8.5);
+  values.set("2026-10-01", 9.3);
+  return values;
+})();
+
 const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
   {
@@ -141,7 +165,7 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     options: { geo: "EU27_2020", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
     values: flatValues(PRODUCTIVITY_STARTS.EU, "2026-07-01", 3, 103.8),
   },
-  { code: "COMPRNFB", options: {}, values: flatValues("2014-01-01", "2026-07-01", 3, 112.4) },
+  { code: "COMPRNFB", options: {}, values: REAL_PAY_US },
   { code: "PAYEMS", options: {}, values: risingValues("2026-10-01", 1, 150_000, 100) },
   {
     code: "namq_10_pe",
@@ -154,6 +178,32 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     values: risingValues("2026-07-01", 3, 210_000, 300),
   },
   { code: "JTSJOL", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 7_200) },
+  { code: "LNS14024887", options: {}, values: YOUTH_UNEMPLOYMENT_US },
+  // France's unemployed people, monthly to Oct 2026: Q3 2026 averages 2,700 thousand, and Q4 2026 has one month only.
+  {
+    code: "une_rt_m",
+    options: { age: "TOTAL", geo: "FR", sex: "T", unit: "THS_PER", s_adj: "SA" },
+    values: (() => {
+      const values = flatValues("2014-01-01", "2026-10-01", 1, 2_250);
+      values.set("2026-07-01", 2_600);
+      values.set("2026-08-01", 2_700);
+      values.set("2026-09-01", 2_800);
+      return values;
+    })(),
+  },
+  // W9's worldwide figures: hyperscaler spending from Q1 2024, and revenue of AI model companies, Anthropic's
+  // from Q1 2025 only, so their total starts in Q1 2025. All quarterly to Q3 2026.
+  { code: "hyperscaler_total", options: {}, values: endingOn(flatValues("2024-01-01", "2026-07-01", 3, 50_000), 150_000) },
+  {
+    code: "RevenueFromContractWithCustomerExcludingAssessedTax",
+    options: { cik: "2130357" },
+    values: endingOn(flatValues("2025-01-01", "2026-07-01", 3, 1_000), 9_000),
+  },
+  {
+    code: "RevenueFromContractWithCustomerExcludingAssessedTax",
+    options: { cik: "1769628" },
+    values: endingOn(flatValues("2024-01-01", "2026-07-01", 3, 1_000), 3_000),
+  },
   { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
   {
     code: "jvs_q_r21",
