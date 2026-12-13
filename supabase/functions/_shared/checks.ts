@@ -164,7 +164,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     const ownerRule = series.indicators.owner_rule;
     const ownerReleases = ownerRule === null ? [] : judgeByOwnerRule(ownerRule, values, releases, series);
     found.push(...ownerRuleRuns(ownerReleases, releases, values, frequency));
-    await record(db, subject, found, { foundOn, firstRun });
+    await record(db, subject, found, { foundOn, firstRun, seriesIds: [series.id] });
     await recordStatus(db, subject, statusOf(values, releases, ownerReleases), now);
   }
 
@@ -610,27 +610,32 @@ interface RecordedOpening {
   id: number;
   opened_period: string;
   ended_period: string | null;
+  no_longer_met_on: string | null;
   sentence: string;
 }
 
 /**
  * Records tonight's Unusual values or Divergences that are not recorded yet,
- * and the end of recorded ones that ended. One is the one recorded when the
- * kind, the subject, the Region and the period it opened match.
+ * the end of recorded ones that ended, and a dated mark on recorded ones that
+ * would no longer open (ADR 0007): nothing is ever deleted (ADR 0005). One is
+ * the one recorded when the kind, the subject, the Region and the period it
+ * opened match.
  */
 async function record(
   db: SupabaseClient,
   subject: Subject,
   found: Found[],
-  { foundOn, firstRun }: { foundOn: string; firstRun: boolean },
+  { foundOn, firstRun, seriesIds }: { foundOn: string; firstRun: boolean; seriesIds: number[] },
 ): Promise<void> {
   const { data, error } = await ofSubject(
-    db.from("openings").select("id, opened_period, ended_period, sentence"),
+    db.from("openings").select("id, opened_period, ended_period, no_longer_met_on, sentence"),
     subject,
   );
   if (error) throw error;
   const recorded = new Map((data as RecordedOpening[]).map((o) => [o.opened_period, o]));
 
+  // A past period a Revision or a change to the checks now opens is recorded like any other found tonight: dated the
+  // day Spock found it, not labelled as found on the first run.
   const added = found.filter((f) => !recorded.has(f.openedPeriod)).map((f) => ({
     ...subject,
     direction: f.direction,
@@ -659,6 +664,47 @@ async function record(
     }).eq("id", opening.id);
     if (updateError) throw updateError;
   }
+
+  const foundPeriods = new Set(found.map((f) => f.openedPeriod));
+  const noLongerMet = [...recorded.values()].filter((o) =>
+    !foundPeriods.has(o.opened_period) && o.no_longer_met_on === null
+  );
+  if (noLongerMet.length === 0) return;
+  const mark = await noLongerMetMark(db, subject, seriesIds, foundOn);
+  const { error: markError } = await db.from("openings").update(mark).in("id", noLongerMet.map((o) => o.id));
+  if (markError) throw markError;
+}
+
+/**
+ * Why recorded ones no longer open tonight, dated (ADR 0007): a Revision of
+ * the Series judged since the checks last ran, dated with the night it was
+ * recorded; else a change to Spock's own checks (a rule or a Break of the
+ * Series), dated tonight. The Owner's words, 2026-12-13 (#120).
+ */
+async function noLongerMetMark(
+  db: SupabaseClient,
+  subject: Subject,
+  seriesIds: number[],
+  foundOn: string,
+): Promise<{ no_longer_met_on: string; no_longer_met_mark: string }> {
+  // Read before tonight's check status is written: the last night the checks judged this subject.
+  const { data: status, error: statusError } = await ofSubject(
+    db.from("check_status").select("checked_at"),
+    subject,
+  ).maybeSingle();
+  if (statusError) throw statusError;
+  let revisions = db.from("update_log").select("logged_at").eq("kind", "revision").in("series_id", seriesIds);
+  if (status) revisions = revisions.gt("logged_at", status.checked_at);
+  const { data: latest, error: revisionError } = await revisions.order("logged_at", { ascending: false }).limit(1);
+  if (revisionError) throw revisionError;
+  if (latest.length > 0) {
+    const night = parisDate(new Date(latest[0].logged_at));
+    return { no_longer_met_on: night, no_longer_met_mark: `No longer met after the Revision of ${formatDay(night)}` };
+  }
+  return {
+    no_longer_met_on: foundOn,
+    no_longer_met_mark: `No longer met after a change to the checks of ${formatDay(foundOn)}`,
+  };
 }
 
 /**
@@ -764,7 +810,7 @@ async function runDivergenceChecks(
           frequency,
         )
       );
-      await record(db, subject, found, { foundOn, firstRun });
+      await record(db, subject, found, { foundOn, firstRun, seriesIds: [a.id, b.id] });
       await recordStatus(db, subject, statusOf(gaps, releases), now);
     }
   }

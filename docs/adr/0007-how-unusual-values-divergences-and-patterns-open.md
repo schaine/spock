@@ -45,6 +45,7 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
 ### Revisions and the past
 
 - Nothing is ever deleted (ADR 0005). One that a later Revision would no longer open gets a dated mark: "No longer met after the Revision of [date]". A Revision that now meets a rule for a past date opens one, dated the day Spock found it.
+- One that a change to Spock's own checks (a rule, or a Break of its Series) would no longer open gets "No longer met after a change to the checks of [date]", dated the night the new checks first ran; it names no Revision, since there was none (Owner, 2026-12-13, ticket #120). Either mark keeps its row, values and sentence, and it is no longer open.
 - The first run covers the whole history, each date judged only against the values before it. Those found then are public and labelled "Found on [date], from today's figures".
 
 ### What Visitors and the Owner see

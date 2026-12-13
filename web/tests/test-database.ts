@@ -295,7 +295,8 @@ const CHECK_STATUSES: { kind: "divergence" | "pattern"; number: number; region: 
 
 /**
  * Divergences and Patterns, open or ended: W1 open in the United States since Apr 2026, W4 open in France
- * since Mar 2026 and ended in the United States in Jun 2025, W6 open in the United States since Aug 2026.
+ * since Mar 2026 and ended in the United States in Jun 2025, W6 open in the United States since Aug 2026. W6 in
+ * France opened in Jul 2026 but is no longer met after a Revision: it stays on record and is not open (ADR 0007).
  */
 const OPENINGS: {
   kind: "unusual_value" | "divergence" | "pattern";
@@ -303,11 +304,13 @@ const OPENINGS: {
   region: string;
   opened: string;
   ended: string | null;
+  noLongerMetOn?: string;
 }[] = [
   { kind: "divergence", number: 1, region: "US", opened: "2026-04-01", ended: null },
   { kind: "divergence", number: 4, region: "FR", opened: "2026-03-01", ended: null },
   { kind: "divergence", number: 4, region: "US", opened: "2025-01-01", ended: "2025-06-01" },
   { kind: "pattern", number: 6, region: "US", opened: "2026-08-01", ended: null },
+  { kind: "pattern", number: 6, region: "FR", opened: "2026-07-01", ended: null, noLongerMetOn: "2026-12-05" },
 ];
 
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
@@ -415,10 +418,16 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       ended_period: ended,
       based_on: sql.json([]),
       sentence: "A factual sentence.",
+      no_longer_met_on: null as string | null,
+      no_longer_met_mark: null as string | null,
     });
     await sql`insert into public.openings ${sql(
-      OPENINGS.map(({ kind, number, region, opened, ended }) => ({
+      OPENINGS.map(({ kind, number, region, opened, ended, noLongerMetOn }) => ({
         ...opening(kind, region, opened, ended),
+        ...(noLongerMetOn && {
+          no_longer_met_on: noLongerMetOn,
+          no_longer_met_mark: "No longer met after the Revision of 5 December 2026",
+        }),
         indicator_number: null,
         watched_relationship_number: number,
       })),
