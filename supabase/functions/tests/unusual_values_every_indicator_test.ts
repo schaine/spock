@@ -1,5 +1,6 @@
 // Unusual values for every monthly and quarterly Indicator (ticket #118, spec
-// #115, ADR 0007). Tested as a whole: nightly runs fed with the Publishers'
+// #115, ADR 0007); daily and yearly ones are in
+// unusual_values_daily_and_yearly_test.ts. Tested as a whole: nightly runs fed with the Publishers'
 // real saved answers, and what a Visitor reads.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import {
@@ -47,19 +48,19 @@ async function checkStatuses(): Promise<Record<string, string>> {
   );
 }
 
-Deno.test("every monthly and quarterly Indicator, and firms using AI, has a check status in each Region it covers", async () => {
+Deno.test("every Indicator has a check status in each Region it covers", async () => {
   await resetCollectedData();
   await runNightAt(night("12-01"), EVERY_PUBLISHER);
 
   const statuses = await checkStatuses();
-  // Yearly, weekly and daily Series come later (#122): employment in AI-exposed occupations (5), income
-  // inequality (10), financial stress (18), and labour share (9) and household arrears (19) outside the US.
-  // Firms using AI (22) is judged by the Owner's rule (#123), every two weeks in the US and yearly elsewhere.
-  const byRegion = [1, 2, 3, 4, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 21, 22, 24]
+  // Daily and yearly Series too (#122): employment in AI-exposed occupations (5), labour share (9) and household
+  // arrears (19) outside the US, income inequality (10), financial stress (18). Firms using AI (22) is judged by
+  // the Owner's rule (#123), every two weeks in the US and yearly elsewhere.
+  const byRegion = [...Array(19).keys()].map((i) => i + 1).concat([21, 22, 24])
     .flatMap((n) => ["US", "FR", "EU"].map((r) => `${n} ${r}`));
   assertEquals(
     Object.keys(statuses).sort(),
-    [...byRegion, "9 US", "19 US", "23 US", "20 worldwide", "25 worldwide", "26 worldwide"].sort(),
+    [...byRegion, "23 US", "20 worldwide", "25 worldwide", "26 worldwide"].sort(),
   );
 });
 
