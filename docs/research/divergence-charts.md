@@ -6,8 +6,9 @@ the Signals dashboard: W1, W3, W4, W5 and W9 (W8 is #158). Every screenshot
 draws Spock's real figures, read on 2026-12-12, with the design system's
 colours; they are a throwaway prototype, not the finished chart.
 
-**Status:** waiting for the Owner's answer on #156. Nothing is drawn in Spock
-until then.
+**Status:** approved by the Owner on 2026-12-12: form A for the five cards,
+W5 included. The form is now the "Divergence chart" of
+`design-system/data-visualisation.md`.
 
 ## 1. The message
 
