@@ -158,7 +158,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     // other Unusual values come with #119.
     const majorBreaks = ownerRule === null ? [] : await majorBreaksOf(db, [series.id], frequency);
     const releases = judge(values, judged, majorBreaks);
-    const found = runsOutside(releases, values, frequency).map((run) =>
+    const found = runsOutside(releases, values, releasesInARow(frequency)).map((run) =>
       usualRangeFound(
         run,
         sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
@@ -314,11 +314,10 @@ function judgedAgainst(figure: number, past: number[]): NonNullable<Release["jud
 /**
  * Opens an Unusual value or a Divergence at the second release in a row
  * outside the Usual range on the same side, and ends it at the second
- * release in a row back inside; for a yearly Series, at the first. A release
+ * release in a row back inside: inARow releases, a single one for a yearly Unusual value. A release
  * with too little history breaks a run.
  */
-function runsOutside(releases: Release[], values: Value[], frequency: Frequency): Run[] {
-  const inARow = releasesInARow(frequency);
+function runsOutside(releases: Release[], values: Value[], inARow: number): Run[] {
   const found: Run[] = [];
   let open: Run | null = null;
   let inside = 0;
@@ -742,7 +741,8 @@ async function runDivergenceChecks(
       const frequency = judgedFrequency(a.frequency);
       const decimals = Math.max(a.decimals, b.decimals);
       const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
-      const found = runsOutside(releases, gaps, frequency).map((run) =>
+      // ADR 0007 gives the single yearly release to Unusual values only: a Divergence always needs two.
+      const found = runsOutside(releases, gaps, RELEASES_IN_A_ROW).map((run) =>
         usualRangeFound(
           run,
           changeSentence(
