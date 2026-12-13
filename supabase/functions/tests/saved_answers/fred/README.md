@@ -21,6 +21,10 @@ Answers of FRED's `fred/series/observations` API (JSON), used by the tests in pl
   gave it on 4 and 5 January 2024, both trimmed to start in January 2020. The second adds December 2023 and revises 13
   months left in the trimmed window (FRED's yearly re-estimate): April 2020 by 0.2 point (14.7 to 14.9), the others by
   0.1.
+- `PAYEMS_vintage_2010-02-04.json` and `PAYEMS_vintage_2010-02-05.json`: `PAYEMS` as FRED gave it on 4 and 5
+  February 2010, in full. The second adds January 2010 and BLS's yearly benchmark, which lowered every month from April
+  2008 on (December 2008 from 135,074 to 134,328 thousand jobs): the fall of 2009 now opens an Unusual value in January
+  2009, no longer in February 2009.
 - `LNS14024887_through_1952-06.json`: `LNS14024887_2026-11-29.json` cut after June 1952, to stand for a youth
   unemployment rate with under 5 years of history.
 - `<code>_2026-11-29.json`, one per FRED Series other than `UNRATE` (`PAYEMS_2026-11-29.json`...): the Series' full
@@ -41,7 +45,8 @@ How the `_2026-11-29` answers were made, on 2026-11-29: the same way, from FRED'
 (`fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS`), with `realtime_start` and `realtime_end` set to that day and an
 empty cell written `.`. They are not trimmed, so that the tests load each Series' full history: about 1.2 MB in all.
 
-How the `UNRATE_vintage_` answers were made, on 2026-11-28: the values are FRED's own past answers, downloaded from
+How the `UNRATE_vintage_` answers were made, on 2026-11-28 (and the `PAYEMS_vintage_` ones, the same way, on
+2026-12-13): the values are FRED's own past answers, downloaded from
 ALFRED, FRED's archive of what it published on each day
 (`alfred.stlouisfed.org/graph/alfredgraph.csv?id=UNRATE&vintage_date=2026-01-09`), and written in the same answer
 shape, with `realtime_start` and `realtime_end` set to that day. An empty ALFRED cell is written `.`, as the API does.

@@ -86,6 +86,8 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       .select("kind, watched_relationship_number, region_code, opened_period")
       .in("kind", ["divergence", "pattern"])
       .is("ended_period", null)
+      // One a Revision or a change to the checks no longer opens stays on record, but is not open (ADR 0007).
+      .is("no_longer_met_on", null)
       .order("opened_period")
       .overrideTypes<OpeningRow[], { merge: false }>(),
   ]);
