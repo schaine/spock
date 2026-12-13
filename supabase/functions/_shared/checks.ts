@@ -841,7 +841,7 @@ async function runDivergenceChecks(db: SupabaseClient, { now, foundOn }: { now: 
       const gaps = gapsBetween(divergence.gap, valuesA, byPeriodB, first.scale / second.scale);
       const judged: JudgedOn = divergence.gap === "difference_in_points" ? "change_in_points" : "change_in_per_cent";
       const seriesIds = ofSubjectRows.map((r) => r.series.id);
-      const breaks = (await majorBreaksOf(db, seriesIds)).map((b) => periodStart(b, frequency));
+      const breaks = await majorBreaksOf(db, seriesIds, frequency);
       const releases = judge(gaps, judged, breaks);
       const where = region_code === null
         ? "worldwide"
@@ -885,7 +885,12 @@ async function runDivergenceChecks(db: SupabaseClient, { now, foundOn }: { now: 
  * period on the periods every one has; a Series with no values yet is left
  * out. Null when no Series has values: the Divergence has missing data.
  */
-async function sideOf(db: SupabaseClient, series: ComparedSeries[], byRegion: boolean): Promise<Side | null> {
+async function sideOf(
+  db: SupabaseClient,
+  series: ComparedSeries[],
+  /** True for W8, whose two sides are one Indicator in two Regions. */
+  keyedByRegion: boolean,
+): Promise<Side | null> {
   const withValues: { series: ComparedSeries; values: Value[] }[] = [];
   for (const s of series) {
     const values = await valuesOf(db, s.id);
@@ -900,7 +905,7 @@ async function sideOf(db: SupabaseClient, series: ComparedSeries[], byRegion: bo
     .map((v) => ({ period: v.period, value: clean(byPeriod.reduce((sum, m) => sum + m.get(v.period)!, 0)) }));
   if (values.length === 0) return null;
   return {
-    key: byRegion ? one.region_code! : String(one.indicator_number),
+    key: keyedByRegion ? one.region_code! : String(one.indicator_number),
     values,
     frequency,
     scale: scaleOf(one.unit),
@@ -944,7 +949,8 @@ function averagedOver(side: Side, frequency: Frequency): Value[] {
  * points; the first divided by the second, each in its own unit ("job
  * openings per unemployed person"); or, for a ratio of indexes, each side as
  * an index, 100 at the first period both have, the first divided by the
- * second, times 100.
+ * second, times 100. A ratio leaves out a period where either side is not
+ * above zero: it would have no meaning, and is never filled in.
  */
 function gapsBetween(gap: Gap, valuesA: Value[], byPeriodB: Map<string, number>, scale: number): Value[] {
   const both = valuesA.filter((v) => byPeriodB.has(v.period) && (gap === "difference_in_points" || v.value > 0));
@@ -1021,13 +1027,13 @@ const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1
 
 /**
  * The first periods measured the new way, of every major Break of these
- * Series; for a Series averaged by month, the month of the Break, the first
- * measured the new way.
+ * Series; for a Series averaged over a month or a quarter, the period of
+ * the Break, the first measured the new way.
  */
 async function majorBreaksOf(db: SupabaseClient, seriesIds: number[], frequency?: Frequency): Promise<string[]> {
   const { data, error } = await db.from("breaks").select("period").in("series_id", seriesIds)
     .eq("importance", "major");
   if (error) throw error;
   const periods = data.map((b) => b.period as string);
-  return frequency === "monthly" ? periods.map((p) => `${p.slice(0, 7)}-01`) : periods;
+  return frequency === undefined ? periods : periods.map((p) => periodStart(p, frequency));
 }
