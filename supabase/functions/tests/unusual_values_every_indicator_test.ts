@@ -14,17 +14,17 @@ import {
   visitor,
 } from "./harness.ts";
 
+/** What the SEC answers for a figure a company has never filed in machine-readable form. */
+const NOT_FILED_YET: SavedAnswer = { status: 404, body: "<Error><Code>NoSuchKey</Code></Error>" };
+
 /**
  * The SEC's answers: every company's full history, and for Anthropic, which has filed no
  * machine-readable figure yet, the SEC's "not found", so its prospectus figures are used.
  */
 const SEC_ANSWERS: Record<string, SavedAnswer> = {
   ...SEC_FULL_HISTORIES,
-  "2130357.RevenueFromContractWithCustomerExcludingAssessedTax": {
-    status: 404,
-    body: "<Error><Code>NoSuchKey</Code></Error>",
-  },
-  "2130357.OperatingIncomeLoss": { status: 404, body: "<Error><Code>NoSuchKey</Code></Error>" },
+  "2130357.RevenueFromContractWithCustomerExcludingAssessedTax": NOT_FILED_YET,
+  "2130357.OperatingIncomeLoss": NOT_FILED_YET,
 };
 
 /** Every Publisher's full history, as each gave it. */
@@ -175,4 +175,19 @@ Deno.test("a worldwide Series is judged once for all three Regions, and too youn
     { indicator_number: 26, region_code: null, status: "too_little_history" },
   ]);
   for (const indicator of [20, 25, 26]) assertEquals(await unusualValues(indicator, null), []);
+});
+
+Deno.test("with both US consumption Series, only the monthly one is judged", async () => {
+  await resetCollectedData();
+  await runNightAt(night("12-01"), {
+    fred: { PCEC96: FRED_FULL_HISTORIES.PCEC96, PCECC96: FRED_FULL_HISTORIES.PCECC96 },
+  });
+
+  const openings = await unusualValues(12, "US");
+  assert(openings.length > 0);
+  // The quarterly Series goes back to 1947; the monthly one starts in 2007, so nothing opens before 2012.
+  assert(openings.every((o) => o.opened_period >= "2012-01-01"), openings[0]?.opened_period);
+  assert(
+    openings.every((o) => o.sentence.includes("(monthly)") && o.sentence.includes("for the second month in a row")),
+  );
 });

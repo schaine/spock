@@ -67,3 +67,7 @@ marked as (
   end if;
 end;
 $$;
+
+-- 3. What an opening was based on, now that some are judged on their level.
+comment on column public.openings.based_on is
+  'The two releases it was based on: period and value; for a change over a year, also the value a year earlier and the change, in points or per cent as its sentence says.';

@@ -27,14 +27,19 @@ interface JudgedSeries {
 }
 
 /**
- * What is judged of a Series (ADR 0007): its level, or its change over a
- * year, in points for a rate or a share, in per cent for the others.
+ * What the checks judge of a Series (ADR 0007): its level, or its change
+ * over a year, in points for a rate or a share, in per cent for the others.
+ * Not the glossary's Measure, which is how a chart shows an Indicator.
  */
-type Measure = "level" | "points" | "per_cent";
+type JudgedOn = "level" | "change_in_points" | "change_in_per_cent";
 
 /** A rate or a share is given in percent ("percent", "percent of firms"...). */
-const measureOf = (series: JudgedSeries): Measure =>
-  series.indicators.judged_on === "level" ? "level" : series.unit.startsWith("percent") ? "points" : "per_cent";
+const judgedOn = (series: JudgedSeries): JudgedOn =>
+  series.indicators.judged_on === "level"
+    ? "level"
+    : series.unit.startsWith("percent")
+    ? "change_in_points"
+    : "change_in_per_cent";
 
 interface Value {
   period: string;
@@ -92,7 +97,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     if (countError) throw countError;
     const firstRun = count === 0;
     const values = await valuesOf(db, series.id);
-    const releases = judge(values, measureOf(series));
+    const releases = judge(values, judgedOn(series));
     const found = unusualValues(releases, values, series);
     await record(db, series, found, { foundOn, firstRun });
     await recordStatus(db, series, statusOf(values, releases), now);
@@ -127,7 +132,7 @@ const clean = (x: number) => Number(x.toFixed(10));
  * missing (or, in per cent, not above zero) has no change and is not a
  * release here.
  */
-function judge(values: Value[], measure: Measure): Release[] {
+function judge(values: Value[], judged: JudgedOn): Release[] {
   const byPeriod = new Map(values.map((v) => [v.period, v.value]));
   const firstPeriod = values[0]?.period;
   const releases: Release[] = [];
@@ -135,11 +140,11 @@ function judge(values: Value[], measure: Measure): Release[] {
   for (const { period, value } of values) {
     const yearEarlier = byPeriod.get(yearBefore(period));
     let figure: number;
-    if (measure === "level") {
+    if (judged === "level") {
       figure = value;
     } else if (yearEarlier === undefined) {
       continue;
-    } else if (measure === "points") {
+    } else if (judged === "change_in_points") {
       figure = clean(value - yearEarlier);
     } else if (yearEarlier > 0) {
       figure = clean((value / yearEarlier - 1) * 100);
@@ -151,7 +156,7 @@ function judge(values: Value[], measure: Measure): Release[] {
     releases.push({
       period,
       value,
-      yearEarlier: measure === "level" ? undefined : yearEarlier,
+      yearEarlier: judged === "level" ? undefined : yearEarlier,
       figure,
       judged: enoughHistory ? judgedAgainst(figure, past) : null,
     });
@@ -168,8 +173,8 @@ const yearsBetween = (from: string, to: string) => {
 
 /**
  * The Usual range of a history is [x(n+1-k), x(k)] in the sorted history,
- * with k = ceil(95% of n): a change above it is bigger than at least 95% of
- * the past, one below it smaller than at least 95% of the past.
+ * with k = ceil(95% of n): a level or change above it is bigger than at
+ * least 95% of the past, one below it smaller than at least 95% of the past.
  */
 function judgedAgainst(figure: number, past: number[]): NonNullable<Release["judged"]> {
   const sorted = [...past].sort((a, b) => a - b);
@@ -263,8 +268,8 @@ function formatValue(value: number, series: JudgedSeries): string {
  * A change over a year, rounded as the Update log rounds the Series' values
  * for points, to one decimal for per cent: "1.6 points", "4.2%".
  */
-const formatChange = (change: number, measure: Measure, decimals: number) =>
-  measure === "points" ? `${Math.abs(change).toFixed(decimals)} points` : `${Math.abs(change).toFixed(1)}%`;
+const formatChange = (change: number, judged: JudgedOn, decimals: number) =>
+  judged === "change_in_points" ? `${Math.abs(change).toFixed(decimals)} points` : `${Math.abs(change).toFixed(1)}%`;
 
 /**
  * ADR 0007's fixed sentence, such as "Unemployment rate, United States: up
@@ -282,19 +287,19 @@ function sentence(
   series: JudgedSeries,
 ): string {
   const up = direction === "up";
-  const measure = measureOf(series);
+  const judged = judgedOn(series);
   const step = series.frequency === "quarterly" ? "quarter" : "month";
   const subject = series.region_code === null ? `${series.label}, worldwide` : series.label;
   const period = formatPeriod(release.period, series.frequency);
   // The latest earlier release as far or further the same way.
   const lastAsFar = past.findLast((r) => up ? r.figure >= release.figure : r.figure <= release.figure);
   const since = lastAsFar ? formatPeriod(lastAsFar.period, series.frequency) : firstPeriod.slice(0, 4);
-  if (measure === "level") {
+  if (judged === "level") {
     return `${subject}: ${formatValue(release.value, series)} in ${period}, for the second ${step} in a row. ` +
       `${up ? "Higher" : "Lower"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
       `The ${up ? "highest" : "lowest"} since ${since}.`;
   }
-  return `${subject}: ${up ? "up" : "down"} ${formatChange(release.figure, measure, series.decimals)} ` +
+  return `${subject}: ${up ? "up" : "down"} ${formatChange(release.figure, judged, series.decimals)} ` +
     `over the year to ${period}, for the second ${step} in a row. ` +
     `A bigger ${up ? "rise" : "fall"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
     `The largest since ${since}.`;
