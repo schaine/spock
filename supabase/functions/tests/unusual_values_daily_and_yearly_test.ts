@@ -104,6 +104,8 @@ Deno.test("a yearly Series with fewer than 20 values shows too little history", 
   assertEquals(await unusualValues(5, "FR"), []);
   assertEquals(await checkStatus(19, "EU"), "too_little_history");
   assertEquals(await unusualValues(19, "EU"), []);
-  // French household arrears: 22 years, 2004 to 2025, so 2025 is the first change over a year with 20 before it.
-  assertEquals(await checkStatus(19, "FR"), "checked");
+  // French household arrears: 22 years, 2004 to 2025, so 21 changes over a year; but the one to 2022 spans a
+  // major Break (#119), is never judged and does not count, so 2025 has only 19 before it.
+  assertEquals(await checkStatus(19, "FR"), "too_little_history");
+  assertEquals(await unusualValues(19, "FR"), []);
 });
