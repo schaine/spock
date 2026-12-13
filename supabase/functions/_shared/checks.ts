@@ -657,7 +657,10 @@ async function record(
 
   for (const f of found) {
     const opening = recorded.get(f.openedPeriod);
-    if (!opening || opening.ended_period !== null || f.endedPeriod === null) continue;
+    // One no longer met keeps the sentence it had when it was marked.
+    if (!opening || opening.ended_period !== null || opening.no_longer_met_on !== null || f.endedPeriod === null) {
+      continue;
+    }
     const { error: updateError } = await db.from("openings").update({
       ended_period: f.endedPeriod,
       sentence: opening.sentence + f.endedSentence,
@@ -693,7 +696,8 @@ async function noLongerMetMark(
     subject,
   ).maybeSingle();
   if (statusError) throw statusError;
-  let revisions = db.from("update_log").select("logged_at").eq("kind", "revision").in("series_id", seriesIds);
+  // `series_ids`, not `series_id`: a daily Series' Revisions share one line per night with no single Series.
+  let revisions = db.from("update_log").select("logged_at").eq("kind", "revision").overlaps("series_ids", seriesIds);
   if (status) revisions = revisions.gt("logged_at", status.checked_at);
   const { data: latest, error: revisionError } = await revisions.order("logged_at", { ascending: false }).limit(1);
   if (revisionError) throw revisionError;
