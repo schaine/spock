@@ -80,7 +80,7 @@ interface Found extends Run {
   basedOn: (release: Release) => Record<string, unknown>;
 }
 
-const opening = (run: Run, recorded: Pick<Found, "sentence" | "basedOn">): Found => ({ ...run, ...recorded });
+const withWording = (run: Run, wording: Pick<Found, "sentence" | "basedOn">): Found => ({ ...run, ...wording });
 
 type CheckStatus = "checked" | "too_little_history" | "missing_data";
 
@@ -105,9 +105,10 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     const firstRun = await isFirstRun(db, subject);
     const values = await valuesOf(db, series.id);
     const judged = judgedOn(series);
+    // Major Breaks of Unusual values come with #119.
     const releases = judge(values, judged, []);
     const found = runsOutside(releases, values).map((run) =>
-      opening(run, {
+      withWording(run, {
         sentence: sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
         basedOn,
       })
@@ -470,13 +471,13 @@ async function recordStatus(db: SupabaseClient, subject: Subject, status: CheckS
 
 interface DivergenceToJudge {
   number: number;
-  gap: "difference_in_points";
   /** Its two headline Indicators, in order: the gap is the first against the second. */
   watched_relationship_indicators: { indicator_number: number; position: number; indicators: { name: string } }[];
 }
 
 /**
- * Judges each Divergence whose gap is set, in each Region (ADR 0007): the
+ * Judges each Divergence whose gap is set (only W4's difference in points
+ * so far; #125 adds the others), in each Region (ADR 0007): the
  * gap between the Series judged of its two headline Indicators, for each
  * period both have, judged on its change over a year like an Unusual value.
  * A change over a year that spans a major Break of either Series is never
@@ -488,7 +489,7 @@ async function runDivergenceChecks(
   { now, foundOn }: { now: Date; foundOn: string },
 ): Promise<void> {
   const { data, error } = await db.from("watched_relationships")
-    .select("number, gap, watched_relationship_indicators(indicator_number, position, indicators(name))")
+    .select("number, watched_relationship_indicators(indicator_number, position, indicators(name))")
     .eq("kind", "divergence").not("gap", "is", null)
     .eq("watched_relationship_indicators.role", "headline")
     .order("number");
@@ -525,7 +526,7 @@ async function runDivergenceChecks(
       const decimals = Math.max(a.decimals, b.decimals);
       const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
       const found = runsOutside(releases, gaps).map((run) =>
-        opening(run, {
+        withWording(run, {
           sentence: changeSentence(
             name,
             run.direction,
