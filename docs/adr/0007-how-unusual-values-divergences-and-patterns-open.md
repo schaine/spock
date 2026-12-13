@@ -12,7 +12,7 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
 
 - Opens when the Indicator is outside its Usual range, in either direction, for two releases in a row. It ends after two releases in a row back inside. It stays on record, with both dates.
 - Daily and weekly Series are first averaged by month. Yearly Series need one release, not two, and the sentence says "Based on a single yearly figure."
-- "Its own history" means every value before the date judged, Historical episodes included. A change over a year that spans a **major** Break is never judged; minor Breaks are ignored.
+- "Its own history" means every value before the date judged, Historical episodes included. A change over a year that spans a **major** Break is never judged, nor counted in the history: it does not count towards the 20 past values below (Owner, 2026-12-13, ticket #119). Minor Breaks are ignored.
 - At least 5 years **and** 20 past values are needed. Below that, the Indicator shows "Too little history to check yet".
 - Until then, three young Indicators follow rules set by the Owner, and their sentence says "rule set by the Owner":
   - 22 Firms using AI: the share rises or falls by more than 5 points over a year;
