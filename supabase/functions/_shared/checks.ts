@@ -10,8 +10,12 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 
 /** ADR 0007: the Usual range leaves out the top and bottom 5% of the history. */
 const USUAL_SHARE = 0.95;
-/** ADR 0007: releases in a row outside the Usual range to open, and back inside to end. */
+/**
+ * ADR 0007: releases in a row outside the Usual range to open, and back
+ * inside to end; a single one for a yearly Series, whose sentence says so.
+ */
 const RELEASES_IN_A_ROW = 2;
+const releasesInARow = (frequency: Frequency) => frequency === "yearly" ? 1 : RELEASES_IN_A_ROW;
 /** ADR 0007: the minimum history before the 95% rule applies. */
 const MINIMUM_YEARS = 5;
 const MINIMUM_PAST_VALUES = 20;
@@ -21,7 +25,7 @@ interface JudgedSeries {
   indicator_number: number;
   /** Null for a worldwide Series, judged once for every Region. */
   region_code: string | null;
-  frequency: "every_two_weeks" | "monthly" | "quarterly" | "yearly";
+  frequency: "daily" | "weekly" | "every_two_weeks" | "monthly" | "quarterly" | "yearly";
   decimals: number;
   unit: string;
   label: string;
@@ -80,12 +84,12 @@ type Direction = "up" | "down";
 /** An Unusual value or a Divergence of the 95% rule as the history shows it tonight. */
 interface Run {
   direction: Direction;
-  /** The release that opened it: the second in a row outside the Usual range. */
+  /** The release that opened it: the second in a row outside the Usual range (the first, for a yearly Series). */
   opened: Release;
   /** Its place among the releases: those before it are its past. */
   index: number;
-  /** The release before it, the first outside. */
-  previous: Release;
+  /** The release before it, the first outside; none for a yearly Series, opened on a single release. */
+  previous: Release | null;
   /** The release that ended it: the second in a row back inside. */
   ended: Release | null;
 }
@@ -116,7 +120,7 @@ const usualRangeFound = (
   basis: "usual_range",
   openedPeriod: run.opened.period,
   endedPeriod: run.ended?.period ?? null,
-  basedOn: [run.previous, run.opened].map(basedOn),
+  basedOn: (run.previous ? [run.previous, run.opened] : [run.opened]).map(basedOn),
   usualRange: { low: run.opened.judged!.low, high: run.opened.judged!.high },
   sentence,
   endedSentence: run.ended ? endedSentence(run.ended, frequency) : null,
@@ -154,7 +158,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     // other Unusual values come with #119.
     const majorBreaks = ownerRule === null ? [] : await majorBreaksOf(db, [series.id], frequency);
     const releases = judge(values, judged, majorBreaks);
-    const found = runsOutside(releases, values).map((run) =>
+    const found = runsOutside(releases, values, releasesInARow(frequency)).map((run) =>
       usualRangeFound(
         run,
         sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
@@ -225,9 +229,10 @@ async function valuesOf(db: SupabaseClient, seriesId: number): Promise<Value[]> 
 }
 
 /**
- * A Series faster than monthly (firms using AI in the US, every two weeks)
- * averaged by month, each month dated by its first day (ADR 0007). A month
- * with no value is left out, never filled in.
+ * A Series faster than monthly (financial stress, every day; firms using AI
+ * in the US, every two weeks) averaged by month, each month dated by its
+ * first day (ADR 0007), so it opens at most once a month. A month with no
+ * value is left out, never filled in.
  */
 function averagedByMonth(values: Value[]): Value[] {
   const byMonth = new Map<string, number[]>();
@@ -309,27 +314,32 @@ function judgedAgainst(figure: number, past: number[]): NonNullable<Release["jud
 /**
  * Opens an Unusual value or a Divergence at the second release in a row
  * outside the Usual range on the same side, and ends it at the second
- * release in a row back inside. A release with too little history breaks a
- * run.
+ * release in a row back inside: inARow releases, a single one for a yearly Unusual value. A release
+ * with too little history breaks a run.
  */
-function runsOutside(releases: Release[], values: Value[]): Run[] {
+function runsOutside(releases: Release[], values: Value[], inARow: number): Run[] {
   const found: Run[] = [];
   let open: Run | null = null;
   let inside = 0;
-  for (let i = 1; i < releases.length; i++) {
+  for (let i = 0; i < releases.length; i++) {
     const release = releases[i];
-    const previous = releases[i - 1];
+    const previous: Release | undefined = releases[i - 1];
     if (open) {
       const backInside = release.judged !== null && release.judged.outside === null;
-      inside = backInside ? (inside > 0 && consecutive(previous, release, values) ? inside + 1 : 1) : 0;
-      if (inside === RELEASES_IN_A_ROW) {
+      inside = backInside ? (inside > 0 && consecutive(previous!, release, values) ? inside + 1 : 1) : 0;
+      if (inside === inARow) {
         open.ended = release;
         open = null;
       }
       continue;
     }
     const direction = release.judged?.outside;
-    if (direction && previous.judged?.outside === direction && consecutive(previous, release, values)) {
+    if (!direction) continue;
+    if (inARow === 1) {
+      open = { direction, opened: release, index: i, previous: null, ended: null };
+      inside = 0;
+      found.push(open);
+    } else if (previous?.judged?.outside === direction && consecutive(previous, release, values)) {
       open = { direction, opened: release, index: i, previous, ended: null };
       inside = 0;
       found.push(open);
@@ -410,11 +420,13 @@ function sentence(
   const frequency = judgedFrequency(series.frequency);
   const since = lastAsFarSince(direction, release, past, firstPeriod, frequency);
   if (judged === "level") {
-    const step = frequency === "quarterly" ? "quarter" : "month";
-    const period = formatPeriod(release.period, frequency);
-    return `${subject}: ${formatValue(release.value, series)} in ${period}, for the second ${step} in a row. ` +
+    // A monthly average is Spock's own figure: shown at the Series' usual decimals.
+    const level = frequency === series.frequency
+      ? formatValue(release.value, series)
+      : formatValue(Number(release.value.toFixed(series.decimals)), series);
+    return `${subject}: ${level} in ${formatPeriod(release.period, frequency)}${forTheSecond(frequency)}. ` +
       `${up ? "Higher" : "Lower"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
-      `The ${up ? "highest" : "lowest"} since ${since}.`;
+      `The ${up ? "highest" : "lowest"} since ${since}.${singleYearlyFigure(frequency)}`;
   }
   return changeSentence(subject, direction, release, since, firstPeriod, frequency, judged, series.decimals);
 }
@@ -443,19 +455,26 @@ function changeSentence(
   decimals: number,
 ): string {
   const up = direction === "up";
-  const step = frequency === "quarterly" ? "quarter" : "month";
   return `${subject}: ${up ? "up" : "down"} ${formatChange(release.figure, judged, decimals)} ` +
-    `over the year to ${formatPeriod(release.period, frequency)}, for the second ${step} in a row. ` +
+    `over the year to ${formatPeriod(release.period, frequency)}${forTheSecond(frequency)}. ` +
     `A bigger ${up ? "rise" : "fall"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
-    `The largest since ${since}.`;
+    `The largest since ${since}.${singleYearlyFigure(frequency)}`;
 }
+
+/** ", for the second month in a row", or nothing for a yearly Series, opened on a single release. */
+const forTheSecond = (frequency: Frequency) =>
+  frequency === "yearly" ? "" : `, for the second ${frequency === "quarterly" ? "quarter" : "month"} in a row`;
+
+/** ADR 0007: what a yearly Series' sentence adds. */
+const singleYearlyFigure = (frequency: Frequency) => frequency === "yearly" ? " Based on a single yearly figure." : "";
 
 /** The figures an Unusual value was based on, as a Visitor reads them. */
 const basedOn = ({ period, value, yearEarlier, figure }: Release) =>
   yearEarlier === undefined ? { period, value } : { period, value, value_a_year_earlier: yearEarlier, change: figure };
 
 const endedSentence = (ended: Release, frequency: Frequency) =>
-  ` Ended in ${formatPeriod(ended.period, frequency)}, after two releases back in its Usual range.`;
+  ` Ended in ${formatPeriod(ended.period, frequency)}, after ` +
+  `${releasesInARow(frequency) === 1 ? "a release" : "two releases"} back in its Usual range.`;
 
 /** One release judged by the Owner's rule: whether it meets it, which way, and what a Visitor reads of it. */
 interface OwnerRuleRelease {
@@ -481,8 +500,7 @@ function judgeByOwnerRule(
 ): OwnerRuleRelease[] {
   const frequency = judgedFrequency(series.frequency);
   const subject = series.region_code === null ? `${series.label}, worldwide` : series.label;
-  const ownerSentence = (text: string) =>
-    `${text}: rule set by the Owner.${frequency === "yearly" ? " Based on a single yearly figure." : ""}`;
+  const ownerSentence = (text: string) => `${text}: rule set by the Owner.${singleYearlyFigure(frequency)}`;
   if (rule === "moves_more_than_5_points_over_a_year") {
     return releases.map((release) => {
       const met = release.figure > OWNER_RULE_POINTS ? "up" : release.figure < -OWNER_RULE_POINTS ? "down" : null;
@@ -544,7 +562,7 @@ function ownerRuleRuns(
   frequency: Frequency,
 ): Found[] {
   const takeover = releases.find((r) => r.judged !== null)?.period;
-  const releasesToEnd = frequency === "yearly" ? 1 : RELEASES_IN_A_ROW;
+  const releasesToEnd = releasesInARow(frequency);
   const inARow = (previous: OwnerRuleRelease, release: OwnerRuleRelease) => {
     const index = values.findIndex((v) => v.period === release.period);
     return index > 0 && values[index - 1].period === previous.period;
@@ -723,7 +741,8 @@ async function runDivergenceChecks(
       const frequency = judgedFrequency(a.frequency);
       const decimals = Math.max(a.decimals, b.decimals);
       const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
-      const found = runsOutside(releases, gaps).map((run) =>
+      // ADR 0007 gives the single yearly release to Unusual values only: a Divergence always needs two.
+      const found = runsOutside(releases, gaps, RELEASES_IN_A_ROW).map((run) =>
         usualRangeFound(
           run,
           changeSentence(
