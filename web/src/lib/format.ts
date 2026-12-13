@@ -26,7 +26,7 @@ function isRate(unit: string): boolean {
   return unit === "percent" || unit.startsWith("percent ");
 }
 
-function formatNumber(value: number, decimals: number): string {
+export function formatNumber(value: number, decimals: number): string {
   return new Intl.NumberFormat("en-GB", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,

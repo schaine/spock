@@ -24,7 +24,7 @@ import {
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type DivergenceFigures, type DivergenceScale, loadDivergenceFigures } from "@/lib/divergence-figures";
-import { formatPeriod } from "@/lib/format";
+import { formatNumber, formatPeriod } from "@/lib/format";
 import { episodesBetween } from "@/lib/historical-episodes";
 import type { Period, Region } from "@/lib/indicator-data";
 
@@ -37,8 +37,6 @@ const lineColour = (line: Line, colours: ReturnType<typeof tokens>) => (line ===
 /** The tags above the chart, the unit line and the chart: one fixed height, so every state of the card matches. */
 const AREA_HEIGHT = CHART_HEIGHT + 64;
 
-const formatNumber = (value: number, decimals: number) =>
-  new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
 
 /** A value as the y-axis writes it: "4.4%", "7,200", "112.5". */
 function onAxis(value: number, scale: DivergenceScale, decimals: number) {

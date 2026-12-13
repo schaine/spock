@@ -1,8 +1,8 @@
 // What a Divergence card of the Signals dashboard draws (issue #156): its two Indicators in the Region chosen
 // for the page, as two lines with the gap between them shaded (Owner, 2026-12-12; docs/research/divergence-charts.md).
 // Read as any Visitor (ADR 0002).
-import { FREQUENCIES, type Frequency } from "@/lib/format";
-import type { LinePoint, Period, Region } from "@/lib/indicator-data";
+import { FREQUENCIES, type Frequency, formatValue } from "@/lib/format";
+import { type LinePoint, loadValues, type Period, periodStart, type Region, withGaps, YEARS_IN } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
 interface SeriesRow {
@@ -106,30 +106,10 @@ export interface DivergenceFigures {
   gap: { date: Date; headline: number | null; second: number | null }[];
 }
 
-const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y": 10, "30Y": 30 };
 const MONTHS_IN: Partial<Record<Frequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
-const toDate = (period: string) => new Date(`${period}T00:00:00Z`);
-const monthsLater = (date: Date, months: number) =>
-  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
 
-/** The database sends at most this many rows at once (`max_rows` in supabase/config.toml). */
-const PAGE_SIZE = 1000;
-
-async function loadValues(seriesId: number, from: Date | null): Promise<{ date: Date; value: number }[]> {
-  const db = visitorDatabase();
-  const values: { date: Date; value: number }[] = [];
-  for (let page = 0; ; page++) {
-    let query = db.from("values_shown").select("period, value").eq("series_id", seriesId);
-    if (from) query = query.gte("period", from.toISOString().slice(0, 10));
-    const rows = await query
-      .order("period")
-      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
-      .overrideTypes<{ period: string; value: number }[], { merge: false }>();
-    if (rows.error) throw rows.error;
-    values.push(...rows.data.map((v) => ({ date: toDate(v.period), value: Number(v.value) })));
-    if (rows.data.length < PAGE_SIZE) return values;
-  }
-}
+/** Every value a Series has: its whole history, so MAX can start where both lines do. */
+const SINCE_ALWAYS = new Date(Date.UTC(1800, 0, 1));
 
 /** Several Series added up, only on the periods where every one has a value, so the total never jumps. */
 function addedUp(all: { date: Date; value: number }[][]): Map<number, number> {
@@ -181,32 +161,19 @@ function scaleOf(units: [string, string]): DivergenceScale {
 }
 
 /** The first day shown: 10Y on 12 Dec 2026 starts on 1 Dec 2016; MAX where both lines have values. */
-function startOf(period: Period, today: Date, firsts: (Date | null)[]): Date {
-  if (period !== "MAX") return new Date(Date.UTC(today.getUTCFullYear() - YEARS_IN[period], today.getUTCMonth(), 1));
-  const known = firsts.filter((d): d is Date => d !== null);
-  return new Date(Math.max(...known.map((d) => d.getTime())));
+function startOf(period: Period, today: Date, firsts: Date[]): Date {
+  if (period !== "MAX") return periodStart(today, YEARS_IN[period]);
+  return new Date(Math.max(...firsts.map((d) => d.getTime())));
 }
 
-/** Puts a null point where a period is missing, so the line is not joined across it. */
-function withGaps(times: number[], valueAt: (time: number) => number, frequency: Frequency): LinePoint[] {
-  const step = MONTHS_IN[frequency];
-  const points: LinePoint[] = [];
-  for (const time of times) {
-    const previous = points.at(-1);
-    if (step && previous && time > monthsLater(previous.date, step).getTime()) {
-      points.push({ date: monthsLater(previous.date, step), value: null });
-    }
-    points.push({ date: new Date(time), value: valueAt(time) });
-  }
-  return points;
-}
+/** A line's points, in time order, with a null where a period is missing so it is not joined across it. */
+const pointsOf = (values: Map<number, number>, frequency: Frequency) =>
+  withGaps(
+    [...values].sort(([a], [b]) => a - b).map(([time, value]) => ({ date: new Date(time), value })),
+    frequency,
+  );
 
 const slowerOf = (a: Frequency, b: Frequency) => (FREQUENCIES.indexOf(a) >= FREQUENCIES.indexOf(b) ? a : b);
-
-function formatReal(value: number, unit: string, decimals: number) {
-  const number = new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
-  return unit === "percent" ? `${number}%` : `${number} ${unit}`;
-}
 
 /**
  * The Divergence chart of a Watched relationship in a Region, over a period; null when the Region lacks one of
@@ -234,13 +201,15 @@ export async function loadDivergenceFigures(relationship: number, region: Region
   if (chosen.some((rows) => rows.length === 0)) return null;
 
   // Each line's values, Series added up where it has several.
-  const raw = await Promise.all(chosen.map(async (rows) => addedUp(await Promise.all(rows.map((s) => loadValues(s.id, null))))));
+  const raw = await Promise.all(chosen.map(async (rows) => addedUp(await Promise.all(rows.map((s) => loadValues(s.id, SINCE_ALWAYS))))));
   if (raw.some((values) => values.size === 0)) return null;
   const frequency = slowerOf(chosen[0][0].frequency, chosen[1][0].frequency);
   const units: [string, string] = [chosen[0][0].unit, chosen[1][0].unit];
   let scale = scaleOf(units);
   const onFrequency = raw.map((values, i) => averagedTo(values, chosen[i][0].frequency, frequency));
-  const firsts = onFrequency.map((values) => (values.size ? new Date(Math.min(...values.keys())) : null));
+  // A line with no complete period yet has nothing to draw.
+  if (onFrequency.some((values) => values.size === 0)) return null;
+  const firsts = onFrequency.map((values) => new Date(Math.min(...values.keys())));
   const start = startOf(period, today, firsts);
   const shown = onFrequency.map((values) => new Map([...values].filter(([time]) => time >= start.getTime())));
   const peopleIn = (i: number, value: number) => (value * (peoplePerUnit(units[i]) ?? 1)) / 1000;
@@ -248,7 +217,7 @@ export async function loadDivergenceFigures(relationship: number, region: Region
     scale = "million";
   }
 
-  // Rebased at the first date both lines share in the period; counts drawn in thousands.
+  // Rebased at the first date both lines share in the period; counts drawn in thousands or millions.
   const shared = [...shown[0].keys()].filter((time) => shown[1].has(time)).sort((a, b) => a - b);
   const rebasedAt = scale === "index" && shared.length > 0 ? new Date(shared[0]) : null;
   const drawn = shown.map((values, i) => {
@@ -263,14 +232,14 @@ export async function loadDivergenceFigures(relationship: number, region: Region
     const decimals = frequency === chosen[i][0].frequency ? chosen[i][0].decimals : chosen[i][0].decimals + 1;
     return {
       name: specs[i].name(region),
-      points: withGaps(times, (time) => drawn[i](values.get(time) ?? Number.NaN), frequency),
+      points: pointsOf(new Map(times.map((time) => [time, drawn[i](values.get(time) ?? Number.NaN)])), frequency),
       latest: last === undefined ? null : { period: new Date(last), value: drawn[i](values.get(last) ?? Number.NaN) },
-      realAt: new Map(times.map((time) => [time, formatReal(values.get(time) ?? Number.NaN, units[i], decimals)])),
+      realAt: new Map(times.map((time) => [time, formatValue(values.get(time) ?? Number.NaN, units[i], decimals)])),
     };
   }) as [DivergenceLine, DivergenceLine];
 
   const allTimes = [...new Set([...shown[0].keys(), ...shown[1].keys()])].sort((a, b) => a - b);
-  const gap = withGaps(allTimes, () => 0, frequency).map(({ date }) => {
+  const gap = pointsOf(new Map(allTimes.map((time) => [time, 0])), frequency).map(({ date }) => {
     const time = date.getTime();
     const both = shown[0].has(time) && shown[1].has(time);
     return {

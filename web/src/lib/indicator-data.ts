@@ -16,7 +16,7 @@ export const isRegion = (value: unknown): value is Region => REGIONS.some((r) =>
 export const PERIODS = ["5Y", "10Y", "30Y", "MAX"] as const;
 export type Period = (typeof PERIODS)[number];
 export const isPeriod = (value: unknown): value is Period => PERIODS.some((p) => p === value);
-const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y": 10, "30Y": 30 };
+export const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y": 10, "30Y": 30 };
 
 /** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
 export interface LinePoint {
@@ -75,7 +75,7 @@ interface SeriesRow {
 }
 
 /** The first day of this month, `years` years ago (10Y on 5 Dec 2026 starts on 1 Dec 2016). */
-function periodStart(today: Date, years: number): Date {
+export function periodStart(today: Date, years: number): Date {
   return new Date(Date.UTC(today.getUTCFullYear() - years, today.getUTCMonth(), 1));
 }
 
@@ -88,7 +88,7 @@ function addMonths(date: Date, months: number): Date {
 const MONTHS_BETWEEN: Partial<Record<Frequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
 
 /** Puts a null point where a period is missing, so the line is not joined across it. */
-function withGaps(values: { date: Date; value: number }[], frequency: Frequency): LinePoint[] {
+export function withGaps(values: { date: Date; value: number }[], frequency: Frequency): LinePoint[] {
   const step = MONTHS_BETWEEN[frequency];
   const points: LinePoint[] = [];
   for (const point of values) {
@@ -139,7 +139,7 @@ async function startOf(period: Period, series: SeriesRow[], today: Date): Promis
 const PAGE_SIZE = 1000;
 
 /** One Series' values from `from` on, page by page, so ten years of daily values arrive whole. */
-async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; value: number }[]> {
+export async function loadValues(seriesId: number, from: Date): Promise<{ date: Date; value: number }[]> {
   const db = visitorDatabase();
   const values: { date: Date; value: number }[] = [];
   for (let page = 0; ; page++) {
