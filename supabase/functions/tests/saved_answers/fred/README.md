@@ -21,6 +21,8 @@ Answers of FRED's `fred/series/observations` API (JSON), used by the tests in pl
   gave it on 4 and 5 January 2024, both trimmed to start in January 2020. The second adds December 2023 and revises 13
   months left in the trimmed window (FRED's yearly re-estimate): April 2020 by 0.2 point (14.7 to 14.9), the others by
   0.1.
+- `LNS14024887_through_1952-06.json`: `LNS14024887_2026-11-29.json` cut after June 1952, to stand for a youth
+  unemployment rate with under 5 years of history.
 - `<code>_2026-11-29.json`, one per FRED Series other than `UNRATE` (`PAYEMS_2026-11-29.json`...): the Series' full
   history as FRED gave it on 29 November 2026. With `UNRATE_through_2026-10.json`, they are `FRED_FULL_HISTORIES` in
   `harness.ts`. The tests also give them "before the latest release" (`{ withoutLatest: "..." }` in `harness.ts`):

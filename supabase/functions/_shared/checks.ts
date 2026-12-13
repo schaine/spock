@@ -1,7 +1,8 @@
 // The checks (spec #115, ADR 0007): at the end of each nightly run, judge
 // each judged Series (one per Indicator and Region; ticket #118) on its level
-// or its change over a year, against its own history and record its Unusual values
-// and check status. The whole history is judged every night, each release
+// or its change over a year, and each Divergence's gap (ticket #124) on its
+// change over a year, against its own history, and record their Unusual
+// values, Divergences and check status. The whole history is judged every night, each release
 // only against the releases before it, then the result is reconciled with
 // what is already recorded, so a night run twice records nothing twice.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -60,17 +61,26 @@ interface Release {
 
 type Direction = "up" | "down";
 
-/** An Unusual value as the history shows it tonight. */
-interface UnusualValue {
+/** An Unusual value or a Divergence as the history shows it tonight. */
+interface Run {
   direction: Direction;
   /** The release that opened it: the second in a row outside the Usual range. */
   opened: Release;
+  /** Its place among the releases: those before it are its past. */
+  index: number;
   /** The release before it, the first outside. */
   previous: Release;
   /** The release that ended it: the second in a row back inside. */
   ended: Release | null;
-  sentence: string;
 }
+
+/** A run with what is recorded of it: its sentence and the figures it was based on. */
+interface Found extends Run {
+  sentence: string;
+  basedOn: (release: Release) => Record<string, unknown>;
+}
+
+const withWording = (run: Run, wording: Pick<Found, "sentence" | "basedOn">): Found => ({ ...run, ...wording });
 
 type CheckStatus = "checked" | "too_little_history" | "missing_data";
 
@@ -83,25 +93,67 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
   if (error) throw error;
 
   const foundOn = parisDate(now);
+  const judgedSeries = data as unknown as JudgedSeries[];
 
-  for (const series of data as unknown as JudgedSeries[]) {
-    // The first night the checks judge this subject with values to judge, so
-    // that an Indicator judged later (#118) has its past labelled too and
-    // gives the Owner no issues.
-    let earlier = db.from("check_status").select("kind", { count: "exact", head: true })
-      .eq("kind", "unusual_value").eq("indicator_number", series.indicator_number).neq("status", "missing_data");
-    earlier = series.region_code === null
-      ? earlier.is("region_code", null)
-      : earlier.eq("region_code", series.region_code);
-    const { count, error: countError } = await earlier;
-    if (countError) throw countError;
-    const firstRun = count === 0;
+  for (const series of judgedSeries) {
+    const subject: Subject = {
+      kind: "unusual_value",
+      indicator_number: series.indicator_number,
+      watched_relationship_number: null,
+      region_code: series.region_code,
+    };
+    const firstRun = await isFirstRun(db, subject);
     const values = await valuesOf(db, series.id);
-    const releases = judge(values, judgedOn(series));
-    const found = unusualValues(releases, values, series);
-    await record(db, series, found, { foundOn, firstRun });
-    await recordStatus(db, series, statusOf(values, releases), now);
+    const judged = judgedOn(series);
+    // Major Breaks of Unusual values come with #119.
+    const releases = judge(values, judged, []);
+    const found = runsOutside(releases, values).map((run) =>
+      withWording(run, {
+        sentence: sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
+        basedOn,
+      })
+    );
+    await record(db, subject, series.frequency, found, { foundOn, firstRun });
+    await recordStatus(db, subject, statusOf(values, releases), now);
   }
+
+  await runDivergenceChecks(db, judgedSeries, { now, foundOn });
+}
+
+/** An Unusual value (an Indicator in a Region) or a Divergence (a Watched relationship in a Region). */
+interface Subject {
+  kind: "unusual_value" | "divergence";
+  indicator_number: number | null;
+  watched_relationship_number: number | null;
+  /** Null for a worldwide Series, judged once for every Region. */
+  region_code: string | null;
+}
+
+/** Narrows a query on openings or check status to one subject. */
+// deno-lint-ignore no-explicit-any
+function ofSubject<Q extends { eq: any; is: any }>(query: Q, subject: Subject): Q {
+  let q = query.eq("kind", subject.kind);
+  q = subject.indicator_number === null
+    ? q.is("indicator_number", null)
+    : q.eq("indicator_number", subject.indicator_number);
+  q = subject.watched_relationship_number === null
+    ? q.is("watched_relationship_number", null)
+    : q.eq("watched_relationship_number", subject.watched_relationship_number);
+  return subject.region_code === null ? q.is("region_code", null) : q.eq("region_code", subject.region_code);
+}
+
+/**
+ * The first night the checks judge this subject with values to judge, so
+ * that a subject judged later (#118, #124) has its past labelled too and
+ * gives the Owner no issues.
+ */
+async function isFirstRun(db: SupabaseClient, subject: Subject): Promise<boolean> {
+  const { count, error } = await ofSubject(
+    db.from("check_status").select("kind", { count: "exact", head: true }),
+    subject,
+  ).neq("status", "missing_data");
+  if (error) throw error;
+  return count === 0;
 }
 
 /**
@@ -130,9 +182,11 @@ const clean = (x: number) => Number(x.toFixed(10));
  * Each release's level or change over a year, judged against those of every
  * release before it. For a change, a release whose value a year earlier is
  * missing (or, in per cent, not above zero) has no change and is not a
- * release here.
+ * release here; nor is one whose year spans a major Break (the first period
+ * measured the new way): a change of method is never taken for a real move,
+ * nor counted in the history later releases are judged against.
  */
-function judge(values: Value[], judged: JudgedOn): Release[] {
+function judge(values: Value[], judged: JudgedOn, majorBreaks: string[]): Release[] {
   const byPeriod = new Map(values.map((v) => [v.period, v.value]));
   const firstPeriod = values[0]?.period;
   const releases: Release[] = [];
@@ -142,7 +196,7 @@ function judge(values: Value[], judged: JudgedOn): Release[] {
     let figure: number;
     if (judged === "level") {
       figure = value;
-    } else if (yearEarlier === undefined) {
+    } else if (yearEarlier === undefined || majorBreaks.some((b) => yearBefore(period) < b && b <= period)) {
       continue;
     } else if (judged === "change_in_points") {
       figure = clean(value - yearEarlier);
@@ -185,13 +239,14 @@ function judgedAgainst(figure: number, past: number[]): NonNullable<Release["jud
 }
 
 /**
- * Opens an Unusual value at the second release in a row outside the Usual
- * range on the same side, and ends it at the second release in a row back
- * inside. A release with too little history breaks a run.
+ * Opens an Unusual value or a Divergence at the second release in a row
+ * outside the Usual range on the same side, and ends it at the second
+ * release in a row back inside. A release with too little history breaks a
+ * run.
  */
-function unusualValues(releases: Release[], values: Value[], series: JudgedSeries): UnusualValue[] {
-  const found: UnusualValue[] = [];
-  let open: UnusualValue | null = null;
+function runsOutside(releases: Release[], values: Value[]): Run[] {
+  const found: Run[] = [];
+  let open: Run | null = null;
   let inside = 0;
   for (let i = 1; i < releases.length; i++) {
     const release = releases[i];
@@ -207,13 +262,7 @@ function unusualValues(releases: Release[], values: Value[], series: JudgedSerie
     }
     const direction = release.judged?.outside;
     if (direction && previous.judged?.outside === direction && consecutive(previous, release, values)) {
-      open = {
-        direction,
-        opened: release,
-        previous,
-        ended: null,
-        sentence: sentence(direction, release, releases.slice(0, i), values[0].period, series),
-      };
+      open = { direction, opened: release, index: i, previous, ended: null };
       inside = 0;
       found.push(open);
     }
@@ -288,19 +337,45 @@ function sentence(
 ): string {
   const up = direction === "up";
   const judged = judgedOn(series);
-  const step = series.frequency === "quarterly" ? "quarter" : "month";
   const subject = series.region_code === null ? `${series.label}, worldwide` : series.label;
-  const period = formatPeriod(release.period, series.frequency);
-  // The latest earlier release as far or further the same way.
-  const lastAsFar = past.findLast((r) => up ? r.figure >= release.figure : r.figure <= release.figure);
-  const since = lastAsFar ? formatPeriod(lastAsFar.period, series.frequency) : firstPeriod.slice(0, 4);
+  const since = lastAsFarSince(direction, release, past, firstPeriod, series.frequency);
   if (judged === "level") {
+    const step = series.frequency === "quarterly" ? "quarter" : "month";
+    const period = formatPeriod(release.period, series.frequency);
     return `${subject}: ${formatValue(release.value, series)} in ${period}, for the second ${step} in a row. ` +
       `${up ? "Higher" : "Lower"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
       `The ${up ? "highest" : "lowest"} since ${since}.`;
   }
-  return `${subject}: ${up ? "up" : "down"} ${formatChange(release.figure, judged, series.decimals)} ` +
-    `over the year to ${period}, for the second ${step} in a row. ` +
+  return changeSentence(subject, direction, release, since, firstPeriod, series.frequency, judged, series.decimals);
+}
+
+/** The latest earlier release as far or further the same way, or else the first year of history. */
+function lastAsFarSince(
+  direction: Direction,
+  release: Release,
+  past: Release[],
+  firstPeriod: string,
+  frequency: JudgedSeries["frequency"],
+): string {
+  const lastAsFar = past.findLast((r) => direction === "up" ? r.figure >= release.figure : r.figure <= release.figure);
+  return lastAsFar ? formatPeriod(lastAsFar.period, frequency) : firstPeriod.slice(0, 4);
+}
+
+/** ADR 0007's sentence for a change over a year, of an Indicator or of a Divergence's gap. */
+function changeSentence(
+  subject: string,
+  direction: Direction,
+  release: Release,
+  since: string,
+  firstPeriod: string,
+  frequency: JudgedSeries["frequency"],
+  judged: Exclude<JudgedOn, "level">,
+  decimals: number,
+): string {
+  const up = direction === "up";
+  const step = frequency === "quarterly" ? "quarter" : "month";
+  return `${subject}: ${up ? "up" : "down"} ${formatChange(release.figure, judged, decimals)} ` +
+    `over the year to ${formatPeriod(release.period, frequency)}, for the second ${step} in a row. ` +
     `A bigger ${up ? "rise" : "fall"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
     `The largest since ${since}.`;
 }
@@ -331,27 +406,26 @@ interface RecordedOpening {
 }
 
 /**
- * Records tonight's Unusual values that are not recorded yet, and the end of
- * recorded ones that ended. One is the one recorded when the kind, the
- * Indicator, the Region and the period it opened match.
+ * Records tonight's Unusual values or Divergences that are not recorded yet,
+ * and the end of recorded ones that ended. One is the one recorded when the
+ * kind, the subject, the Region and the period it opened match.
  */
 async function record(
   db: SupabaseClient,
-  series: JudgedSeries,
-  found: UnusualValue[],
+  subject: Subject,
+  frequency: JudgedSeries["frequency"],
+  found: Found[],
   { foundOn, firstRun }: { foundOn: string; firstRun: boolean },
 ): Promise<void> {
-  let query = db.from("openings").select("id, opened_period, ended_period, sentence")
-    .eq("kind", "unusual_value").eq("indicator_number", series.indicator_number);
-  query = series.region_code === null ? query.is("region_code", null) : query.eq("region_code", series.region_code);
-  const { data, error } = await query;
+  const { data, error } = await ofSubject(
+    db.from("openings").select("id, opened_period, ended_period, sentence"),
+    subject,
+  );
   if (error) throw error;
   const recorded = new Map((data as RecordedOpening[]).map((o) => [o.opened_period, o]));
 
   const added = found.filter((f) => !recorded.has(f.opened.period)).map((f) => ({
-    kind: "unusual_value",
-    indicator_number: series.indicator_number,
-    region_code: series.region_code,
+    ...subject,
     direction: f.direction,
     basis: "usual_range",
     opened_period: f.opened.period,
@@ -359,22 +433,22 @@ async function record(
     found_on_first_run: firstRun,
     label: firstRun ? `Found on ${formatDay(foundOn)}, from today's figures` : null,
     ended_period: f.ended?.period ?? null,
-    based_on: [f.previous, f.opened].map(basedOn),
+    based_on: [f.previous, f.opened].map(f.basedOn),
     usual_range_low: f.opened.judged!.low,
     usual_range_high: f.opened.judged!.high,
-    sentence: f.sentence + (f.ended ? endedSentence(f.ended, series.frequency) : ""),
+    sentence: f.sentence + (f.ended ? endedSentence(f.ended, frequency) : ""),
   }));
   if (added.length > 0) {
     const { error: insertError } = await db.from("openings").insert(added);
     if (insertError) throw insertError;
   }
 
-  for (const unusualValue of found) {
-    const opening = recorded.get(unusualValue.opened.period);
-    if (!opening || opening.ended_period !== null || !unusualValue.ended) continue;
+  for (const f of found) {
+    const opening = recorded.get(f.opened.period);
+    if (!opening || opening.ended_period !== null || !f.ended) continue;
     const { error: updateError } = await db.from("openings").update({
-      ended_period: unusualValue.ended.period,
-      sentence: opening.sentence + endedSentence(unusualValue.ended, series.frequency),
+      ended_period: f.ended.period,
+      sentence: opening.sentence + endedSentence(f.ended, frequency),
     }).eq("id", opening.id);
     if (updateError) throw updateError;
   }
@@ -386,13 +460,108 @@ function statusOf(values: Value[], releases: Release[]): CheckStatus {
   return releases.at(-1)?.judged ? "checked" : "too_little_history";
 }
 
-async function recordStatus(db: SupabaseClient, series: JudgedSeries, status: CheckStatus, now: Date): Promise<void> {
+async function recordStatus(db: SupabaseClient, subject: Subject, status: CheckStatus, now: Date): Promise<void> {
   const { error } = await db.from("check_status").upsert({
-    kind: "unusual_value",
-    indicator_number: series.indicator_number,
-    region_code: series.region_code,
+    ...subject,
     status,
     checked_at: now.toISOString(),
   }, { onConflict: "kind,indicator_number,watched_relationship_number,region_code" });
   if (error) throw error;
+}
+
+interface DivergenceToJudge {
+  number: number;
+  /** Its two headline Indicators, in order: the gap is the first against the second. */
+  watched_relationship_indicators: { indicator_number: number; position: number; indicators: { name: string } }[];
+}
+
+/**
+ * Judges each Divergence whose gap is set (only W4's difference in points
+ * so far; #125 adds the others), in each Region (ADR 0007): the
+ * gap between the Series judged of its two headline Indicators, for each
+ * period both have, judged on its change over a year like an Unusual value.
+ * A change over a year that spans a major Break of either Series is never
+ * judged.
+ */
+async function runDivergenceChecks(
+  db: SupabaseClient,
+  judgedSeries: JudgedSeries[],
+  { now, foundOn }: { now: Date; foundOn: string },
+): Promise<void> {
+  const { data, error } = await db.from("watched_relationships")
+    .select("number, watched_relationship_indicators(indicator_number, position, indicators(name))")
+    .eq("kind", "divergence").not("gap", "is", null)
+    .eq("watched_relationship_indicators.role", "headline")
+    .order("number");
+  if (error) throw error;
+  const { data: regions, error: regionsError } = await db.from("regions").select("code, name").order("code");
+  if (regionsError) throw regionsError;
+
+  for (const divergence of data as unknown as DivergenceToJudge[]) {
+    const [first, second] = [...divergence.watched_relationship_indicators].sort((a, b) => a.position - b.position);
+    for (const region of regions as { code: string; name: string }[]) {
+      const subject: Subject = {
+        kind: "divergence",
+        indicator_number: null,
+        watched_relationship_number: divergence.number,
+        region_code: region.code,
+      };
+      const seriesOf = (indicator: number) =>
+        judgedSeries.find((s) => s.indicator_number === indicator && s.region_code === region.code);
+      const pair = [seriesOf(first.indicator_number), seriesOf(second.indicator_number)];
+      if (pair[0] === undefined || pair[1] === undefined) {
+        await recordStatus(db, subject, "missing_data", now);
+        continue;
+      }
+      const [a, b] = pair as [JudgedSeries, JudgedSeries];
+      const firstRun = await isFirstRun(db, subject);
+      const [valuesA, valuesB] = [await valuesOf(db, a.id), await valuesOf(db, b.id)];
+      const byPeriodB = new Map(valuesB.map((v) => [v.period, v.value]));
+      const byPeriodA = new Map(valuesA.map((v) => [v.period, v.value]));
+      const gaps = valuesA.filter((v) => byPeriodB.has(v.period))
+        .map((v) => ({ period: v.period, value: clean(v.value - byPeriodB.get(v.period)!) }));
+      const releases = judge(gaps, "change_in_points", await majorBreaksOf(db, [a.id, b.id]));
+      // Both W4 Series are monthly; comparing Indicators of different frequencies comes with #125.
+      const frequency = a.frequency;
+      const decimals = Math.max(a.decimals, b.decimals);
+      const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
+      const found = runsOutside(releases, gaps).map((run) =>
+        withWording(run, {
+          sentence: changeSentence(
+            name,
+            run.direction,
+            run.opened,
+            lastAsFarSince(run.direction, run.opened, releases.slice(0, run.index), gaps[0].period, frequency),
+            gaps[0].period,
+            frequency,
+            "change_in_points",
+            decimals,
+          ),
+          basedOn: ({ period, value, yearEarlier, figure }: Release) => ({
+            period,
+            values: {
+              [first.indicator_number]: byPeriodA.get(period),
+              [second.indicator_number]: byPeriodB.get(period),
+            },
+            gap: value,
+            gap_a_year_earlier: yearEarlier,
+            change: figure,
+          }),
+        })
+      );
+      await record(db, subject, frequency, found, { foundOn, firstRun });
+      await recordStatus(db, subject, statusOf(gaps, releases), now);
+    }
+  }
+}
+
+/** "Unemployment rate" as it reads after "minus". */
+const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
+/** The first periods measured the new way, of every major Break of these Series. */
+async function majorBreaksOf(db: SupabaseClient, seriesIds: number[]): Promise<string[]> {
+  const { data, error } = await db.from("breaks").select("period").in("series_id", seriesIds)
+    .eq("importance", "major");
+  if (error) throw error;
+  return data.map((b) => b.period as string);
 }
