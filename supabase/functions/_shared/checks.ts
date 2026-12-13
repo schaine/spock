@@ -1,8 +1,9 @@
 // The checks (spec #115, ADR 0007): at the end of each nightly run, judge
 // each judged Series (one per Indicator and Region; ticket #118) on its level
 // or its change over a year, and each Divergence's gap (ticket #124) on its
-// change over a year, against its own history, and record their Unusual
-// values, Divergences and check status. The whole history is judged every night, each release
+// change over a year, against its own history, or by the rule the Owner set
+// for a young Indicator (ticket #123), and record their Unusual values,
+// Divergences and check status. The whole history is judged every night, each release
 // only against the releases before it, then the result is reconciled with
 // what is already recorded, so a night run twice records nothing twice.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -20,12 +21,27 @@ interface JudgedSeries {
   indicator_number: number;
   /** Null for a worldwide Series, judged once for every Region. */
   region_code: string | null;
-  frequency: "monthly" | "quarterly";
+  frequency: "every_two_weeks" | "monthly" | "quarterly" | "yearly";
   decimals: number;
   unit: string;
   label: string;
-  indicators: { judged_on: "change" | "level" };
+  indicators: { judged_on: "change" | "level"; owner_rule: OwnerRule | null };
 }
+
+/**
+ * The rules the Owner set for three young Indicators until they have the
+ * minimum history (ADR 0007): 22 moves by more than 5 points over a year,
+ * either way; 25 is lower than the quarter before; 26 crosses zero, either
+ * way.
+ */
+type OwnerRule = "moves_more_than_5_points_over_a_year" | "lower_than_the_quarter_before" | "crosses_zero";
+/** The 5 points of the Owner's rule on firms using AI (22). */
+const OWNER_RULE_POINTS = 5;
+
+/** The frequency a Series is judged at: a Series faster than monthly is first averaged by month (ADR 0007). */
+type Frequency = "monthly" | "quarterly" | "yearly";
+const judgedFrequency = (frequency: JudgedSeries["frequency"]): Frequency =>
+  frequency === "quarterly" || frequency === "yearly" ? frequency : "monthly";
 
 /**
  * What the checks judge of a Series (ADR 0007): its level, or its change
@@ -61,7 +77,7 @@ interface Release {
 
 type Direction = "up" | "down";
 
-/** An Unusual value or a Divergence as the history shows it tonight. */
+/** An Unusual value or a Divergence of the 95% rule as the history shows it tonight. */
 interface Run {
   direction: Direction;
   /** The release that opened it: the second in a row outside the Usual range. */
@@ -74,20 +90,44 @@ interface Run {
   ended: Release | null;
 }
 
-/** A run with what is recorded of it: its sentence and the figures it was based on. */
-interface Found extends Run {
+/** An Unusual value or a Divergence as it is recorded. */
+interface Found {
+  direction: Direction;
+  basis: "usual_range" | "owner_rule";
+  openedPeriod: string;
+  endedPeriod: string | null;
+  /** The releases it was based on, as a Visitor reads them. */
+  basedOn: Record<string, unknown>[];
+  /** Null for a rule set by the Owner. */
+  usualRange: { low: number; high: number } | null;
   sentence: string;
-  basedOn: (release: Release) => Record<string, unknown>;
+  /** What the sentence adds once it has ended. */
+  endedSentence: string | null;
 }
 
-const withWording = (run: Run, wording: Pick<Found, "sentence" | "basedOn">): Found => ({ ...run, ...wording });
+/** A run of the 95% rule, with its sentence and how to give the figures it was based on. */
+const usualRangeFound = (
+  run: Run,
+  sentence: string,
+  basedOn: (release: Release) => Record<string, unknown>,
+  frequency: Frequency,
+): Found => ({
+  direction: run.direction,
+  basis: "usual_range",
+  openedPeriod: run.opened.period,
+  endedPeriod: run.ended?.period ?? null,
+  basedOn: [run.previous, run.opened].map(basedOn),
+  usualRange: { low: run.opened.judged!.low, high: run.opened.judged!.high },
+  sentence,
+  endedSentence: run.ended ? endedSentence(run.ended, frequency) : null,
+});
 
 type CheckStatus = "checked" | "too_little_history" | "missing_data";
 
 export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
   const { data, error } = await db
     .from("series")
-    .select("id, indicator_number, region_code, frequency, decimals, unit, label, indicators(judged_on)")
+    .select("id, indicator_number, region_code, frequency, decimals, unit, label, indicators(judged_on, owner_rule)")
     .eq("judged", true)
     .order("id");
   if (error) throw error;
@@ -103,18 +143,29 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
       region_code: series.region_code,
     };
     const firstRun = await isFirstRun(db, subject);
-    const values = await valuesOf(db, series.id);
+    const frequency = judgedFrequency(series.frequency);
+    const values = frequency === series.frequency
+      ? await valuesOf(db, series.id)
+      : averagedByMonth(await valuesOf(db, series.id));
     const judged = judgedOn(series);
-    // Major Breaks of Unusual values come with #119.
-    const releases = judge(values, judged, []);
+    const ownerRule = series.indicators.owner_rule;
+    // A change over a year across a major Break never meets the Owner's rule
+    // on 22 (the Census Bureau's reworded question). Major Breaks of the
+    // other Unusual values come with #119.
+    const majorBreaks = ownerRule === null ? [] : await majorBreaksOf(db, [series.id], frequency);
+    const releases = judge(values, judged, majorBreaks);
     const found = runsOutside(releases, values).map((run) =>
-      withWording(run, {
-        sentence: sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
+      usualRangeFound(
+        run,
+        sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
         basedOn,
-      })
+        frequency,
+      )
     );
-    await record(db, subject, series.frequency, found, { foundOn, firstRun });
-    await recordStatus(db, subject, statusOf(values, releases), now);
+    const ownerReleases = ownerRule === null ? [] : judgeByOwnerRule(ownerRule, values, releases, series);
+    found.push(...ownerRuleRuns(ownerReleases, releases, values, frequency));
+    await record(db, subject, found, { foundOn, firstRun });
+    await recordStatus(db, subject, statusOf(values, releases, ownerReleases), now);
   }
 
   await runDivergenceChecks(db, judgedSeries, { now, foundOn });
@@ -171,6 +222,23 @@ async function valuesOf(db: SupabaseClient, seriesId: number): Promise<Value[]> 
     values.push(...data.map((v) => ({ period: v.period as string, value: Number(v.value) })));
     if (data.length < pageSize) return values;
   }
+}
+
+/**
+ * A Series faster than monthly (firms using AI in the US, every two weeks)
+ * averaged by month, each month dated by its first day (ADR 0007). A month
+ * with no value is left out, never filled in.
+ */
+function averagedByMonth(values: Value[]): Value[] {
+  const byMonth = new Map<string, number[]>();
+  for (const { period, value } of values) {
+    const month = `${period.slice(0, 7)}-01`;
+    byMonth.set(month, [...byMonth.get(month) ?? [], value]);
+  }
+  return [...byMonth].map(([period, monthValues]) => ({
+    period,
+    value: clean(monthValues.reduce((sum, v) => sum + v, 0) / monthValues.length),
+  }));
 }
 
 const yearBefore = (period: string) => `${Number(period.slice(0, 4)) - 1}${period.slice(4)}`;
@@ -291,10 +359,11 @@ const MONTHS = [
   "December",
 ];
 
-/** As the Update log writes periods: "October 2026", "2026 Q3". */
-function formatPeriod(period: string, frequency: JudgedSeries["frequency"]): string {
+/** As the Update log writes periods: "October 2026", "2026 Q3", "2025". */
+function formatPeriod(period: string, frequency: Frequency): string {
   const year = period.slice(0, 4);
   const month = Number(period.slice(5, 7));
+  if (frequency === "yearly") return year;
   return frequency === "quarterly" ? `${year} Q${Math.ceil(month / 3)}` : `${MONTHS[month - 1]} ${year}`;
 }
 
@@ -338,15 +407,16 @@ function sentence(
   const up = direction === "up";
   const judged = judgedOn(series);
   const subject = series.region_code === null ? `${series.label}, worldwide` : series.label;
-  const since = lastAsFarSince(direction, release, past, firstPeriod, series.frequency);
+  const frequency = judgedFrequency(series.frequency);
+  const since = lastAsFarSince(direction, release, past, firstPeriod, frequency);
   if (judged === "level") {
-    const step = series.frequency === "quarterly" ? "quarter" : "month";
-    const period = formatPeriod(release.period, series.frequency);
+    const step = frequency === "quarterly" ? "quarter" : "month";
+    const period = formatPeriod(release.period, frequency);
     return `${subject}: ${formatValue(release.value, series)} in ${period}, for the second ${step} in a row. ` +
       `${up ? "Higher" : "Lower"} than in 95% of the past since ${firstPeriod.slice(0, 4)}. ` +
       `The ${up ? "highest" : "lowest"} since ${since}.`;
   }
-  return changeSentence(subject, direction, release, since, firstPeriod, series.frequency, judged, series.decimals);
+  return changeSentence(subject, direction, release, since, firstPeriod, frequency, judged, series.decimals);
 }
 
 /** The latest earlier release as far or further the same way, or else the first year of history. */
@@ -355,7 +425,7 @@ function lastAsFarSince(
   release: Release,
   past: Release[],
   firstPeriod: string,
-  frequency: JudgedSeries["frequency"],
+  frequency: Frequency,
 ): string {
   const lastAsFar = past.findLast((r) => direction === "up" ? r.figure >= release.figure : r.figure <= release.figure);
   return lastAsFar ? formatPeriod(lastAsFar.period, frequency) : firstPeriod.slice(0, 4);
@@ -368,7 +438,7 @@ function changeSentence(
   release: Release,
   since: string,
   firstPeriod: string,
-  frequency: JudgedSeries["frequency"],
+  frequency: Frequency,
   judged: Exclude<JudgedOn, "level">,
   decimals: number,
 ): string {
@@ -384,8 +454,132 @@ function changeSentence(
 const basedOn = ({ period, value, yearEarlier, figure }: Release) =>
   yearEarlier === undefined ? { period, value } : { period, value, value_a_year_earlier: yearEarlier, change: figure };
 
-const endedSentence = (ended: Release, frequency: JudgedSeries["frequency"]) =>
+const endedSentence = (ended: Release, frequency: Frequency) =>
   ` Ended in ${formatPeriod(ended.period, frequency)}, after two releases back in its Usual range.`;
+
+/** One release judged by the Owner's rule: whether it meets it, which way, and what a Visitor reads of it. */
+interface OwnerRuleRelease {
+  period: string;
+  met: Direction | null;
+  basedOn: Record<string, unknown>[];
+  /** ADR 0007's sentence, for a release that meets the rule. */
+  sentence: string | null;
+}
+
+/**
+ * Each release judged by the Owner's rule of its Indicator (ADR 0007): the
+ * change over a year of firms using AI (22), as the 95% rule's releases
+ * give it, so never across a major Break; for revenue (25) and the margin
+ * (26), each quarter against the quarter before. A release without the
+ * figure it is compared with is not judged.
+ */
+function judgeByOwnerRule(
+  rule: OwnerRule,
+  values: Value[],
+  releases: Release[],
+  series: JudgedSeries,
+): OwnerRuleRelease[] {
+  const frequency = judgedFrequency(series.frequency);
+  const subject = series.region_code === null ? `${series.label}, worldwide` : series.label;
+  const ownerSentence = (text: string) =>
+    `${text}: rule set by the Owner.${frequency === "yearly" ? " Based on a single yearly figure." : ""}`;
+  if (rule === "moves_more_than_5_points_over_a_year") {
+    return releases.map((release) => {
+      const met = release.figure > OWNER_RULE_POINTS ? "up" : release.figure < -OWNER_RULE_POINTS ? "down" : null;
+      return {
+        period: release.period,
+        met,
+        basedOn: [basedOn(release)],
+        sentence: met && `${subject}: ${met} ${formatChange(release.figure, "change_in_points", series.decimals)} ` +
+            `over the year to ${formatPeriod(release.period, frequency)}. ` +
+            ownerSentence(`A move of more than ${OWNER_RULE_POINTS} points over a year, either way`),
+      };
+    });
+  }
+  const byPeriod = new Map(values.map((v) => [v.period, v.value]));
+  return values.flatMap(({ period, value }) => {
+    const before = periodBefore(period, frequency);
+    const valueBefore = byPeriod.get(before);
+    if (valueBefore === undefined) return [];
+    const met: Direction | null = rule === "lower_than_the_quarter_before"
+      ? (value < valueBefore ? "down" : null)
+      // Zero counts with the values above it, so that one move crosses zero once.
+      : valueBefore < 0 && value >= 0
+      ? "up"
+      : valueBefore >= 0 && value < 0
+      ? "down"
+      : null;
+    const move = `${formatValue(value, series)} in ${formatPeriod(period, frequency)}, ` +
+      `${rule === "lower_than_the_quarter_before" ? "down from" : "after"} ` +
+      `${formatValue(valueBefore, series)} in ${formatPeriod(before, frequency)}`;
+    return [{
+      period,
+      met,
+      basedOn: [{ period: before, value: valueBefore }, { period, value }],
+      sentence: met && `${subject}: ${move}. ` +
+          ownerSentence(rule === "lower_than_the_quarter_before" ? "Lower than the quarter before" : "Crossed zero"),
+    }];
+  });
+}
+
+/** The period just before: the month, quarter or year before. */
+function periodBefore(period: string, frequency: Frequency): string {
+  const months = { monthly: 1, quarterly: 3, yearly: 12 }[frequency];
+  const index = Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1 - months;
+  return `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, "0")}-01`;
+}
+
+/**
+ * Opens an Unusual value of the Owner's rule at a release that meets it,
+ * as long as the Indicator lacks the minimum history (the 95% rule judges
+ * from its first release with enough history); ends it once the rule is no
+ * longer met for two releases in a row (one for a yearly Series, as any
+ * yearly Unusual value), judging on by the Owner's rule the one still open
+ * when the 95% rule takes over.
+ */
+function ownerRuleRuns(
+  ownerReleases: OwnerRuleRelease[],
+  releases: Release[],
+  values: Value[],
+  frequency: Frequency,
+): Found[] {
+  const takeover = releases.find((r) => r.judged !== null)?.period;
+  const releasesToEnd = frequency === "yearly" ? 1 : RELEASES_IN_A_ROW;
+  const inARow = (previous: OwnerRuleRelease, release: OwnerRuleRelease) => {
+    const index = values.findIndex((v) => v.period === release.period);
+    return index > 0 && values[index - 1].period === previous.period;
+  };
+  const found: Found[] = [];
+  let open: Found | null = null;
+  let notMet = 0;
+  for (const [i, release] of ownerReleases.entries()) {
+    if (open) {
+      notMet = release.met === null ? (notMet > 0 && inARow(ownerReleases[i - 1], release) ? notMet + 1 : 1) : 0;
+      if (notMet === releasesToEnd) {
+        open.endedPeriod = release.period;
+        open.endedSentence = ` Ended in ${formatPeriod(release.period, frequency)}, after ` +
+          (releasesToEnd === 1 ? "a release that no longer meets" : "two releases in a row that no longer meet") +
+          " the rule set by the Owner.";
+        open = null;
+      }
+      continue;
+    }
+    if (release.met === null || (takeover !== undefined && release.period >= takeover)) continue;
+    open = {
+      direction: release.met,
+      basis: "owner_rule",
+      openedPeriod: release.period,
+      endedPeriod: null,
+      basedOn: release.basedOn,
+      usualRange: null,
+      sentence: release.sentence!,
+      endedSentence: null,
+    };
+    notMet = 0;
+    found.push(open);
+  }
+  return found;
+}
 
 /** The day in Paris, where the nightly run's day is counted. */
 function parisDate(now: Date): string {
@@ -413,7 +607,6 @@ interface RecordedOpening {
 async function record(
   db: SupabaseClient,
   subject: Subject,
-  frequency: JudgedSeries["frequency"],
   found: Found[],
   { foundOn, firstRun }: { foundOn: string; firstRun: boolean },
 ): Promise<void> {
@@ -424,19 +617,19 @@ async function record(
   if (error) throw error;
   const recorded = new Map((data as RecordedOpening[]).map((o) => [o.opened_period, o]));
 
-  const added = found.filter((f) => !recorded.has(f.opened.period)).map((f) => ({
+  const added = found.filter((f) => !recorded.has(f.openedPeriod)).map((f) => ({
     ...subject,
     direction: f.direction,
-    basis: "usual_range",
-    opened_period: f.opened.period,
+    basis: f.basis,
+    opened_period: f.openedPeriod,
     found_on: foundOn,
     found_on_first_run: firstRun,
     label: firstRun ? `Found on ${formatDay(foundOn)}, from today's figures` : null,
-    ended_period: f.ended?.period ?? null,
-    based_on: [f.previous, f.opened].map(f.basedOn),
-    usual_range_low: f.opened.judged!.low,
-    usual_range_high: f.opened.judged!.high,
-    sentence: f.sentence + (f.ended ? endedSentence(f.ended, frequency) : ""),
+    ended_period: f.endedPeriod,
+    based_on: f.basedOn,
+    usual_range_low: f.usualRange?.low ?? null,
+    usual_range_high: f.usualRange?.high ?? null,
+    sentence: f.sentence + (f.endedSentence ?? ""),
   }));
   if (added.length > 0) {
     const { error: insertError } = await db.from("openings").insert(added);
@@ -444,20 +637,25 @@ async function record(
   }
 
   for (const f of found) {
-    const opening = recorded.get(f.opened.period);
-    if (!opening || opening.ended_period !== null || !f.ended) continue;
+    const opening = recorded.get(f.openedPeriod);
+    if (!opening || opening.ended_period !== null || f.endedPeriod === null) continue;
     const { error: updateError } = await db.from("openings").update({
-      ended_period: f.ended.period,
-      sentence: opening.sentence + endedSentence(f.ended, frequency),
+      ended_period: f.endedPeriod,
+      sentence: opening.sentence + f.endedSentence,
     }).eq("id", opening.id);
     if (updateError) throw updateError;
   }
 }
 
-/** The check status a Visitor reads for the Series' latest release. */
-function statusOf(values: Value[], releases: Release[]): CheckStatus {
+/**
+ * The check status a Visitor reads for the Series' latest release: checked
+ * when the 95% rule or the Owner's rule judges it.
+ */
+function statusOf(values: Value[], releases: Release[], ownerReleases: OwnerRuleRelease[] = []): CheckStatus {
   if (values.length === 0) return "missing_data";
-  return releases.at(-1)?.judged ? "checked" : "too_little_history";
+  const latest = values.at(-1)!.period;
+  if (releases.at(-1)?.judged || ownerReleases.at(-1)?.period === latest) return "checked";
+  return "too_little_history";
 }
 
 async function recordStatus(db: SupabaseClient, subject: Subject, status: CheckStatus, now: Date): Promise<void> {
@@ -522,12 +720,13 @@ async function runDivergenceChecks(
         .map((v) => ({ period: v.period, value: clean(v.value - byPeriodB.get(v.period)!) }));
       const releases = judge(gaps, "change_in_points", await majorBreaksOf(db, [a.id, b.id]));
       // Both W4 Series are monthly; comparing Indicators of different frequencies comes with #125.
-      const frequency = a.frequency;
+      const frequency = judgedFrequency(a.frequency);
       const decimals = Math.max(a.decimals, b.decimals);
       const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
       const found = runsOutside(releases, gaps).map((run) =>
-        withWording(run, {
-          sentence: changeSentence(
+        usualRangeFound(
+          run,
+          changeSentence(
             name,
             run.direction,
             run.opened,
@@ -537,7 +736,7 @@ async function runDivergenceChecks(
             "change_in_points",
             decimals,
           ),
-          basedOn: ({ period, value, yearEarlier, figure }: Release) => ({
+          ({ period, value, yearEarlier, figure }: Release) => ({
             period,
             values: {
               [first.indicator_number]: byPeriodA.get(period),
@@ -547,9 +746,10 @@ async function runDivergenceChecks(
             gap_a_year_earlier: yearEarlier,
             change: figure,
           }),
-        })
+          frequency,
+        )
       );
-      await record(db, subject, frequency, found, { foundOn, firstRun });
+      await record(db, subject, found, { foundOn, firstRun });
       await recordStatus(db, subject, statusOf(gaps, releases), now);
     }
   }
@@ -558,10 +758,15 @@ async function runDivergenceChecks(
 /** "Unemployment rate" as it reads after "minus". */
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
-/** The first periods measured the new way, of every major Break of these Series. */
-async function majorBreaksOf(db: SupabaseClient, seriesIds: number[]): Promise<string[]> {
+/**
+ * The first periods measured the new way, of every major Break of these
+ * Series; for a Series averaged by month, the month of the Break, the first
+ * measured the new way.
+ */
+async function majorBreaksOf(db: SupabaseClient, seriesIds: number[], frequency?: Frequency): Promise<string[]> {
   const { data, error } = await db.from("breaks").select("period").in("series_id", seriesIds)
     .eq("importance", "major");
   if (error) throw error;
-  return data.map((b) => b.period as string);
+  const periods = data.map((b) => b.period as string);
+  return frequency === "monthly" ? periods.map((p) => `${p.slice(0, 7)}-01`) : periods;
 }
