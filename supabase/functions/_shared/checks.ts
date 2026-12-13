@@ -152,7 +152,6 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
       ? await valuesOf(db, series.id)
       : averagedByMonth(await valuesOf(db, series.id));
     const judged = judgedOn(series);
-    const ownerRule = series.indicators.owner_rule;
     const releases = judge(values, judged, await majorBreaksOf(db, [series.id], frequency));
     const found = runsOutside(releases, values, releasesInARow(frequency)).map((run) =>
       usualRangeFound(
@@ -162,6 +161,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
         frequency,
       )
     );
+    const ownerRule = series.indicators.owner_rule;
     const ownerReleases = ownerRule === null ? [] : judgeByOwnerRule(ownerRule, values, releases, series);
     found.push(...ownerRuleRuns(ownerReleases, releases, values, frequency));
     await record(db, subject, found, { foundOn, firstRun });
