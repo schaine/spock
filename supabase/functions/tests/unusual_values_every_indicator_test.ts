@@ -47,15 +47,15 @@ async function checkStatuses(): Promise<Record<string, string>> {
   );
 }
 
-Deno.test("every monthly and quarterly Indicator has a check status in each Region it covers", async () => {
+Deno.test("every monthly and quarterly Indicator, and firms using AI, has a check status in each Region it covers", async () => {
   await resetCollectedData();
   await runNightAt(night("12-01"), EVERY_PUBLISHER);
 
   const statuses = await checkStatuses();
   // Yearly, weekly and daily Series come later (#122): employment in AI-exposed occupations (5), income
-  // inequality (10), financial stress (18), firms using AI (22), and labour share (9) and household
-  // arrears (19) outside the US.
-  const byRegion = [1, 2, 3, 4, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 21, 24]
+  // inequality (10), financial stress (18), and labour share (9) and household arrears (19) outside the US.
+  // Firms using AI (22) is judged by the Owner's rule (#123), every two weeks in the US and yearly elsewhere.
+  const byRegion = [1, 2, 3, 4, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 21, 22, 24]
     .flatMap((n) => ["US", "FR", "EU"].map((r) => `${n} ${r}`));
   assertEquals(
     Object.keys(statuses).sort(),
@@ -160,21 +160,26 @@ Deno.test("the slower Series of an Indicator collected twice, and industry break
   }
 });
 
-Deno.test("a worldwide Series is judged once for all three Regions, and too young to open anything yet", async () => {
+Deno.test("a worldwide Series is judged once for all three Regions, and too young for the 95% rule yet", async () => {
   await resetCollectedData();
   await runNightAt(night("12-01"), { fred: {}, sec: SEC_ANSWERS });
 
   // The hyperscalers' total starts with CoreWeave's figures at the end of 2023, and Anthropic's prospectus
-  // figures in 2025: under 5 years.
+  // figures in 2025: under 5 years. Anthropic's revenue (25) and margin (26) are checked by the Owner's rules
+  // instead (owner_rules_test.ts).
   const { data, error } = await visitor.from("check_status").select("indicator_number, region_code, status")
     .eq("kind", "unusual_value").in("indicator_number", [20, 25, 26]).order("indicator_number");
   if (error) throw error;
   assertEquals(data, [
     { indicator_number: 20, region_code: null, status: "too_little_history" },
-    { indicator_number: 25, region_code: null, status: "too_little_history" },
-    { indicator_number: 26, region_code: null, status: "too_little_history" },
+    { indicator_number: 25, region_code: null, status: "checked" },
+    { indicator_number: 26, region_code: null, status: "checked" },
   ]);
-  for (const indicator of [20, 25, 26]) assertEquals(await unusualValues(indicator, null), []);
+  assertEquals(await unusualValues(20, null), []);
+  const { data: young, error: youngError } = await visitor.from("openings").select("basis")
+    .eq("kind", "unusual_value").in("indicator_number", [25, 26]);
+  if (youngError) throw youngError;
+  assert(young.every((o) => o.basis === "owner_rule"));
 });
 
 Deno.test("with both US consumption Series, only the monthly one is judged", async () => {
