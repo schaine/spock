@@ -3,8 +3,8 @@ import { TODAY } from "./test-database";
 
 // The Signals dashboard, Spock's home page (issue #151, spec #149): its title,
 // the "Over time" Region and period choices, and its four sections of
-// Watched relationship cards, before the charts arrive. The Status grid and the cards'
-// statuses have their own tests (status-grid.spec.ts).
+// Watched relationship cards. The Divergence charts (divergence-charts.spec.ts), the Status grid and the
+// cards' statuses (status-grid.spec.ts) have their own tests.
 
 async function openSignals(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
@@ -111,12 +111,27 @@ test("the four sections show their number, question and summary in order, with t
 /** Every status a card's slot can show (status-grid.spec.ts says which card shows which). */
 const STATUS = /^(Divergence detected|Pattern detected|Nothing detected · checked .+|Too little history to check yet|Not checked: missing data|Not checked yet)$/;
 
-test("every card shows exactly one status, and Chart coming soon in place of its chart", async ({ page }) => {
+/** The Divergence cards that draw their chart (issue #156); W8 (#158) and the Patterns (#157) come later. */
+const DIVERGENCE_CHARTS = [
+  "Are workers getting their share of AI's gains?",
+  "Is the tech industry growing without hiring?",
+  "Are young people hit first?",
+  "Are employers hiring less without laying off yet?",
+  "Is the AI boom paying for itself?",
+];
+
+test("every card shows exactly one status, and its chart, No data for US, or Chart coming soon until its chart arrives", async ({ page }) => {
   await openSignals(page);
   for (const question of ALL_CARDS) {
     const relationship = card(page, question);
     await expect(relationship.getByText(STATUS)).toHaveCount(1);
-    await expect(relationship.getByText(/^(Chart coming soon|No data for US)$/)).toHaveCount(1);
+    if (DIVERGENCE_CHARTS.includes(question)) {
+      // The test database has no output of the information industry, so W3 has no data.
+      await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
+      await expect(relationship.getByText(/^No data for US$/).or(relationship.getByRole("img", { name: /^.+ and .+, (US|worldwide), / }))).toHaveCount(1);
+    } else {
+      await expect(relationship.getByText(/^(Chart coming soon|No data for US)$/)).toHaveCount(1);
+    }
   }
   // W1 spans the full width; the others share a row with their neighbour.
   const w1 = await card(page, "Are workers getting their share of AI's gains?").boundingBox();
@@ -178,12 +193,13 @@ test("a card whose Region has no data says so, keeping its place and height", as
   // The test database has real pay per hour in the United States only, so W1 has no data for France.
   await openSignals(page);
   const w1 = card(page, "Are workers getting their share of AI's gains?");
-  await expect(w1.getByText("Chart coming soon", { exact: true })).toBeVisible();
+  const chart = w1.getByRole("img", { name: /^Productivity and Real pay per hour/ });
+  await expect(chart).toBeVisible();
   const before = await w1.boundingBox();
 
   await page.getByRole("radio", { name: "FR" }).click();
   await expect(w1.getByText("No data for FR", { exact: true })).toBeVisible();
-  await expect(w1.getByText("Chart coming soon", { exact: true })).toHaveCount(0);
+  await expect(chart).toHaveCount(0);
   await expect(w1.getByText("Not checked: missing data", { exact: true })).toBeVisible();
   const after = await w1.boundingBox();
   expect(after!.height).toBe(before!.height);
