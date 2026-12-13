@@ -7,18 +7,17 @@
 -- The Series judged, one per Indicator and Region, as in
 -- 20261213120000_unusual_values_every_indicator.sql: the faster Series of an
 -- Indicator collected twice (so not the yearly ICT equipment of 21, judged
--- each quarter), and, where an Indicator has no total, the first Series in
--- the research note's order (office and administrative support in the US,
--- general and keyboard clerks in France and the EU, for 5). Each is named by
--- Indicator, Region and name (null for a Series with no name).
+-- each quarter). Employment in AI-exposed occupations (5) has no total: the
+-- Owner chose software (2026-12-13), software developers in the US and ICT
+-- professionals in France and the EU, the closest Eurostat has. Each is
+-- named by Indicator, Region and name (null for a Series with no name).
 do $$
 declare
   v_marked integer;
 begin
   with judged (indicator_number, region_code, name) as (
     values
-      (5, 'US', 'office and administrative support'), (5, 'FR', 'general and keyboard clerks'),
-      (5, 'EU', 'general and keyboard clerks'),
+      (5, 'US', 'software developers'), (5, 'FR', 'ICT professionals'), (5, 'EU', 'ICT professionals'),
       (9, 'FR', null), (9, 'EU', null),
       (10, 'US', null), (10, 'FR', null), (10, 'EU', null),
       (18, 'US', null), (18, 'FR', null), (18, 'EU', null),

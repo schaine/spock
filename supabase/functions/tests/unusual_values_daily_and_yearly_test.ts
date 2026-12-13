@@ -88,15 +88,17 @@ Deno.test('a yearly Series opens and ends on a single release, with "Based on a 
 
 Deno.test("a yearly Series with fewer than 20 values shows too little history", async () => {
   await resetCollectedData();
-  const frenchClerks = "lfsa_egai2d.age=Y15-74.geo=FR.isco08=OC41.sex=T.unit=THS_PER";
+  const frenchIctProfessionals = "lfsa_egai2d.age=Y15-74.geo=FR.isco08=OC25.sex=T.unit=THS_PER";
   const euArrears = "ilc_mdes08.geo=EU27_2020.hhcomp=TOTAL.rskpovth=TOTAL.unit=PC";
   const frenchArrears = "ilc_mdes08.geo=FR.hhcomp=TOTAL.rskpovth=TOTAL.unit=PC";
   await runNightAt(night("12-01"), {
     fred: {},
-    eurostat: Object.fromEntries([frenchClerks, euArrears, frenchArrears].map((k) => [k, EUROSTAT_FULL_HISTORIES[k]])),
+    eurostat: Object.fromEntries(
+      [frenchIctProfessionals, euArrears, frenchArrears].map((k) => [k, EUROSTAT_FULL_HISTORIES[k]]),
+    ),
   });
 
-  // French general and keyboard clerks: 15 years, 2011 to 2025; EU household arrears: 16 years, 2010 to 2025. Both
+  // French ICT professionals: 15 years, 2011 to 2025; EU household arrears: 16 years, 2010 to 2025. Both
   // have more than 5 years, but fewer than 20 past values.
   assertEquals(await checkStatus(5, "FR"), "too_little_history");
   assertEquals(await unusualValues(5, "FR"), []);
