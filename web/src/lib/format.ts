@@ -49,15 +49,21 @@ export function unitWords(unit: string): string | null {
   return unit === "percent" ? null : unit;
 }
 
-/** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise. */
-export function formatChange(latest: number, yearBefore: number, unit: string, decimals: number): string {
+/** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise; a Region tile leaves out "(1Y)" (design D). */
+export function formatChange(
+  latest: number,
+  yearBefore: number,
+  unit: string,
+  decimals: number,
+  { withPeriod = true }: { withPeriod?: boolean } = {},
+): string {
   const [change, suffix] = isRate(unit)
     ? [latest - yearBefore, " pts"]
     : [((latest - yearBefore) / Math.abs(yearBefore)) * 100, "%"];
   const shown = formatNumber(Math.abs(change), isRate(unit) ? decimals : 1);
   // A change that rounds to zero has no sign.
   const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
-  return `${sign}${shown}${suffix} (1Y)`;
+  return `${sign}${shown}${suffix}${withPeriod ? " (1Y)" : ""}`;
 }
 
 /** A moment as the day it was in Paris, where Spock's nightly checks run: "22 Nov 2026". */

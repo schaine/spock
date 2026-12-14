@@ -10,21 +10,21 @@ async function openData(page: Page) {
   return page.getByRole("region", { name: "Unemployment rate", exact: true });
 }
 
-test("with saved values, the card shows each Region's latest value, its period and its change over a year", async ({ page }) => {
+test("with saved values, each Region's tile shows its latest value and its change over a year, with no date or frequency", async ({ page }) => {
   const card = await openData(page);
   const region = (name: string) => card.getByRole("listitem").filter({ hasText: name });
 
   await expect(region("United States")).toContainText("4.4%");
-  await expect(region("United States")).toContainText("Oct 2026");
-  await expect(region("United States")).toContainText("+0.3 pts (1Y)");
+  await expect(region("United States")).toContainText("+0.3 pts");
 
   await expect(region("France")).toContainText("7.7%");
-  await expect(region("France")).toContainText("Sep 2026");
-  await expect(region("France")).toContainText("+0.1 pts (1Y)");
+  await expect(region("France")).toContainText("+0.1 pts");
 
   await expect(region("European Union")).toContainText("5.9%");
-  await expect(region("European Union")).toContainText("Sep 2026");
-  await expect(region("European Union")).toContainText("−0.1 pts (1Y)");
+  await expect(region("European Union")).toContainText("−0.1 pts");
+
+  // Design D: no period, no "(1Y)" and no frequency on the card.
+  await expect(card).not.toContainText(/Oct 2026|Sep 2026|\(1Y\)|Monthly/);
 });
 
 test("the Jobs family is titled with its full name above the card", async ({ page }) => {

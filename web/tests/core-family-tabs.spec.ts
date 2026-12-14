@@ -109,26 +109,27 @@ test("business failures show the quarterly Series, not the monthly one", async (
   await openData(page, "/data?tab=finance-and-failures");
   const card = page.getByRole("region", { name: "Business failures" });
   const fr = card.getByRole("listitem").filter({ hasText: "France" });
-  await expect(fr).toContainText("Q2 2026");
   await expect(fr).toContainText("131.4");
-  await expect(card).not.toContainText("Sep 2026");
-  await expect(card).toContainText("Quarterly");
+  // The chart's last date reads as a quarter: the card no longer writes periods.
+  await card.getByRole("img", { name: /Business failures/ }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status").filter({ hasText: "Q2 2026" })).toBeVisible();
 });
 
 test("real household consumption shows the quarterly US Series, though the monthly one was entered first", async ({ page }) => {
   await openData(page, "/data?tab=households");
   const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "United States" });
-  await expect(us).toContainText("Q3 2026");
   await expect(us).toContainText("16,960.654");
-  await expect(us).not.toContainText("Oct 2026");
+  await page.getByRole("region", { name: "Real household consumption" }).getByRole("img", { name: /Real household consumption/ }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status").filter({ hasText: "Q3 2026" })).toBeVisible();
 });
 
 test("a chart in a unit other than percent names its unit once, at the top of its scale", async ({ page }) => {
   await openData(page, "/data?tab=finance-and-failures");
   const card = page.getByRole("region", { name: "Business failures" });
-  // Once in France's tile, after its period; once above the scale; the ticks are numbers only.
-  await expect(card.getByRole("listitem").filter({ hasText: "France" })).toContainText("Q2 2026 · index (2021 = 100)");
-  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(1);
+  // Once under France's latest value, once above the scale; the ticks are numbers only.
+  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(2);
   // A rate needs no words: "%" is on every tick.
   await openData(page);
   await expect(page.getByRole("region", { name: "Unemployment rate", exact: true }).getByText("percent")).toHaveCount(0);

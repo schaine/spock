@@ -25,8 +25,9 @@ import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
-// Tall enough for the Region tiles and a chart of about 240 px under them; on a phone the tiles stack.
-const CARD_SIZE = "h-[36rem] max-md:h-[40rem] max-md:p-5";
+// Design D's spacing: 32 px padding and 16 px between the header, the tiles and the chart; tall
+// enough for a chart of about 270 px. On a phone the tiles stack.
+const CARD_SIZE = "h-[30rem] gap-4 p-8 max-md:h-[40rem] max-md:p-5";
 
 const FREQUENCY_LABEL: Record<Frequency, string> = {
   daily: "Daily",
@@ -44,12 +45,12 @@ const LINE_SAMPLE: Record<Region, string> = { US: "Solid black line", EU: "Dashe
 function LineSample({ region }: { region: Region }) {
   const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
   return (
-    <svg role="img" aria-label={LINE_SAMPLE[region]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+    <svg role="img" aria-label={LINE_SAMPLE[region]} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
       <line
         x1="0"
-        y1="5"
-        x2="16"
-        y2="5"
+        y1="2"
+        x2="20"
+        y2="2"
         stroke={stroke}
         strokeWidth={region === "EU" ? 1.5 : 2}
         strokeDasharray={region === "EU" ? "5 4" : undefined}
@@ -64,7 +65,7 @@ const REGION_NAME: Record<Region, string> = { US: "United States", EU: "European
 /** A Region with no data, in its tile's place with All regions: a dashed tile, which toggles nothing (spec #71, story 36). */
 function NoDataTag({ region }: { region: Region }) {
   return (
-    <li className="flex min-w-0 items-center rounded-md border border-dashed border-border px-4 py-3.5 text-label-2 text-muted-foreground max-md:px-3 max-md:py-2.5">
+    <li className="flex min-w-0 items-center rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-2 text-muted-foreground">
       No data for {region}
     </li>
   );
@@ -109,7 +110,6 @@ export function IndicatorCard({
   const figures = useIndicatorFigures(name, seriesIds, regionChoice, period);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
-  const frequencies = frequencyWords(figures.data);
 
   return (
     <Card
@@ -118,16 +118,12 @@ export function IndicatorCard({
       // The skeleton fades into the card (data-visualisation.md, First load).
       className={cn(CARD_SIZE, "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none")}
     >
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 id={titleId} className="font-display text-heading-3">
-            {name}
-          </h3>
-          {/* On a phone the frequency sits under the name, which keeps the width it needs. */}
-          {frequencies && <span className="text-label-2 text-muted-foreground md:hidden">{frequencies}</span>}
-        </div>
+      {/* Design D: the name and the two buttons only; the frequency is left to the large view. */}
+      <header className="flex items-start justify-between gap-4">
+        <h3 id={titleId} className="min-w-0 font-display text-heading-3">
+          {name}
+        </h3>
         <div className="flex shrink-0 items-center gap-1">
-          {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
           <IndicatorInfo {...infoProps(number, name, timing, figures.data)} />
           <Link
             to="/data/$indicator"
@@ -225,7 +221,7 @@ export function IndicatorFiguresView({
   return (
     <>
       {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
+      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-8 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
         {regionChoice === "All regions"
           ? REGIONS.map((region) => {
               const r = figures.data.regions.find((f) => f.region === region);
@@ -262,9 +258,9 @@ const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
- * A Region's tile (design D, Owner 2026-12-14): its line sample and name, its latest value and change
- * over a year, then its period and unit. Pressing it hides or shows the Region's line, so the tiles are
- * also the chart's legend.
+ * A Region's tile (design D, Owner 2026-12-14): its line sample and name, then its latest value and its
+ * change over a year. Pressing it hides or shows the Region's line, so the tiles are also the chart's
+ * legend. The unit, in words, only where "%" does not say it: without it "159,209" means nothing.
  */
 function LatestValue({
   regionFigures,
@@ -275,7 +271,7 @@ function LatestValue({
   shown: boolean;
   onToggle: () => void;
 }) {
-  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+  const { region, latest, yearBefore, unit, decimals } = regionFigures;
   if (!latest) return null;
   return (
     <li className="flex min-w-0">
@@ -284,31 +280,29 @@ function LatestValue({
         aria-pressed={shown}
         onClick={onToggle}
         className={cn(
-          "flex w-full min-w-0 cursor-pointer flex-col items-start gap-2.5 rounded-md border px-4 py-3.5 text-left transition-opacity duration-150 max-md:gap-1.5 max-md:px-3 max-md:py-2.5 motion-reduce:transition-none",
+          "flex w-full min-w-0 cursor-pointer flex-col items-start gap-2.5 rounded-md border bg-white px-4 py-3.5 text-left transition-opacity duration-150 motion-reduce:transition-none",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          shown ? "border-muted bg-muted" : "border-dashed border-border bg-card opacity-55",
+          shown ? "border-muted" : "border-dashed border-border opacity-55",
         )}
       >
         {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
-        <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-baseline max-md:justify-between max-md:gap-3">
-          <span className="flex shrink-0 items-center gap-1 text-label-2 text-muted-foreground">
+        <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">
+          <span className="flex w-full items-center gap-1 text-label-2 text-muted-foreground max-md:w-auto max-md:shrink-0">
             <LineSample region={region} />
             {REGION_NAME[region]}
           </span>
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 max-md:justify-end">
-            <span className="font-display text-metric-1 text-foreground max-md:text-metric-2">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-md:justify-end">
+            <span className="font-display text-metric-1 text-foreground">
               <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
             </span>
             {yearBefore !== null && (
-              <span className="text-label-2 text-muted-foreground">{formatChange(latest.value, yearBefore, unit, decimals)}</span>
+              <span className="text-label-2 text-muted-foreground">
+                {formatChange(latest.value, yearBefore, unit, decimals, { withPeriod: false })}
+              </span>
             )}
           </span>
         </span>
-        {/* The period, then the unit in words when "%" does not say it; a long unit wraps in the tile. */}
-        <span className="text-label-2 text-muted-foreground">
-          {formatPeriod(latest.period, frequency)}
-          {unitWords(unit) && ` · ${unitWords(unit)}`}
-        </span>
+        {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
       </button>
     </li>
   );
@@ -358,10 +352,10 @@ function CardSkeleton({ name }: { name: string }) {
     <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
-      <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
-        <Skeleton className="h-24 rounded-md max-md:h-14" />
-        <Skeleton className="h-24 rounded-md max-md:h-14" />
-        <Skeleton className="h-24 rounded-md max-md:h-14" />
+      <div className="grid grid-cols-3 gap-8 max-md:grid-cols-1 max-md:gap-2">
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
       </div>
       <Skeleton className="w-full rounded-md" style={{ height: CHART_HEIGHT }} />
     </Card>
