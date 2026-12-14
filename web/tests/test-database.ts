@@ -388,7 +388,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     }
 
     // The Publisher tests empty these tables before each of theirs, so nothing needs putting back.
-    await sql`truncate public.openings, public.check_status restart identity`;
+    await sql`truncate public.breadths, public.openings, public.check_status restart identity`;
     await sql`insert into public.check_status ${sql([
       ...CHECK_STATUSES.map(({ kind, number, region, status }) => ({
         kind,
@@ -410,8 +410,9 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     const opening = (kind: string, region: string, opened: string, ended: string | null) => ({
       kind,
       region_code: region,
-      direction: "up",
-      basis: "usual_range",
+      // A Pattern has no direction or Usual range of its own: each of its Indicators has its own (#126).
+      direction: kind === "pattern" ? null : "up",
+      basis: kind === "pattern" ? null : "usual_range",
       opened_period: opened,
       found_on: "2026-12-04",
       found_on_first_run: false,
