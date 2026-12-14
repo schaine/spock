@@ -4,12 +4,13 @@
 import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatChange, formatNumberIn, formatPeriod, type Frequency, tileFigure, unitWords } from "@/lib/format";
 import {
   type IndicatorFigures,
@@ -229,7 +230,7 @@ export function IndicatorFiguresView({
   return (
     <>
       {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-8 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
+      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
         {regionChoice === "All regions"
           ? REGIONS.map((region) => {
               const r = figures.data.regions.find((f) => f.region === region);
@@ -314,12 +315,39 @@ function LatestValue({
             )}
           </span>
         </span>
-        {/* The unit's full words on hover, as the line is cut short where it does not fit. */}
-        <span title={unit} className="-mt-1 w-full truncate text-label-2 text-muted-foreground">
-          {description}
-        </span>
+        <OneLine text={description} className="-mt-1 text-label-2 text-muted-foreground" />
       </button>
     </li>
+  );
+}
+
+/** A line of text kept on one line: cut with "…" where it does not fit, and then shown in full on hover. */
+function OneLine({ text, className }: { text: string; className?: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const measure = () => setCut(element.scrollWidth > element.clientWidth);
+    measure();
+    document.fonts.ready.then(measure);
+    // The tile narrows and widens with the window, and the font may arrive after the first measure.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <Tooltip open={open && cut} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        {/* Not cn(): it takes text-label-2 (a size) and text-muted-foreground (a colour) for one another. */}
+        <span ref={line} className={`w-full truncate ${className ?? ""}`}>
+          {text}
+        </span>
+      </TooltipTrigger>
+      {/* Below the line, so it never covers the figure above it. */}
+      <TooltipContent side="bottom">{text}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -367,7 +395,7 @@ function CardSkeleton({ name }: { name: string }) {
     <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
-      <div className="grid grid-cols-3 gap-8 max-md:grid-cols-1 max-md:gap-2">
+      <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
         <Skeleton className="h-20 rounded-md max-md:h-14" />
         <Skeleton className="h-20 rounded-md max-md:h-14" />
         <Skeleton className="h-20 rounded-md max-md:h-14" />

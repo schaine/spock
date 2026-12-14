@@ -163,3 +163,15 @@ test("on a computer every Region tile has the same height, so tiles line up from
   const heights = await tiles.evaluateAll((all) => all.map((tile) => Math.round(tile.getBoundingClientRect().height)));
   expect(new Set(heights).size, JSON.stringify(heights)).toBe(1);
 });
+
+test("a tile's description cut short shows in full on hover; one that fits shows no tooltip", async ({ page, isMobile }) => {
+  test.skip(isMobile, "On a phone the tiles take the whole width, and there is no hover.");
+  await openData(page);
+  // At 1280 px, two cards per row: "% of young labour force" does not fit on its line.
+  const youth = page.getByRole("region", { name: "Youth unemployment rate" }).getByText("% of young labour force", { exact: true });
+  await youth.hover();
+  await expect(page.getByRole("tooltip", { name: "% of young labour force" })).toBeVisible();
+  const unemployment = page.getByRole("region", { name: "Unemployment rate", exact: true });
+  await unemployment.getByText("% of labour force", { exact: true }).first().hover();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+});

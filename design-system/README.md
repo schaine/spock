@@ -64,6 +64,7 @@ Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phos
 | Region tag | `Badge` / `Toggle` (chip) | Data display |
 | Ranked list | custom | Data display |
 | Data-coverage notice | custom inline | Data display |
+| Tooltip (see Chart card, Region tiles) | `Tooltip` | Data display |
 | Historical episode band | chart layer | Data display |
 | Navigation dock | `NavigationMenu` | Navigation |
 | Section header | custom | Navigation |
