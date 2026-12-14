@@ -1,6 +1,6 @@
 // The checks (spec #115, ADR 0007): at the end of each nightly run, judge
 // each judged Series (one per Indicator and Region; ticket #118) on its level
-// or its change over a year, and each Divergence's gap (ticket #124) on its
+// or its change over a year, and each Divergence's gap (tickets #124, #125) on its
 // change over a year, against its own history, or by the rule the Owner set
 // for a young Indicator (ticket #123), and record their Unusual values,
 // Divergences and check status. The whole history is judged every night, each release
@@ -145,6 +145,7 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
       indicator_number: series.indicator_number,
       watched_relationship_number: null,
       region_code: series.region_code,
+      compared_region_code: null,
     };
     const firstRun = await isFirstRun(db, subject);
     const frequency = judgedFrequency(series.frequency);
@@ -168,16 +169,21 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
     await recordStatus(db, subject, statusOf(values, releases, ownerReleases), now);
   }
 
-  await runDivergenceChecks(db, judgedSeries, { now, foundOn });
+  await runDivergenceChecks(db, { now, foundOn });
 }
 
-/** An Unusual value (an Indicator in a Region) or a Divergence (a Watched relationship in a Region). */
+/**
+ * An Unusual value (an Indicator in a Region) or a Divergence (a Watched
+ * relationship in a Region, or in a pair of Regions for W8).
+ */
 interface Subject {
   kind: "unusual_value" | "divergence";
   indicator_number: number | null;
   watched_relationship_number: number | null;
   /** Null for a worldwide Series, judged once for every Region. */
   region_code: string | null;
+  /** W8 only: the Region compared with region_code. */
+  compared_region_code: string | null;
 }
 
 /** Narrows a query on openings or check status to one subject. */
@@ -190,7 +196,10 @@ function ofSubject<Q extends { eq: any; is: any }>(query: Q, subject: Subject): 
   q = subject.watched_relationship_number === null
     ? q.is("watched_relationship_number", null)
     : q.eq("watched_relationship_number", subject.watched_relationship_number);
-  return subject.region_code === null ? q.is("region_code", null) : q.eq("region_code", subject.region_code);
+  q = subject.region_code === null ? q.is("region_code", null) : q.eq("region_code", subject.region_code);
+  return subject.compared_region_code === null
+    ? q.is("compared_region_code", null)
+    : q.eq("compared_region_code", subject.compared_region_code);
 }
 
 /**
@@ -390,10 +399,13 @@ function formatValue(value: number, series: JudgedSeries): string {
 
 /**
  * A change over a year, rounded as the Update log rounds the Series' values
- * for points, to one decimal for per cent: "1.6 points", "4.2%".
+ * for points, to one decimal for per cent: "1.6 points", "4.2%"; two below
+ * 0.1%, so that a change is never written "0.0%".
  */
 const formatChange = (change: number, judged: JudgedOn, decimals: number) =>
-  judged === "change_in_points" ? `${Math.abs(change).toFixed(decimals)} points` : `${Math.abs(change).toFixed(1)}%`;
+  judged === "change_in_points"
+    ? `${Math.abs(change).toFixed(decimals)} points`
+    : `${Math.abs(change).toFixed(Math.abs(change) < 0.1 ? 2 : 1)}%`;
 
 /**
  * ADR 0007's fixed sentence, such as "Unemployment rate, United States: up
@@ -727,86 +739,134 @@ async function recordStatus(db: SupabaseClient, subject: Subject, status: CheckS
     ...subject,
     status,
     checked_at: now.toISOString(),
-  }, { onConflict: "kind,indicator_number,watched_relationship_number,region_code" });
+  }, {
+    onConflict: "kind,indicator_number,watched_relationship_number,region_code,compared_region_code",
+  });
   if (error) throw error;
 }
+
+/** How a Divergence's gap is measured between its two sides (ADR 0007). */
+type Gap = "difference_in_points" | "ratio" | "ratio_of_indexes";
 
 interface DivergenceToJudge {
   number: number;
-  /** Its two headline Indicators, in order: the gap is the first against the second. */
+  gap: Gap;
+  gap_name: string;
+  /** The Indicators its sentence names when they have an open Unusual value, in order. */
   watched_relationship_indicators: { indicator_number: number; position: number; indicators: { name: string } }[];
 }
 
+interface ComparedSeries {
+  id: number;
+  indicator_number: number;
+  region_code: string | null;
+  frequency: JudgedSeries["frequency"];
+  decimals: number;
+  unit: string;
+}
+
+interface DivergenceSeriesRow {
+  watched_relationship_number: number;
+  region_code: string | null;
+  compared_region_code: string | null;
+  side: 1 | 2;
+  series: ComparedSeries;
+}
+
+/** One side of a Divergence, at the frequency it is judged at. */
+interface Side {
+  /** Its Indicator, or for W8 its Region: how a Visitor finds its values in what the Divergence was based on. */
+  key: string;
+  values: Value[];
+  frequency: Frequency;
+  /** One Series' figures in one unit: "thousand people" counts a thousand people. */
+  scale: number;
+}
+
 /**
- * Judges each Divergence whose gap is set (only W4's difference in points
- * so far; #125 adds the others), in each Region (ADR 0007): the
- * gap between the Series judged of its two headline Indicators, for each
- * period both have, judged on its change over a year like an Unusual value.
- * A change over a year that spans a major Break of either Series is never
+ * Judges each Divergence in each subject the reference data names (a
+ * Region, a pair of Regions for W8, or worldwide for W9; ADR 0007): the gap
+ * between its two sides, for each period both have, judged on its change
+ * over a year like an Unusual value. Two sides of different frequencies are
+ * compared at the slower one, the faster averaged over each period. A change
+ * over a year that spans a major Break of any Series compared is never
  * judged.
  */
-async function runDivergenceChecks(
-  db: SupabaseClient,
-  judgedSeries: JudgedSeries[],
-  { now, foundOn }: { now: Date; foundOn: string },
-): Promise<void> {
+async function runDivergenceChecks(db: SupabaseClient, { now, foundOn }: { now: Date; foundOn: string }) {
   const { data, error } = await db.from("watched_relationships")
-    .select("number, watched_relationship_indicators(indicator_number, position, indicators(name))")
+    .select("number, gap, gap_name, watched_relationship_indicators(indicator_number, position, indicators(name))")
     .eq("kind", "divergence").not("gap", "is", null)
-    .eq("watched_relationship_indicators.role", "headline")
+    .eq("watched_relationship_indicators.role", "supporting")
     .order("number");
   if (error) throw error;
-  const { data: regions, error: regionsError } = await db.from("regions").select("code, name").order("code");
+  const { data: rows, error: rowsError } = await db.from("divergence_series")
+    .select(
+      "watched_relationship_number, region_code, compared_region_code, side, " +
+        "series(id, indicator_number, region_code, frequency, decimals, unit)",
+    )
+    .order("series_id");
+  if (rowsError) throw rowsError;
+  const { data: regions, error: regionsError } = await db.from("regions").select("code, name");
   if (regionsError) throw regionsError;
+  const regionName = new Map((regions as { code: string; name: string }[]).map((r) => [r.code, r.name]));
+  const compared = rows as unknown as DivergenceSeriesRow[];
 
   for (const divergence of data as unknown as DivergenceToJudge[]) {
-    const [first, second] = [...divergence.watched_relationship_indicators].sort((a, b) => a.position - b.position);
-    for (const region of regions as { code: string; name: string }[]) {
+    const ofDivergence = compared.filter((r) => r.watched_relationship_number === divergence.number);
+    const subjects = new Map(ofDivergence.map((r) => [`${r.region_code}-${r.compared_region_code}`, r]));
+    for (const { region_code, compared_region_code } of subjects.values()) {
       const subject: Subject = {
         kind: "divergence",
         indicator_number: null,
         watched_relationship_number: divergence.number,
-        region_code: region.code,
+        region_code,
+        compared_region_code,
       };
-      const seriesOf = (indicator: number) =>
-        judgedSeries.find((s) => s.indicator_number === indicator && s.region_code === region.code);
-      const pair = [seriesOf(first.indicator_number), seriesOf(second.indicator_number)];
-      if (pair[0] === undefined || pair[1] === undefined) {
+      const ofSubjectRows = ofDivergence.filter((r) =>
+        r.region_code === region_code && r.compared_region_code === compared_region_code
+      );
+      const sides = [
+        await sideOf(db, ofSubjectRows.filter((r) => r.side === 1).map((r) => r.series), compared_region_code !== null),
+        await sideOf(db, ofSubjectRows.filter((r) => r.side === 2).map((r) => r.series), compared_region_code !== null),
+      ];
+      if (sides[0] === null || sides[1] === null) {
         await recordStatus(db, subject, "missing_data", now);
         continue;
       }
-      const [a, b] = pair as [JudgedSeries, JudgedSeries];
-      const firstRun = await isFirstRun(db, subject);
-      const [valuesA, valuesB] = [await valuesOf(db, a.id), await valuesOf(db, b.id)];
-      const byPeriodB = new Map(valuesB.map((v) => [v.period, v.value]));
+      const [first, second] = sides as [Side, Side];
+      const frequency = slower(first.frequency, second.frequency);
+      const [valuesA, valuesB] = [averagedOver(first, frequency), averagedOver(second, frequency)];
       const byPeriodA = new Map(valuesA.map((v) => [v.period, v.value]));
-      const gaps = valuesA.filter((v) => byPeriodB.has(v.period))
-        .map((v) => ({ period: v.period, value: clean(v.value - byPeriodB.get(v.period)!) }));
-      const releases = judge(gaps, "change_in_points", await majorBreaksOf(db, [a.id, b.id]));
-      // Both W4 Series are monthly; comparing Indicators of different frequencies comes with #125.
-      const frequency = judgedFrequency(a.frequency);
-      const decimals = Math.max(a.decimals, b.decimals);
-      const name = `${first.indicators.name} minus ${lowerFirst(second.indicators.name)}, ${region.name}`;
+      const byPeriodB = new Map(valuesB.map((v) => [v.period, v.value]));
+      const gaps = gapsBetween(divergence.gap, valuesA, byPeriodB, first.scale / second.scale);
+      const judged: JudgedOn = divergence.gap === "difference_in_points" ? "change_in_points" : "change_in_per_cent";
+      const seriesIds = ofSubjectRows.map((r) => r.series.id);
+      const breaks = await majorBreaksOf(db, seriesIds, frequency);
+      const releases = judge(gaps, judged, breaks);
+      const where = region_code === null
+        ? "worldwide"
+        : compared_region_code === null
+        ? regionName.get(region_code)!
+        : `${regionName.get(region_code)} against ${regionName.get(compared_region_code)}`;
+      const decimals = Math.max(...ofSubjectRows.map((r) => r.series.decimals));
+      const supporting = await supportingUnusualValues(db, divergence, [region_code, compared_region_code]);
       // ADR 0007 gives the single yearly release to Unusual values only: a Divergence always needs two.
       const found = runsOutside(releases, gaps, RELEASES_IN_A_ROW).map((run) =>
         usualRangeFound(
           run,
           changeSentence(
-            name,
+            `${divergence.gap_name}, ${where}`,
             run.direction,
             run.opened,
             lastAsFarSince(run.direction, run.opened, releases.slice(0, run.index), gaps[0].period, frequency),
             gaps[0].period,
             frequency,
-            "change_in_points",
+            judged,
             decimals,
-          ),
+          ) + openAtTheSameTime(supporting, run.opened.period, compared_region_code !== null, regionName),
           ({ period, value, yearEarlier, figure }: Release) => ({
             period,
-            values: {
-              [first.indicator_number]: byPeriodA.get(period),
-              [second.indicator_number]: byPeriodB.get(period),
-            },
+            values: { [first.key]: byPeriodA.get(period), [second.key]: byPeriodB.get(period) },
             gap: value,
             gap_a_year_earlier: yearEarlier,
             change: figure,
@@ -814,24 +874,166 @@ async function runDivergenceChecks(
           frequency,
         )
       );
-      await record(db, subject, found, { foundOn, firstRun, seriesIds: [a.id, b.id] });
+      await record(db, subject, found, { foundOn, firstRun: await isFirstRun(db, subject), seriesIds });
       await recordStatus(db, subject, statusOf(gaps, releases), now);
     }
   }
 }
 
-/** "Unemployment rate" as it reads after "minus". */
+/**
+ * One side of a Divergence: its Series' values, several added up period by
+ * period on the periods every one has; a Series with no values yet is left
+ * out. Null when no Series has values: the Divergence has missing data.
+ */
+async function sideOf(
+  db: SupabaseClient,
+  series: ComparedSeries[],
+  /** True for W8, whose two sides are one Indicator in two Regions. */
+  keyedByRegion: boolean,
+): Promise<Side | null> {
+  const withValues: { series: ComparedSeries; values: Value[] }[] = [];
+  for (const s of series) {
+    const values = await valuesOf(db, s.id);
+    if (values.length > 0) withValues.push({ series: s, values });
+  }
+  if (withValues.length === 0) return null;
+  const { series: one } = withValues[0];
+  const frequency = judgedFrequency(one.frequency);
+  const lists = withValues.map(({ values }) => frequency === one.frequency ? values : averagedByMonth(values));
+  const byPeriod = lists.map((values) => new Map(values.map((v) => [v.period, v.value])));
+  const values = lists[0].filter((v) => byPeriod.every((m) => m.has(v.period)))
+    .map((v) => ({ period: v.period, value: clean(byPeriod.reduce((sum, m) => sum + m.get(v.period)!, 0)) }));
+  if (values.length === 0) return null;
+  return {
+    key: keyedByRegion ? one.region_code! : String(one.indicator_number),
+    values,
+    frequency,
+    scale: scaleOf(one.unit),
+  };
+}
+
+/** "thousand people" counts a thousand people, "million dollars" a million dollars. */
+const scaleOf = (unit: string) =>
+  unit.startsWith("thousand ") ? 1e3 : unit.startsWith("million ") ? 1e6 : unit.startsWith("billion ") ? 1e9 : 1;
+
+const MONTHS_IN: Record<Frequency, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+
+const slower = (a: Frequency, b: Frequency): Frequency => MONTHS_IN[a] >= MONTHS_IN[b] ? a : b;
+
+/** The first day of the month, quarter or year a day falls in. */
+function periodStart(day: string, frequency: Frequency): string {
+  const month = Number(day.slice(5, 7));
+  const first = frequency === "yearly" ? 1 : frequency === "quarterly" ? Math.floor((month - 1) / 3) * 3 + 1 : month;
+  return `${day.slice(0, 4)}-${String(first).padStart(2, "0")}-01`;
+}
+
+/**
+ * A side averaged over each period of a slower frequency (ADR 0007), only
+ * the periods it has in full: a quarter with two of its three months is left
+ * out, never filled in.
+ */
+function averagedOver(side: Side, frequency: Frequency): Value[] {
+  if (side.frequency === frequency) return side.values;
+  const needed = MONTHS_IN[frequency] / MONTHS_IN[side.frequency];
+  const byPeriod = new Map<string, number[]>();
+  for (const { period, value } of side.values) {
+    const start = periodStart(period, frequency);
+    byPeriod.set(start, [...byPeriod.get(start) ?? [], value]);
+  }
+  return [...byPeriod].filter(([, values]) => values.length === needed)
+    .map(([period, values]) => ({ period, value: clean(values.reduce((sum, v) => sum + v, 0) / values.length) }));
+}
+
+/**
+ * The gap for each period both sides have: the first minus the second, in
+ * points; the first divided by the second, each in its own unit ("job
+ * openings per unemployed person"); or, for a ratio of indexes, each side as
+ * an index, 100 at the first period both have, the first divided by the
+ * second, times 100. A ratio leaves out a period where either side is not
+ * above zero: it would have no meaning, and is never filled in.
+ */
+function gapsBetween(gap: Gap, valuesA: Value[], byPeriodB: Map<string, number>, scale: number): Value[] {
+  const both = valuesA.filter((v) => byPeriodB.has(v.period) && (gap === "difference_in_points" || v.value > 0));
+  if (gap === "difference_in_points") {
+    return both.map((v) => ({ period: v.period, value: clean(v.value - byPeriodB.get(v.period)!) }));
+  }
+  const withB = both.filter((v) => byPeriodB.get(v.period)! > 0);
+  if (withB.length === 0) return [];
+  const base = gap === "ratio_of_indexes" ? withB[0].value / byPeriodB.get(withB[0].period)! : 1 / scale;
+  return withB.map((v) => ({
+    period: v.period,
+    value: clean((v.value / byPeriodB.get(v.period)!) / base * (gap === "ratio_of_indexes" ? 100 : 1)),
+  }));
+}
+
+interface SupportingUnusualValue {
+  indicator_number: number;
+  region_code: string | null;
+  direction: Direction;
+  opened_period: string;
+  ended_period: string | null;
+}
+
+/**
+ * The Unusual values tonight's checks have recorded for the Indicators a
+ * Divergence's sentence names (ADR 0007: labour share and inequality for W1,
+ * firms using AI and IT investment for W8, the margin for W9), in its
+ * Regions or worldwide, leaving out those no longer met.
+ */
+async function supportingUnusualValues(
+  db: SupabaseClient,
+  divergence: DivergenceToJudge,
+  regions: (string | null)[],
+): Promise<(SupportingUnusualValue & { name: string; position: number })[]> {
+  const supporting = divergence.watched_relationship_indicators;
+  if (supporting.length === 0) return [];
+  const { data, error } = await db.from("openings")
+    .select("indicator_number, region_code, direction, opened_period, ended_period")
+    .eq("kind", "unusual_value").is("no_longer_met_on", null)
+    .in("indicator_number", supporting.map((s) => s.indicator_number));
+  if (error) throw error;
+  return (data as SupportingUnusualValue[])
+    .filter((o) => o.region_code === null || regions.includes(o.region_code))
+    .map((o) => {
+      const s = supporting.find((s) => s.indicator_number === o.indicator_number)!;
+      return { ...o, name: s.indicators.name, position: s.position };
+    });
+}
+
+/**
+ * What the sentence adds when Indicators it names have an Unusual value open
+ * in the period the Divergence opened: "Unusual values open at the same
+ * time: labour share of income, down; income inequality, up." For a pair of
+ * Regions, each names its Region: "share of firms using AI, France, up".
+ */
+function openAtTheSameTime(
+  supporting: (SupportingUnusualValue & { name: string; position: number })[],
+  period: string,
+  pair: boolean,
+  regionName: Map<string, string>,
+): string {
+  const open = supporting
+    .filter((o) => o.opened_period <= period && (o.ended_period === null || o.ended_period > period))
+    .sort((a, b) => a.position - b.position || (a.region_code ?? "").localeCompare(b.region_code ?? ""));
+  if (open.length === 0) return "";
+  const named = open.map((o) =>
+    `${lowerFirst(o.name)}${pair && o.region_code !== null ? `, ${regionName.get(o.region_code)}` : ""}, ${o.direction}`
+  );
+  return ` Unusual value${open.length > 1 ? "s" : ""} open at the same time: ${named.join("; ")}.`;
+}
+
+/** "Labour share of income" as it reads inside a sentence. */
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
 
 /**
  * The first periods measured the new way, of every major Break of these
- * Series; for a Series averaged by month, the month of the Break, the first
- * measured the new way.
+ * Series; for a Series averaged over a month or a quarter, the period of
+ * the Break, the first measured the new way.
  */
 async function majorBreaksOf(db: SupabaseClient, seriesIds: number[], frequency?: Frequency): Promise<string[]> {
   const { data, error } = await db.from("breaks").select("period").in("series_id", seriesIds)
     .eq("importance", "major");
   if (error) throw error;
   const periods = data.map((b) => b.period as string);
-  return frequency === "monthly" ? periods.map((p) => `${p.slice(0, 7)}-01`) : periods;
+  return frequency === undefined ? periods : periods.map((p) => periodStart(p, frequency));
 }

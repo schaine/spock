@@ -58,6 +58,8 @@ interface CheckStatusRow {
   kind: "unusual_value" | "divergence" | "pattern";
   watched_relationship_number: number | null;
   region_code: Region | null;
+  /** W8 only: the Region compared with region_code. Missing before the database has the column. */
+  compared_region_code?: Region | null;
   status: "checked" | "too_little_history" | "missing_data";
   checked_at: string;
 }
@@ -66,12 +68,14 @@ interface OpeningRow {
   kind: "divergence" | "pattern";
   watched_relationship_number: number;
   region_code: Region | null;
+  compared_region_code?: Region | null;
   opened_period: string;
 }
 
 /**
  * The status of each Watched relationship in each Region. An Open Divergence or Pattern wins over the check
- * status; one that has ended no longer counts. A worldwide row (no Region) counts for every Region.
+ * status; one that has ended no longer counts. A worldwide row (no Region) counts for every Region, and a row
+ * of a pair of Regions (W8) for both, until W8 gets its own cell across the Regions (#158).
  */
 export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelationshipStatuses> {
   const db = visitorDatabase();
@@ -79,11 +83,12 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
     // Every kind, Unusual values included, so that "Checked [date]" is the last run of the checks, whatever they judged.
     db
       .from("check_status")
-      .select("kind, watched_relationship_number, region_code, status, checked_at")
+      // Every column, so that a build published before its migration still reads the rows (#178).
+      .select("*")
       .overrideTypes<CheckStatusRow[], { merge: false }>(),
     db
       .from("openings")
-      .select("kind, watched_relationship_number, region_code, opened_period")
+      .select("*")
       .in("kind", ["divergence", "pattern"])
       .is("ended_period", null)
       // One a Revision or a change to the checks no longer opens stays on record, but is not open (ADR 0007).
@@ -95,18 +100,25 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
   if (openings.error) throw openings.error;
 
   const byRelationshipAndRegion: Record<string, WatchedRelationshipStatus> = {};
-  const regionsOf = (region: Region | null) => (region === null ? REGIONS : [region]);
-  for (const row of checks.data) {
+  const regionsOf = (row: Pick<CheckStatusRow, "region_code" | "compared_region_code">) =>
+    row.region_code === null
+      ? REGIONS
+      : !row.compared_region_code
+        ? [row.region_code]
+        : [row.region_code, row.compared_region_code];
+  // Of a Region's pairs, the one checked furthest wins: written last.
+  const rank = { missing_data: 0, too_little_history: 1, checked: 2 };
+  for (const row of [...checks.data].sort((a, b) => rank[a.status] - rank[b.status])) {
     if (row.kind === "unusual_value" || row.watched_relationship_number === null) continue;
     const status: WatchedRelationshipStatus =
       row.status === "checked" ? { status: "nothing_detected", checkedAt: row.checked_at } : { status: row.status };
-    for (const region of regionsOf(row.region_code)) {
+    for (const region of regionsOf(row)) {
       byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = status;
     }
   }
   // Newest first, so that of two Open at once the oldest is written last: the one open the longest gives the "since" date.
   for (const row of [...openings.data].reverse()) {
-    for (const region of regionsOf(row.region_code)) {
+    for (const region of regionsOf(row)) {
       byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = {
         status: "open",
         kind: row.kind,
