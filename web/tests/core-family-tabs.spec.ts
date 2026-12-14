@@ -100,7 +100,7 @@ test("an Indicator whose Series are all coming soon has no card", async ({ page 
 test("the number of unemployed people is not shown, only the unemployment rate", async ({ page }) => {
   await openData(page);
   const card = page.getByRole("region", { name: "Unemployment rate", exact: true });
-  await expect(card.getByRole("listitem").filter({ hasText: "US" })).toContainText("4.4%");
+  await expect(card.getByRole("listitem").filter({ hasText: "United States" })).toContainText("4.4%");
   await expect(card).not.toContainText("thousand people");
   await expect(page.getByRole("tabpanel").getByText(/6,912/)).toHaveCount(0);
 });
@@ -108,7 +108,7 @@ test("the number of unemployed people is not shown, only the unemployment rate",
 test("business failures show the quarterly Series, not the monthly one", async ({ page }) => {
   await openData(page, "/data?tab=finance-and-failures");
   const card = page.getByRole("region", { name: "Business failures" });
-  const fr = card.getByRole("listitem").filter({ hasText: "FR" });
+  const fr = card.getByRole("listitem").filter({ hasText: "France" });
   await expect(fr).toContainText("Q2 2026");
   await expect(fr).toContainText("131.4");
   await expect(card).not.toContainText("Sep 2026");
@@ -117,7 +117,7 @@ test("business failures show the quarterly Series, not the monthly one", async (
 
 test("real household consumption shows the quarterly US Series, though the monthly one was entered first", async ({ page }) => {
   await openData(page, "/data?tab=households");
-  const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "US" });
+  const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "United States" });
   await expect(us).toContainText("Q3 2026");
   await expect(us).toContainText("16,960.654");
   await expect(us).not.toContainText("Oct 2026");
@@ -126,8 +126,9 @@ test("real household consumption shows the quarterly US Series, though the month
 test("a chart in a unit other than percent names its unit once, at the top of its scale", async ({ page }) => {
   await openData(page, "/data?tab=finance-and-failures");
   const card = page.getByRole("region", { name: "Business failures" });
-  // Once under France's latest value, once above the scale; the ticks are numbers only.
-  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(2);
+  // Once in France's tile, after its period; once above the scale; the ticks are numbers only.
+  await expect(card.getByRole("listitem").filter({ hasText: "France" })).toContainText("Q2 2026 · index (2021 = 100)");
+  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(1);
   // A rate needs no words: "%" is on every tick.
   await openData(page);
   await expect(page.getByRole("region", { name: "Unemployment rate", exact: true }).getByText("percent")).toHaveCount(0);

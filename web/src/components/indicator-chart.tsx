@@ -17,6 +17,10 @@ import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-da
 
 export const CHART_HEIGHT = 240;
 
+/** How much of a hidden Region's line stays: a faint trace. */
+const HIDDEN_STRENGTH = 0.08;
+const NO_REGIONS: ReadonlySet<Region> = new Set();
+
 /** The date a Rebased chart sets every Region to 100, as its axis and its "i" panel write it; null when not Rebased. */
 export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string | null {
   // It reads like the most frequent line's periods, as the tooltip's date does.
@@ -121,6 +125,7 @@ export function IndicatorChart({
   figures,
   focusRegion = null,
   onFocusRegion,
+  hiddenRegions = NO_REGIONS,
   showBreaks = true,
 }: {
   name: string;
@@ -129,6 +134,8 @@ export function IndicatorChart({
   focusRegion?: Region | null;
   /** Called with the line the mouse is on, or null when it leaves the lines. */
   onFocusRegion?: (region: Region | null) => void;
+  /** The Regions the Visitor turned off with their tile: their lines are nearly gone and leave the tooltip, the scale stays. */
+  hiddenRegions?: ReadonlySet<Region>;
   /** Whether the major Breaks' ticks show; a large view can hide them (spec #71, story 51). */
   showBreaks?: boolean;
 }) {
@@ -172,7 +179,7 @@ export function IndicatorChart({
     let nearest: { region: Region; distance: number } | null = null;
     for (const point of pointsAtDate.current) {
       const row = point.datum as Row;
-      if (row.value === null) continue;
+      if (row.value === null || hiddenRegions.has(row.region)) continue;
       const distance = Math.abs(point.y - y);
       if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { region: row.region, distance };
     }
@@ -207,9 +214,11 @@ export function IndicatorChart({
     const figuresOf = new Map(regions.map((r) => [r.region, r]));
     // Fades a Region's line, latest point and name while the mouse is on another line
     // (Motion and interaction, Hover highlight).
-    const strength = (region: Region) => (focusRegion && focusRegion !== region ? 0.2 : 1);
+    // A hidden Region keeps a trace of its line, so the Visitor sees where it was (Owner, 2026-12-14, design D).
+    const strength = (region: Region) =>
+      hiddenRegions.has(region) ? HIDDEN_STRENGTH : focusRegion && focusRegion !== region ? 0.2 : 1;
     const withLatest = regions.flatMap((r) =>
-      r.latest && r.latestOnChart !== null ? [{ region: r.region, period: r.latest.period, value: r.latestOnChart }] : [],
+      r.latest && r.latestOnChart !== null && !hiddenRegions.has(r.region) ? [{ region: r.region, period: r.latest.period, value: r.latestOnChart }] : [],
     );
 
     // Each line named at its end, in its colour (data-visualisation.md, rule 6).
@@ -254,7 +263,7 @@ export function IndicatorChart({
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
             const region = figuresOf.get(row.region);
-            return row.value === null || !region
+            return row.value === null || !region || hiddenRegions.has(row.region)
               ? []
               : [
                   {
@@ -341,7 +350,7 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [regions, rebasedAt, unit, decimals, start, end, episodes, tooltipFrequency, focusRegion, height]);
+  }, [regions, rebasedAt, unit, decimals, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
@@ -369,7 +378,7 @@ export function IndicatorChart({
             ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
             : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
         )}
-        ariaLabel={`${name}, ${regions.filter((r) => r.points.some((p) => p.value !== null)).map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaLabel={`${name}, ${regions.filter((r) => !hiddenRegions.has(r.region) && r.points.some((p) => p.value !== null)).map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
         ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
         onFocusGroupChange={(points) => {
           pointsAtDate.current = points;
@@ -384,7 +393,11 @@ export function IndicatorChart({
           );
         }}
       />
-      {showBreaks && timeAxis && <BreakTicks regions={regions} axis={timeAxis} focusRegion={focusRegion} />}
+      {showBreaks && timeAxis && <BreakTicks
+          regions={regions.filter((r) => !hiddenRegions.has(r.region))}
+          axis={timeAxis}
+          focusRegion={focusRegion}
+        />}
       </div>
     </div>
   );

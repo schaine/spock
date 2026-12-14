@@ -14,17 +14,17 @@ test("with saved values, the card shows each Region's latest value, its period a
   const card = await openData(page);
   const region = (name: string) => card.getByRole("listitem").filter({ hasText: name });
 
-  await expect(region("US")).toContainText("4.4%");
-  await expect(region("US")).toContainText("Oct 2026");
-  await expect(region("US")).toContainText("+0.3 pts (1Y)");
+  await expect(region("United States")).toContainText("4.4%");
+  await expect(region("United States")).toContainText("Oct 2026");
+  await expect(region("United States")).toContainText("+0.3 pts (1Y)");
 
-  await expect(region("FR")).toContainText("7.7%");
-  await expect(region("FR")).toContainText("Sep 2026");
-  await expect(region("FR")).toContainText("+0.1 pts (1Y)");
+  await expect(region("France")).toContainText("7.7%");
+  await expect(region("France")).toContainText("Sep 2026");
+  await expect(region("France")).toContainText("+0.1 pts (1Y)");
 
-  await expect(region("EU")).toContainText("5.9%");
-  await expect(region("EU")).toContainText("Sep 2026");
-  await expect(region("EU")).toContainText("−0.1 pts (1Y)");
+  await expect(region("European Union")).toContainText("5.9%");
+  await expect(region("European Union")).toContainText("Sep 2026");
+  await expect(region("European Union")).toContainText("−0.1 pts (1Y)");
 });
 
 test("the Jobs family is titled with its full name above the card", async ({ page }) => {
@@ -51,16 +51,29 @@ test("a card whose data fails shows Reload data, and clicking it loads the card"
   await card.getByRole("button", { name: "Reload data" }).click();
 
   await expect(card.getByText("Couldn't load this chart")).toHaveCount(0);
-  await expect(card.getByRole("listitem").filter({ hasText: "US" })).toContainText("4.4%");
+  await expect(card.getByRole("listitem").filter({ hasText: "United States" })).toContainText("4.4%");
 });
 
-test("a Region's latest value does nothing when pointed at or tapped", async ({ page, isMobile }) => {
+test("pressing a Region's tile hides its line and takes it out of the tooltip; pressing it again brings it back", async ({ page }) => {
   const card = await openData(page);
-  const fr = card.getByRole("listitem").filter({ hasText: "FR" });
-  await expect(fr.getByRole("button")).toHaveCount(0);
-  if (isMobile) await fr.tap();
-  else await fr.hover();
-  await expect(page.getByText(/Checked on/)).toHaveCount(0);
+  const france = card.getByRole("button", { name: /France/ });
+  await expect(france).toHaveAttribute("aria-pressed", "true");
+
+  await france.click();
+  await expect(france).toHaveAttribute("aria-pressed", "false");
+  const chart = card.getByRole("img", { name: /^Unemployment rate, US, EU, / });
+  await expect(chart).toBeVisible();
+  // The tooltip leaves France out, though its value at that date is known.
+  await chart.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+  const values = page.getByRole("status").filter({ hasText: "Sep 2026" });
+  await expect(values).toContainText("EU");
+  await expect(values).not.toContainText("FR");
+
+  await france.click();
+  await expect(france).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("img", { name: /^Unemployment rate, US, EU, FR, / })).toBeVisible();
 });
 
 test("following the chart shows the date and each Region's value at that date", async ({ page }) => {
@@ -80,6 +93,8 @@ test("following the chart shows the date and each Region's value at that date", 
 test("pointing at the chart, or tapping it on a phone, shows the values at that date", async ({ page, isMobile }) => {
   const card = await openData(page);
   const chart = card.getByRole("img", { name: /Unemployment rate/ });
+  // In the middle of the screen, clear of the floating navigation dock at the bottom.
+  await chart.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const box = (await chart.boundingBox())!;
   // The far right of the chart is October 2026, the latest US value.
   const [x, y] = [box.x + box.width - 2, box.y + box.height / 2];
@@ -88,7 +103,7 @@ test("pointing at the chart, or tapping it on a phone, shows the values at that 
   await expect(page.getByRole("status").filter({ hasText: "Oct 2026" })).toContainText("4.4%");
 });
 
-test("on a computer the chart names each Region at the end of its line; on a phone the Region tags do", async ({ page, isMobile }) => {
+test("on a computer the chart names each Region at the end of its line; on a phone the Region tiles do", async ({ page, isMobile }) => {
   const card = await openData(page);
   const chart = card.getByRole("img", { name: /Unemployment rate/ });
   for (const region of ["US", "EU", "FR"]) {
@@ -97,10 +112,10 @@ test("on a computer the chart names each Region at the end of its line; on a pho
   }
 });
 
-test("each Region tag shows a sample of its line, so it matches the chart", async ({ page }) => {
+test("each Region tile shows a sample of its line, so it matches the chart", async ({ page }) => {
   const card = await openData(page);
   const region = (name: string) => card.getByRole("listitem").filter({ hasText: name });
-  await expect(region("US").getByRole("img", { name: "Solid black line" })).toBeVisible();
-  await expect(region("EU").getByRole("img", { name: "Dashed black line" })).toBeVisible();
-  await expect(region("FR").getByRole("img", { name: "Solid grey line" })).toBeVisible();
+  await expect(region("United States").getByRole("img", { name: "Solid black line" })).toBeVisible();
+  await expect(region("European Union").getByRole("img", { name: "Dashed black line" })).toBeVisible();
+  await expect(region("France").getByRole("img", { name: "Solid grey line" })).toBeVisible();
 });

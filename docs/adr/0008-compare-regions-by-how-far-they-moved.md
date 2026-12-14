@@ -18,3 +18,7 @@ Approved by the Owner, `schaine`, on 2026-12-07, in a grill on whether All regio
 - The big latest values above the chart go. Each Region tag carries its latest real figure and its period ("US 4.1% · Oct 2026"), so the real figure stays visible when the chart is Rebased. The change over a year leaves the card: the chart shows change.
 - Pointing at a Rebased chart shows both the index and the real figure.
 - The Measure choice belongs to one card, goes back to its default when the Region changes, and is not kept in the page address.
+
+## Amended on 2026-12-14
+
+The Owner chose design D for the Data dashboard's cards ("Tiles that toggle lines"), which changes one consequence above. With All regions, each card keeps a tile per Region above the chart, with its latest real figure in a large figure and its change over a year; pressing a tile hides or shows that Region's line. The rest of this record (Rebasing, the Measure switch, Level withheld across scales) stands. Approved by the Owner, `schaine`, on 2026-12-14.

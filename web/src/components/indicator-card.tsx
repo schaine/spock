@@ -25,7 +25,8 @@ import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
-const CARD_SIZE = "h-[29.5rem] max-md:p-5";
+// Tall enough for the Region tiles and a chart of about 240 px under them; on a phone the tiles stack.
+const CARD_SIZE = "h-[36rem] max-md:h-[40rem] max-md:p-5";
 
 const FREQUENCY_LABEL: Record<Frequency, string> = {
   daily: "Daily",
@@ -57,13 +58,14 @@ function LineSample({ region }: { region: Region }) {
   );
 }
 
-/** A Region with no data, as its tag says it with All regions: the hidden Region tag, with no line sample (spec #71, story 36). */
+/** The Region's name on its tile: written out, as the tiles have room for it (design D). */
+const REGION_NAME: Record<Region, string> = { US: "United States", EU: "European Union", FR: "France" };
+
+/** A Region with no data, in its tile's place with All regions: a dashed tile, which toggles nothing (spec #71, story 36). */
 function NoDataTag({ region }: { region: Region }) {
   return (
-    <li className="flex min-w-0 flex-col items-start">
-      <span className="inline-flex h-7 w-fit items-center rounded-full px-3 text-[15px] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--color-hairline)]">
-        No data for {region}
-      </span>
+    <li className="flex min-w-0 items-center rounded-md border border-dashed border-border px-4 py-3.5 text-label-2 text-muted-foreground max-md:px-3 max-md:py-2.5">
+      No data for {region}
     </li>
   );
 }
@@ -194,6 +196,14 @@ export function IndicatorFiguresView({
 }) {
   // The line the mouse is on, so the chart can fade the other lines.
   const [focusRegion, setFocusRegion] = useState<Region | null>(null);
+  // The Regions whose tile the Visitor turned off: their lines all but disappear (Owner, 2026-12-14, design D).
+  const [hidden, setHidden] = useState<ReadonlySet<Region>>(() => new Set());
+  const toggle = (region: Region) =>
+    setHidden((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(region)) next.add(region);
+      return next;
+    });
   if (figures.isError) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
@@ -215,11 +225,20 @@ export function IndicatorFiguresView({
   return (
     <>
       {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-      <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
+      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
         {regionChoice === "All regions"
           ? REGIONS.map((region) => {
               const r = figures.data.regions.find((f) => f.region === region);
-              return r?.latest ? <LatestValue key={region} regionFigures={r} /> : <NoDataTag key={region} region={region} />;
+              return r?.latest ? (
+                <LatestValue
+                  key={region}
+                  regionFigures={r}
+                  shown={!hidden.has(region)}
+                  onToggle={() => toggle(region)}
+                />
+              ) : (
+                <NoDataTag key={region} region={region} />
+              );
             })
           : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
       </ul>
@@ -228,6 +247,7 @@ export function IndicatorFiguresView({
         figures={figures.data}
         focusRegion={focusRegion}
         onFocusRegion={setFocusRegion}
+        hiddenRegions={regionChoice === "All regions" ? hidden : undefined}
         showBreaks={showBreaks}
       />
     </>
@@ -241,25 +261,55 @@ const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.lat
 const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** A Region's latest value, its period and its change over a year. Plain text: nothing happens on pointing or tapping (Owner, 2026-12-06). */
-function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
+/**
+ * A Region's tile (design D, Owner 2026-12-14): its line sample and name, its latest value and change
+ * over a year, then its period and unit. Pressing it hides or shows the Region's line, so the tiles are
+ * also the chart's legend.
+ */
+function LatestValue({
+  regionFigures,
+  shown,
+  onToggle,
+}: {
+  regionFigures: RegionFigures;
+  shown: boolean;
+  onToggle: () => void;
+}) {
   const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+  if (!latest) return null;
   return (
-    <li className="flex min-w-0 flex-col items-start gap-2">
-      <RegionTag region={region} />
-      {latest && (
-        <>
-          <span className="font-display text-metric-1 max-md:text-metric-2">
-            <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+    <li className="flex min-w-0">
+      <button
+        type="button"
+        aria-pressed={shown}
+        onClick={onToggle}
+        className={cn(
+          "flex w-full min-w-0 cursor-pointer flex-col items-start gap-2.5 rounded-md border px-4 py-3.5 text-left transition-opacity duration-150 max-md:gap-1.5 max-md:px-3 max-md:py-2.5 motion-reduce:transition-none",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          shown ? "border-muted bg-muted" : "border-dashed border-border bg-card opacity-55",
+        )}
+      >
+        {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
+        <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-baseline max-md:justify-between max-md:gap-3">
+          <span className="flex shrink-0 items-center gap-1 text-label-2 text-muted-foreground">
+            <LineSample region={region} />
+            {REGION_NAME[region]}
           </span>
-          {/* The unit in small type, so a long one ("billion chained 2017 dollars, annual rate") fits the column. */}
-          {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
-          <span className="flex flex-col gap-0.5 text-label-2">
-            <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
-            {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 max-md:justify-end">
+            <span className="font-display text-metric-1 text-foreground max-md:text-metric-2">
+              <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+            </span>
+            {yearBefore !== null && (
+              <span className="text-label-2 text-muted-foreground">{formatChange(latest.value, yearBefore, unit, decimals)}</span>
+            )}
           </span>
-        </>
-      )}
+        </span>
+        {/* The period, then the unit in words when "%" does not say it; a long unit wraps in the tile. */}
+        <span className="text-label-2 text-muted-foreground">
+          {formatPeriod(latest.period, frequency)}
+          {unitWords(unit) && ` · ${unitWords(unit)}`}
+        </span>
+      </button>
     </li>
   );
 }
@@ -308,10 +358,10 @@ function CardSkeleton({ name }: { name: string }) {
     <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
-      <div className="flex gap-3">
-        <Skeleton className="h-7 w-13 rounded-full" />
-        <Skeleton className="h-7 w-13 rounded-full" />
-        <Skeleton className="h-7 w-13 rounded-full" />
+      <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
+        <Skeleton className="h-24 rounded-md max-md:h-14" />
+        <Skeleton className="h-24 rounded-md max-md:h-14" />
+        <Skeleton className="h-24 rounded-md max-md:h-14" />
       </div>
       <Skeleton className="w-full rounded-md" style={{ height: CHART_HEIGHT }} />
     </Card>
