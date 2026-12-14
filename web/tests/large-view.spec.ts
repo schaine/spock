@@ -48,7 +48,11 @@ test("Expand on job openings opens its page; an industry group shows France's gr
 
   const view = largeView(page, "Job openings");
   const tags = view.getByRole("listitem");
-  await expect(tags.filter({ hasText: /^FR/ })).toContainText(JOB_VACANCIES_FR_PUBLISHING_LATEST.toLocaleString("en-GB"));
+  // 4,210 job vacancies, moved up the scale like every count on a tile.
+  await expect(tags.filter({ hasText: /^France/ })).toContainText(
+    `${(JOB_VACANCIES_FR_PUBLISHING_LATEST / 1000).toFixed(1)}`,
+  );
+  await expect(tags.filter({ hasText: /^France/ })).toContainText("thousand vacancies");
   await expect(view.getByText("No data for US", { exact: true })).toBeVisible();
   await expect(view.getByRole("img", { name: /^Job openings, FR, / })).toBeVisible();
 
@@ -68,7 +72,13 @@ test("the Monthly switch on business failures shows the monthly Series, and the 
   await expect(page.getByRole("radiogroup", { name: "Frequency" }).getByRole("radio", { checked: true })).toHaveText(
     "Quarterly",
   );
-  await expect(view.getByRole("listitem")).toContainText("Q2 2026");
+  // The tile shows no date: the chart's last point does.
+  const latestPoint = async (period: string) => {
+    await largeView(page, "Business failures").getByRole("img", { name: /^Business failures/ }).focus();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("status").filter({ hasText: period })).toBeVisible();
+  };
+  await latestPoint("Q2 2026");
   // The switch sits on the line of the Region and period choices; on a phone they wrap.
   if (!isMobile) {
     const frequencyBox = (await page.getByRole("radiogroup", { name: "Frequency" }).boundingBox())!;
@@ -78,12 +88,12 @@ test("the Monthly switch on business failures shows the monthly Series, and the 
 
   await page.getByRole("radio", { name: "Monthly" }).click();
   await expect(page).toHaveURL("/data/business-failures?region=FR&frequency=monthly");
-  await expect(view.getByRole("listitem")).toContainText("Sep 2026");
+  await latestPoint("Sep 2026");
   await expect(view).toContainText("Monthly");
 
   await page.reload();
   await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
-  await expect(largeView(page, "Business failures").getByRole("listitem")).toContainText("Sep 2026");
+  await latestPoint("Sep 2026");
 });
 
 test("hiding Method changes removes the Break ticks; the period changed here leaves the Data dashboard's alone", async ({

@@ -4,13 +4,14 @@
 import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatNumberIn, formatPeriod, type Frequency, unitWords } from "@/lib/format";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatChange, type Frequency, tileFigure } from "@/lib/format";
 import {
   type IndicatorFigures,
   loadIndicatorFigures,
@@ -20,12 +21,14 @@ import {
   type RegionChoice,
   type RegionFigures,
 } from "@/lib/indicator-data";
-import type { Timing } from "@/lib/indicator-notes";
+import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
 import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
-const CARD_SIZE = "h-[29.5rem] max-md:p-5";
+// Design D's spacing: 32 px padding and 16 px between the header, the tiles and the chart; tall
+// enough for a chart of about 270 px. On a phone the tiles stack.
+const CARD_SIZE = "h-[30rem] gap-4 p-8 max-md:h-[40rem] max-md:p-5";
 
 const FREQUENCY_LABEL: Record<Frequency, string> = {
   daily: "Daily",
@@ -43,12 +46,12 @@ const LINE_SAMPLE: Record<Region, string> = { US: "Solid black line", EU: "Dashe
 function LineSample({ region }: { region: Region }) {
   const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
   return (
-    <svg role="img" aria-label={LINE_SAMPLE[region]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+    <svg role="img" aria-label={LINE_SAMPLE[region]} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
       <line
         x1="0"
-        y1="5"
-        x2="16"
-        y2="5"
+        y1="2"
+        x2="20"
+        y2="2"
         stroke={stroke}
         strokeWidth={region === "EU" ? 1.5 : 2}
         strokeDasharray={region === "EU" ? "5 4" : undefined}
@@ -57,24 +60,21 @@ function LineSample({ region }: { region: Region }) {
   );
 }
 
-/** A Region with no data, as its tag says it with All regions: the hidden Region tag, with no line sample (spec #71, story 36). */
+/** The Region's name on its tile: written out, as the tiles have room for it (design D). */
+const REGION_NAME: Record<Region, string> = { US: "United States", EU: "European Union", FR: "France" };
+
+/** A Region with no data, in its tile's place with All regions: a dashed tile, which toggles nothing (spec #71, story 36). */
 function NoDataTag({ region }: { region: Region }) {
   return (
-    <li className="flex min-w-0 flex-col items-start">
-      <span className="inline-flex h-7 w-fit items-center rounded-full px-3 text-[15px] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--color-hairline)]">
-        No data for {region}
+    <li className="grid min-w-0 rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-2 text-muted-foreground">
+      <span className="col-start-1 row-start-1 self-center">No data for {region}</span>
+      {/* An empty copy of a tile's three lines, so this tile is as tall as the others and lines up with them. */}
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-2.5 max-md:hidden">
+        <span>&nbsp;</span>
+        <span className="font-display text-metric-1">&nbsp;</span>
+        <span className="-mt-1">&nbsp;</span>
       </span>
     </li>
-  );
-}
-
-/** A chip naming the Region, with a sample of its line: the chart's legend (Region tag). */
-function RegionTag({ region }: { region: Region }) {
-  return (
-    <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
-      <LineSample region={region} />
-      {region}
-    </span>
   );
 }
 
@@ -107,7 +107,6 @@ export function IndicatorCard({
   const figures = useIndicatorFigures(name, seriesIds, regionChoice, period);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
-  const frequencies = frequencyWords(figures.data);
 
   return (
     <Card
@@ -116,16 +115,12 @@ export function IndicatorCard({
       // The skeleton fades into the card (data-visualisation.md, First load).
       className={cn(CARD_SIZE, "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none")}
     >
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 id={titleId} className="font-display text-heading-3">
-            {name}
-          </h3>
-          {/* On a phone the frequency sits under the name, which keeps the width it needs. */}
-          {frequencies && <span className="text-label-2 text-muted-foreground md:hidden">{frequencies}</span>}
-        </div>
+      {/* Design D: the name and the two buttons only; the frequency is left to the large view. */}
+      <header className="flex items-start justify-between gap-4">
+        <h3 id={titleId} className="min-w-0 font-display text-heading-3">
+          {name}
+        </h3>
         <div className="flex shrink-0 items-center gap-1">
-          {frequencies && <span className="mr-2 text-label-2 text-muted-foreground max-md:hidden">{frequencies}</span>}
           <IndicatorInfo {...infoProps(number, name, timing, figures.data)} />
           <Link
             to="/data/$indicator"
@@ -139,7 +134,7 @@ export function IndicatorCard({
           </Link>
         </div>
       </header>
-      <IndicatorFiguresView name={name} figures={figures} regionChoice={regionChoice} />
+      <IndicatorFiguresView number={number} name={name} figures={figures} regionChoice={regionChoice} />
     </Card>
   );
 }
@@ -181,11 +176,13 @@ export function infoProps(number: number, name: string, timing: Timing, figures:
  * chart, or why there is none (spec #71, stories 36, 37 and 73).
  */
 export function IndicatorFiguresView({
+  number,
   name,
   figures,
   regionChoice,
   showBreaks = true,
 }: {
+  number: number;
   name: string;
   figures: Exclude<UseQueryResult<IndicatorFigures>, { status: "pending" }>;
   regionChoice: RegionChoice;
@@ -194,6 +191,14 @@ export function IndicatorFiguresView({
 }) {
   // The line the mouse is on, so the chart can fade the other lines.
   const [focusRegion, setFocusRegion] = useState<Region | null>(null);
+  // The Regions whose tile the Visitor turned off: their lines all but disappear (Owner, 2026-12-14, design D).
+  const [hidden, setHidden] = useState<ReadonlySet<Region>>(() => new Set());
+  const toggle = (region: Region) =>
+    setHidden((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(region)) next.add(region);
+      return next;
+    });
   if (figures.isError) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
@@ -214,20 +219,31 @@ export function IndicatorFiguresView({
   }
   return (
     <>
-      {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-      <ul className={cn("grid gap-3", regionChoice === "All regions" ? "grid-cols-3" : "grid-cols-1")}>
+      {/* With one Region, its tile alone, in the first column (Owner, 2026-12-14); the chart takes the room left, so the card keeps its height. */}
+      <ul className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
         {regionChoice === "All regions"
           ? REGIONS.map((region) => {
               const r = figures.data.regions.find((f) => f.region === region);
-              return r?.latest ? <LatestValue key={region} regionFigures={r} /> : <NoDataTag key={region} region={region} />;
+              return r?.latest ? (
+                <LatestValue
+                  key={region}
+                  regionFigures={r}
+                  percentOf={PERCENT_OF[number]}
+                  shown={!hidden.has(region)}
+                  onToggle={() => toggle(region)}
+                />
+              ) : (
+                <NoDataTag key={region} region={region} />
+              );
             })
-          : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
+          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} percentOf={PERCENT_OF[number]} />)}
       </ul>
       <IndicatorChart
         name={name}
         figures={figures.data}
         focusRegion={focusRegion}
         onFocusRegion={setFocusRegion}
+        hiddenRegions={regionChoice === "All regions" ? hidden : undefined}
         showBreaks={showBreaks}
       />
     </>
@@ -241,65 +257,89 @@ const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.lat
 const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** A Region's latest value, its period and its change over a year. Plain text: nothing happens on pointing or tapping (Owner, 2026-12-06). */
-function LatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
-  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+/**
+ * A Region's tile (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
+ * value with its change over a year in a pill, then one line saying what the figure is. Every tile
+ * has these three lines, each on one line, so tiles line up from one card to the next. With All
+ * regions, pressing it hides or shows the Region's line, so the tiles are also the chart's legend;
+ * with one Region, the same tile shows alone and toggles nothing.
+ */
+function LatestValue({
+  regionFigures,
+  percentOf,
+  shown = true,
+  onToggle,
+}: {
+  regionFigures: RegionFigures;
+  percentOf: string | undefined;
+  shown?: boolean;
+  /** Absent with one Region: its only line has nothing to be compared with, so its tile toggles nothing. */
+  onToggle?: () => void;
+}) {
+  const { region, latest, yearBefore, unit, decimals } = regionFigures;
+  if (!latest) return null;
+  // The change over a year is worked out from the real values, at the tile's one decimal.
+  const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
+  const Tile = onToggle ? "button" : "div";
   return (
-    <li className="flex min-w-0 flex-col items-start gap-2">
-      <RegionTag region={region} />
-      {latest && (
-        <>
-          <span className="font-display text-metric-1 max-md:text-metric-2">
-            <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+    <li className="flex min-w-0">
+      <Tile
+        {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
+        className={cn(
+          "flex w-full min-w-0 flex-col items-start gap-2.5 rounded-md border bg-white px-4 py-3.5 text-left transition-opacity duration-150 motion-reduce:transition-none",
+          onToggle && "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          shown ? "border-muted" : "border-dashed border-border opacity-55",
+        )}
+      >
+        {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
+        <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">
+          <span className="flex w-full min-w-0 items-center gap-1 text-label-2 whitespace-nowrap text-muted-foreground max-md:w-auto max-md:shrink-0">
+            <LineSample region={region} />
+            <span className="truncate">{REGION_NAME[region]}</span>
           </span>
-          {/* The unit in small type, so a long one ("billion chained 2017 dollars, annual rate") fits the column. */}
-          {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
-          <span className="flex flex-col gap-0.5 text-label-2">
-            <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
-            {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <span className="font-display text-metric-1 text-foreground">{figure}</span>
+            {yearBefore !== null && (
+              <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">
+                {formatChange(latest.value, yearBefore, unit, Math.min(decimals, 1), { withPeriod: false })}
+              </span>
+            )}
           </span>
-        </>
-      )}
+        </span>
+        <OneLine text={description} className="-mt-1 text-label-2 text-muted-foreground" />
+      </Tile>
     </li>
   );
 }
 
-/** The one Region chosen: its value in a larger figure, its unit beside it, then its period and change on one line. */
-function LargeLatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
-  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+/** A line of text kept on one line: cut with "…" where it does not fit, and then shown in full on hover. */
+function OneLine({ text, className }: { text: string; className?: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const measure = () => setCut(element.scrollWidth > element.clientWidth);
+    measure();
+    document.fonts.ready.then(measure);
+    // The tile narrows and widens with the window, and the font may arrive after the first measure.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text]);
   return (
-    <li className="flex min-w-0 flex-col items-start gap-2">
-      <RegionTag region={region} />
-      {latest && (
-        <>
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-display text-metric-0 max-md:text-metric-1">
-              <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
-            </span>
-            {unitWords(unit) && <span className="text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
-          </span>
-          <span className="flex gap-2 text-label-2">
-            <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
-            {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
-          </span>
-        </>
-      )}
-    </li>
+    <Tooltip open={open && cut} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        {/* Not cn(): it takes text-label-2 (a size) and text-muted-foreground (a colour) for one another. */}
+        <span ref={line} className={`w-full truncate ${className ?? ""}`}>
+          {text}
+        </span>
+      </TooltipTrigger>
+      {/* Below the line, so it never covers the figure above it. */}
+      <TooltipContent side="bottom">{text}</TooltipContent>
+    </Tooltip>
   );
-}
-
-/** A long number may wrap on a phone, but only after a thousands comma: "1,989,⏎647.5", never mid-digit. */
-function BreakAfterCommas({ text }: { text: string }) {
-  return text.split(",").map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && (
-        <>
-          ,<wbr />
-        </>
-      )}
-      {part}
-    </Fragment>
-  ));
 }
 
 /** The card's exact shape while its data loads (Loading skeleton). */
@@ -308,10 +348,10 @@ function CardSkeleton({ name }: { name: string }) {
     <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
-      <div className="flex gap-3">
-        <Skeleton className="h-7 w-13 rounded-full" />
-        <Skeleton className="h-7 w-13 rounded-full" />
-        <Skeleton className="h-7 w-13 rounded-full" />
+      <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
+        <Skeleton className="h-20 rounded-md max-md:h-14" />
       </div>
       <Skeleton className="w-full rounded-md" style={{ height: CHART_HEIGHT }} />
     </Card>

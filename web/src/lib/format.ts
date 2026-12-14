@@ -44,20 +44,86 @@ export function formatNumberIn(value: number, unit: string, decimals: number): s
   return unit === "percent" ? `${formatNumber(value, decimals)}%` : formatNumber(value, decimals);
 }
 
+const SCALES = ["", "thousand", "million", "billion", "trillion"];
+
+/** Short words for a unit, so a Region tile's description holds on one line (Owner, 2026-12-14). */
+const SHORT_UNIT: Record<string, string> = {
+  "chained 2017 dollars, annual rate": "2017 $/year",
+  "dollars, annual rate": "$/year",
+  "euros at 2020 prices": "€, 2020 prices",
+  "euros per hour at 2020 prices": "€/hour, 2020 prices",
+  "business bankruptcy filings": "filings",
+  "business applications": "applications",
+  "job vacancies": "vacancies",
+  "Gini ratio (0 to 1)": "Gini, 0 to 1",
+  "Gini coefficient (0 to 100)": "Gini, 0 to 100",
+  "index (0 to 1)": "scale, 0 to 1",
+};
+
+/** A Region tile's figure and the one line under it that says what the figure is. */
+export interface TileFigure {
+  figure: string;
+  description: string;
+}
+
+/**
+ * How a Region tile writes a latest value (option C, Owner 2026-12-14), so every tile has the same
+ * shape: a short figure, then one line of plain words.
+ * - One decimal, except on a scale from 0 to 1.
+ * - Percentages say what they are a percentage of: "4.0%", "% of labour force".
+ * - Indexes say how far they are from their base year: "122.3", "22% above 2017".
+ * - Large counts and amounts move up the scale, one decimal: "159.2", "million people";
+ *   people are always in millions, so the three Regions of a card read alike.
+ */
+export function tileFigure(value: number, unit: string, decimals: number, percentOf?: string): TileFigure {
+  if (unit === "percent" || unit.startsWith("percent of ")) {
+    const of = unit === "percent" ? undefined : `% of ${unit.slice("percent of ".length).replace(/^the /, "").replace(/ at factor cost$/, "")}`;
+    return { figure: `${formatNumber(value, Math.min(decimals, 1))}%`, description: of ?? percentOf ?? "%" };
+  }
+  const index = unit.match(/^index \((\d{4}) = 100\)(?:, per person)?$/);
+  if (index) {
+    const distance = Math.round(value - 100);
+    const words = distance === 0 ? `Same as ${index[1]}` : `${Math.abs(distance)}% ${distance > 0 ? "above" : "below"} ${index[1]}`;
+    // "Per head" does not fit on the line; the unit's full words show on hover.
+    return { figure: formatNumber(value, 1), description: words };
+  }
+  const [first, ...rest] = unit.split(" ");
+  const from = Math.max(SCALES.indexOf(first), 0);
+  const base = from === 0 ? unit : rest.join(" ");
+  let step = from;
+  let shown = value;
+  while ((Math.abs(shown) >= 1000 || (base === "people" && step < 2)) && step < SCALES.length - 1) {
+    shown /= 1000;
+    step += 1;
+  }
+  const words = SHORT_UNIT[base] ?? base;
+  return {
+    // One decimal, as on every tile; a scale from 0 to 1 keeps its own, or its figures would all read "0.0".
+    figure: formatNumber(shown, step !== from ? 1 : /\(0 to 1\)$/.test(unit) ? decimals : Math.min(decimals, 1)),
+    description: step === 0 ? words : `${SCALES[step]} ${words}`,
+  };
+}
+
 /** The words of a unit written after a number, or nothing when "%" says it. */
 export function unitWords(unit: string): string | null {
   return unit === "percent" ? null : unit;
 }
 
-/** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise. */
-export function formatChange(latest: number, yearBefore: number, unit: string, decimals: number): string {
+/** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise; a Region tile leaves out "(1Y)" (design D). */
+export function formatChange(
+  latest: number,
+  yearBefore: number,
+  unit: string,
+  decimals: number,
+  { withPeriod = true }: { withPeriod?: boolean } = {},
+): string {
   const [change, suffix] = isRate(unit)
     ? [latest - yearBefore, " pts"]
     : [((latest - yearBefore) / Math.abs(yearBefore)) * 100, "%"];
   const shown = formatNumber(Math.abs(change), isRate(unit) ? decimals : 1);
   // A change that rounds to zero has no sign.
   const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
-  return `${sign}${shown}${suffix} (1Y)`;
+  return `${sign}${shown}${suffix}${withPeriod ? " (1Y)" : ""}`;
 }
 
 /** A moment as the day it was in Paris, where Spock's nightly checks run: "22 Nov 2026". */

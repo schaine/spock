@@ -40,7 +40,7 @@ Three **kind colours** mark the kind of a detection: one for Unusual value, one 
 
 **Cards.** Everything sits in cards: `paper`, `radius-lg` (24 px), `shadow-card` (an opaque 1 px outline, a tight contact shadow and a short drop below, nothing above), padding 28 px (`p-7`). No borders between header, chart and footer: space separates them. Inside cards, dividers are dashed `hairline`. Inner blocks (banners, inputs, empty states) use `radius-md` (12 px); chips, row pills and segmented controls are fully rounded.
 
-**Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
+**Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; on the Data dashboard, under 1280 px, so the Region tiles keep room for their one-line descriptions (Owner, 2026-12-14); under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
 
 **Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard, on the line of the "Data" title, at the right (under the title on a phone; Owner, 2026-12-06). On the Signals dashboard they sit the same way on the line of the "Over time" heading, under the Status grid, so they do not seem to filter it (ADR 0009).
 
@@ -64,6 +64,7 @@ Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phos
 | Region tag | `Badge` / `Toggle` (chip) | Data display |
 | Ranked list | custom | Data display |
 | Data-coverage notice | custom inline | Data display |
+| Tooltip (see Chart card, Region tiles) | `Tooltip` | Data display |
 | Historical episode band | chart layer | Data display |
 | Navigation dock | `NavigationMenu` | Navigation |
 | Section header | custom | Navigation |

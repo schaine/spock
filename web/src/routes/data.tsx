@@ -59,7 +59,7 @@ function DataDashboard() {
             <div className="mt-6 grid grid-cols-12 gap-6 max-md:gap-4">
               {cards[family.slug].map((indicator) => (
                 // Named by the Indicator's address name, so a link can open on it; it stops short of the screen's edge.
-                <div key={indicator.number} id={indicator.slug} className="col-span-6 min-w-0 scroll-mt-8 max-lg:col-span-12">
+                <div key={indicator.number} id={indicator.slug} className="col-span-6 min-w-0 scroll-mt-8 max-xl:col-span-12">
                   <IndicatorCard
                     number={indicator.number}
                     name={indicator.name}

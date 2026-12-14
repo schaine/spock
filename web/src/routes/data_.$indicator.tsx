@@ -170,6 +170,7 @@ function LargeView() {
             </div>
           </header>
           <IndicatorFiguresView
+            number={indicator.number}
             name={indicator.name}
             figures={figures}
             regionChoice={regionChoice}
