@@ -44,6 +44,34 @@ export function formatNumberIn(value: number, unit: string, decimals: number): s
   return unit === "percent" ? `${formatNumber(value, decimals)}%` : formatNumber(value, decimals);
 }
 
+const SCALES = ["thousand", "million", "billion", "trillion"];
+
+/**
+ * A large count or amount moved up the scale so its figure stays short (Owner, 2026-12-14):
+ * 159,209 thousand people → 159.2 million people, 17,753,430 people → 17.8 million people,
+ * 1,996,720.5 million euros → 2.0 trillion euros. Values under 1,000, rates and indexes stay as they are.
+ */
+export function shortFigure(value: number, unit: string, decimals: number): { value: number; unit: string; decimals: number } {
+  if (unit === "percent" || unit.startsWith("percent ") || unit.startsWith("index") || /\(0 to \d+\)$/.test(unit)) {
+    return { value, unit, decimals };
+  }
+  const [first, ...rest] = unit.split(" ");
+  let step = SCALES.indexOf(first);
+  // A bare count ("people", "job vacancies") starts below "thousand".
+  let words = step === -1 ? unit : rest.join(" ");
+  let shown = value;
+  let moved = false;
+  while (Math.abs(shown) >= 1000 && step < SCALES.length - 1) {
+    shown /= 1000;
+    step += 1;
+    moved = true;
+  }
+  // A bare count under a million stays whole: "449,213 job vacancies" reads better than "449.2 thousand".
+  if (!moved || SCALES[step] === "thousand") return { value, unit, decimals };
+  if (!words) words = "";
+  return { value: shown, unit: `${SCALES[step]}${words ? ` ${words}` : ""}`, decimals: 1 };
+}
+
 /** The words of a unit written after a number, or nothing when "%" says it. */
 export function unitWords(unit: string): string | null {
   return unit === "percent" ? null : unit;

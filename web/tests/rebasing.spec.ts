@@ -12,13 +12,16 @@ async function openData(page: Page, address = "/data") {
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
-test("total employment with All regions is rebased, and its latest values stay in thousand people", async ({ page }) => {
+test("total employment with All regions is rebased, and its tiles show real figures in million people", async ({ page }) => {
   await openData(page);
   const employment = card(page, "Total employment");
   // 10Y starts in Dec 2016; France and the EU are quarterly, so the first date all three share is Jan 2017.
   await expect(employment.getByText("Index, Jan 2017 = 100")).toBeVisible();
-  await expect(employment.getByText("thousand people").first()).toBeVisible();
-  await expect(employment.getByRole("listitem").filter({ hasText: /^United States/ })).toContainText(TOTAL_EMPLOYMENT_LATEST_US);
+  // The tile moves 165,300 thousand people up the scale, so the figure stays short.
+  const us = employment.getByRole("listitem").filter({ hasText: /^United States/ });
+  await expect(us).toContainText("165.3");
+  await expect(us).toContainText("million people");
+  await expect(us).not.toContainText(TOTAL_EMPLOYMENT_LATEST_US);
 
   // On the first common date, every Region reads 100.
   const chart = employment.getByRole("img", { name: /Total employment/ });

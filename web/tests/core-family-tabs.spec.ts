@@ -119,7 +119,9 @@ test("business failures show the quarterly Series, not the monthly one", async (
 test("real household consumption shows the quarterly US Series, though the monthly one was entered first", async ({ page }) => {
   await openData(page, "/data?tab=households");
   const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "United States" });
-  await expect(us).toContainText("16,960.654");
+  // 16,960.654 billion chained 2017 dollars, moved up the scale.
+  await expect(us).toContainText("17.0");
+  await expect(us).toContainText("trillion chained 2017 dollars, annual rate");
   await page.getByRole("region", { name: "Real household consumption" }).getByRole("img", { name: /Real household consumption/ }).focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("status").filter({ hasText: "Q3 2026" })).toBeVisible();

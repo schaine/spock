@@ -10,7 +10,7 @@ import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatNumberIn, formatPeriod, type Frequency, unitWords } from "@/lib/format";
+import { formatChange, formatNumberIn, formatPeriod, type Frequency, shortFigure, unitWords } from "@/lib/format";
 import {
   type IndicatorFigures,
   loadIndicatorFigures,
@@ -273,6 +273,8 @@ function LatestValue({
 }) {
   const { region, latest, yearBefore, unit, decimals } = regionFigures;
   if (!latest) return null;
+  // The figure moved up the scale so it stays short; the change over a year is worked out from the real values.
+  const short = shortFigure(latest.value, unit, decimals);
   return (
     <li className="flex min-w-0">
       <button
@@ -293,7 +295,7 @@ function LatestValue({
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-md:justify-end">
             <span className="font-display text-metric-1 text-foreground">
-              <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
+              <BreakAfterCommas text={formatNumberIn(short.value, short.unit, short.decimals)} />
             </span>
             {yearBefore !== null && (
               <span className="text-label-2 text-muted-foreground">
@@ -302,7 +304,7 @@ function LatestValue({
             )}
           </span>
         </span>
-        {unitWords(unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
+        {unitWords(short.unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(short.unit)}</span>}
       </button>
     </li>
   );
