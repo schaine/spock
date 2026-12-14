@@ -388,7 +388,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     }
 
     // The Publisher tests empty these tables before each of theirs, so nothing needs putting back.
-    await sql`truncate public.openings, public.check_status restart identity`;
+    await sql`truncate public.breadths, public.openings, public.check_status restart identity`;
     await sql`insert into public.check_status ${sql([
       ...CHECK_STATUSES.map(({ kind, number, region, status }) => ({
         kind,
