@@ -4,14 +4,14 @@
 import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatChange, formatNumberIn, formatPeriod, type Frequency, tileFigure, unitWords } from "@/lib/format";
+import { formatChange, type Frequency, tileFigure } from "@/lib/format";
 import {
   type IndicatorFigures,
   loadIndicatorFigures,
@@ -75,16 +75,6 @@ function NoDataTag({ region }: { region: Region }) {
         <span className="-mt-1">&nbsp;</span>
       </span>
     </li>
-  );
-}
-
-/** A chip naming the Region, with a sample of its line: the chart's legend (Region tag). */
-function RegionTag({ region }: { region: Region }) {
-  return (
-    <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
-      <LineSample region={region} />
-      {region}
-    </span>
   );
 }
 
@@ -229,8 +219,8 @@ export function IndicatorFiguresView({
   }
   return (
     <>
-      {/* With one Region, one larger block (spec #71, story 18); the chart takes the room left, so the card keeps its height. */}
-      <ul className={cn("grid", regionChoice === "All regions" ? "grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2" : "grid-cols-1 gap-3")}>
+      {/* With one Region, its tile alone, in the first column (Owner, 2026-12-14); the chart takes the room left, so the card keeps its height. */}
+      <ul className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
         {regionChoice === "All regions"
           ? REGIONS.map((region) => {
               const r = figures.data.regions.find((f) => f.region === region);
@@ -246,7 +236,7 @@ export function IndicatorFiguresView({
                 <NoDataTag key={region} region={region} />
               );
             })
-          : figures.data.regions.map((r) => <LargeLatestValue key={r.region} regionFigures={r} />)}
+          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} percentOf={PERCENT_OF[number]} />)}
       </ul>
       <IndicatorChart
         name={name}
@@ -270,33 +260,34 @@ const ICON_BUTTON =
 /**
  * A Region's tile (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
  * value with its change over a year in a pill, then one line saying what the figure is. Every tile
- * has these three lines, each on one line, so tiles line up from one card to the next. Pressing it
- * hides or shows the Region's line, so the tiles are also the chart's legend.
+ * has these three lines, each on one line, so tiles line up from one card to the next. With All
+ * regions, pressing it hides or shows the Region's line, so the tiles are also the chart's legend;
+ * with one Region, the same tile shows alone and toggles nothing.
  */
 function LatestValue({
   regionFigures,
   percentOf,
-  shown,
+  shown = true,
   onToggle,
 }: {
   regionFigures: RegionFigures;
   percentOf: string | undefined;
-  shown: boolean;
-  onToggle: () => void;
+  shown?: boolean;
+  /** Absent with one Region: its only line has nothing to be compared with, so its tile toggles nothing. */
+  onToggle?: () => void;
 }) {
   const { region, latest, yearBefore, unit, decimals } = regionFigures;
   if (!latest) return null;
   // The change over a year is worked out from the real values, at the tile's one decimal.
   const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
+  const Tile = onToggle ? "button" : "div";
   return (
     <li className="flex min-w-0">
-      <button
-        type="button"
-        aria-pressed={shown}
-        onClick={onToggle}
+      <Tile
+        {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
         className={cn(
-          "flex w-full min-w-0 cursor-pointer flex-col items-start gap-2.5 rounded-md border bg-white px-4 py-3.5 text-left transition-opacity duration-150 motion-reduce:transition-none",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "flex w-full min-w-0 flex-col items-start gap-2.5 rounded-md border bg-white px-4 py-3.5 text-left transition-opacity duration-150 motion-reduce:transition-none",
+          onToggle && "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           shown ? "border-muted" : "border-dashed border-border opacity-55",
         )}
       >
@@ -316,7 +307,7 @@ function LatestValue({
           </span>
         </span>
         <OneLine text={description} className="-mt-1 text-label-2 text-muted-foreground" />
-      </button>
+      </Tile>
     </li>
   );
 }
@@ -349,44 +340,6 @@ function OneLine({ text, className }: { text: string; className?: string }) {
       <TooltipContent side="bottom">{text}</TooltipContent>
     </Tooltip>
   );
-}
-
-/** The one Region chosen: its value in a larger figure, its unit beside it, then its period and change on one line. */
-function LargeLatestValue({ regionFigures }: { regionFigures: RegionFigures }) {
-  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
-  return (
-    <li className="flex min-w-0 flex-col items-start gap-2">
-      <RegionTag region={region} />
-      {latest && (
-        <>
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-display text-metric-0 max-md:text-metric-1">
-              <BreakAfterCommas text={formatNumberIn(latest.value, unit, decimals)} />
-            </span>
-            {unitWords(unit) && <span className="text-label-2 text-muted-foreground">{unitWords(unit)}</span>}
-          </span>
-          <span className="flex gap-2 text-label-2">
-            <span className="text-muted-foreground">{formatPeriod(latest.period, frequency)}</span>
-            {yearBefore !== null && <span>{formatChange(latest.value, yearBefore, unit, decimals)}</span>}
-          </span>
-        </>
-      )}
-    </li>
-  );
-}
-
-/** A long number may wrap on a phone, but only after a thousands comma: "1,989,⏎647.5", never mid-digit. */
-function BreakAfterCommas({ text }: { text: string }) {
-  return text.split(",").map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && (
-        <>
-          ,<wbr />
-        </>
-      )}
-      {part}
-    </Fragment>
-  ));
 }
 
 /** The card's exact shape while its data loads (Loading skeleton). */

@@ -31,12 +31,12 @@ test("choosing FR shows only France on every card in every tab, and the address 
     await expect(cards(page).first()).toBeVisible();
     await expect(page.getByRole("tabpanel").getByText(/^Loading /)).toHaveCount(0);
     for (const card of await cards(page).all()) {
-      // Either France's latest value and line, or the reason there is none. Waits until the
-      // card has left All regions, whose tags can also say "No data for FR".
-      const france = card.getByRole("listitem").filter({ hasText: /^FR/ });
+      // Either France's tile and line, or the reason there is none. Waits until the
+      // card has left All regions, whose tiles can also say "No data for FR".
+      const france = card.getByRole("listitem").filter({ hasText: /^France/ });
       const noData = card.getByText("No data for FR", { exact: true });
       await expect(france.or(noData)).toBeVisible();
-      await expect(card.getByRole("listitem").filter({ hasNotText: /^FR/ })).toHaveCount(0);
+      await expect(card.getByRole("listitem").filter({ hasNotText: /^France/ })).toHaveCount(0);
       if (await noData.isVisible()) {
         await expect(card.getByRole("listitem")).toHaveCount(0);
       } else {
@@ -98,4 +98,15 @@ test("a card has the same height with All regions and with one Region", async ({
   await expect(card.getByRole("listitem")).toHaveCount(1);
   await expect(card.getByRole("listitem")).toContainText("5.9%");
   expect((await card.boundingBox())!.height).toBe(allRegions);
+});
+
+test("with one Region, its tile has the same design as with All regions, and toggles nothing", async ({ page }) => {
+  await openData(page, "/data?region=US");
+  const tile = page.getByRole("region", { name: "Unemployment rate", exact: true }).getByRole("listitem");
+  await expect(tile).toHaveCount(1);
+  // The Region's name written out, its figure and change in one line, then what the figure is; no date.
+  await expect(tile).toContainText("United States");
+  await expect(tile).toContainText("% of labour force");
+  await expect(tile).not.toContainText(/Oct 2026|\(1Y\)/);
+  await expect(tile.getByRole("button")).toHaveCount(0);
 });
