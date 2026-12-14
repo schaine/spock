@@ -58,8 +58,8 @@ interface CheckStatusRow {
   kind: "unusual_value" | "divergence" | "pattern";
   watched_relationship_number: number | null;
   region_code: Region | null;
-  /** W8 only: the Region compared with region_code. */
-  compared_region_code: Region | null;
+  /** W8 only: the Region compared with region_code. Missing before the database has the column. */
+  compared_region_code?: Region | null;
   status: "checked" | "too_little_history" | "missing_data";
   checked_at: string;
 }
@@ -68,7 +68,7 @@ interface OpeningRow {
   kind: "divergence" | "pattern";
   watched_relationship_number: number;
   region_code: Region | null;
-  compared_region_code: Region | null;
+  compared_region_code?: Region | null;
   opened_period: string;
 }
 
@@ -83,11 +83,12 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
     // Every kind, Unusual values included, so that "Checked [date]" is the last run of the checks, whatever they judged.
     db
       .from("check_status")
-      .select("kind, watched_relationship_number, region_code, compared_region_code, status, checked_at")
+      // Every column, so that a build published before its migration still reads the rows (#178).
+      .select("*")
       .overrideTypes<CheckStatusRow[], { merge: false }>(),
     db
       .from("openings")
-      .select("kind, watched_relationship_number, region_code, compared_region_code, opened_period")
+      .select("*")
       .in("kind", ["divergence", "pattern"])
       .is("ended_period", null)
       // One a Revision or a change to the checks no longer opens stays on record, but is not open (ADR 0007).
@@ -102,7 +103,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
   const regionsOf = (row: Pick<CheckStatusRow, "region_code" | "compared_region_code">) =>
     row.region_code === null
       ? REGIONS
-      : row.compared_region_code === null
+      : !row.compared_region_code
         ? [row.region_code]
         : [row.region_code, row.compared_region_code];
   // Of a Region's pairs, the one checked furthest wins: written last.
