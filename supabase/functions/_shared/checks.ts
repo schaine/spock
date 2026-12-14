@@ -1017,7 +1017,7 @@ function openAtTheSameTime(
   regionName: Map<string, string>,
 ): string {
   const open = supporting
-    .filter((o) => o.opened_period <= period && (o.ended_period === null || o.ended_period > period))
+    .filter((o) => isOpenIn(o, period))
     .sort((a, b) => a.position - b.position || (a.region_code ?? "").localeCompare(b.region_code ?? ""));
   if (open.length === 0) return "";
   const named = open.map((o) =>
@@ -1025,6 +1025,10 @@ function openAtTheSameTime(
   );
   return ` Unusual value${open.length > 1 ? "s" : ""} open at the same time: ${named.join("; ")}.`;
 }
+
+/** An Unusual value is open from the period it opened until the period it ended. */
+const isOpenIn = (o: SupportingUnusualValue, period: string) =>
+  o.opened_period <= period && (o.ended_period === null || o.ended_period > period);
 
 /** "Labour share of income" as it reads inside a sentence. */
 const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
@@ -1067,12 +1071,8 @@ interface PatternMember extends PatternIndicator {
   judged: boolean;
 }
 
-interface WorryingUnusualValue {
-  indicator_number: number;
-  region_code: string | null;
-  direction: Direction;
-  opened_period: string;
-  ended_period: string | null;
+/** An Unusual value of one of a Pattern's Indicators in its worrying direction, at its Series' frequency. */
+interface WorryingUnusualValue extends SupportingUnusualValue {
   frequency: Frequency;
 }
 
@@ -1084,6 +1084,12 @@ interface Breadth {
   outOf: number;
 }
 
+/** A Pattern as it is recorded, with its Breadth each time it changed while open. */
+interface FoundPattern {
+  found: Found;
+  breadths: Breadth[];
+}
+
 /**
  * Judges each Pattern in each Region (ADR 0007): an Indicator points the
  * worrying way while it has an Unusual value open in the Pattern's worrying
@@ -1092,10 +1098,10 @@ interface Breadth {
  * no longer do; its Breadth, how many point that way out of those the Region
  * can judge, is recorded when it opens and each time it changes while open.
  * A worldwide Series counts for every Region. A Region that can never reach
- * the count has missing data.
+ * the count has missing data, and the Patterns it had are no longer met.
  */
 async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Date; foundOn: string }) {
-  const { data, error } = await db.from("watched_relationships")
+  const { data: patterns, error } = await db.from("watched_relationships")
     .select(
       "number, pattern_count, pattern_name, watched_relationship_indicators(indicator_number, position, " +
         "worrying_direction, worrying_words, required, indicators(name))",
@@ -1105,7 +1111,7 @@ async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Dat
   if (error) throw error;
   const { data: regions, error: regionsError } = await db.from("regions").select("code, name").order("code");
   if (regionsError) throw regionsError;
-  const { data: series, error: seriesError } = await db.from("series")
+  const { data: judgedSeries, error: seriesError } = await db.from("series")
     .select("id, indicator_number, region_code, frequency").eq("judged", true);
   if (seriesError) throw seriesError;
   const { data: statuses, error: statusError } = await db.from("check_status")
@@ -1116,7 +1122,7 @@ async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Dat
     .eq("kind", "unusual_value").is("no_longer_met_on", null);
   if (openingsError) throw openingsError;
 
-  for (const pattern of data as unknown as PatternToJudge[]) {
+  for (const pattern of patterns as unknown as PatternToJudge[]) {
     for (const region of regions as { code: string; name: string }[]) {
       const subject: Subject = {
         kind: "pattern",
@@ -1128,44 +1134,42 @@ async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Dat
       const members: PatternMember[] = [...pattern.watched_relationship_indicators]
         .sort((a, b) => a.position - b.position)
         .map((indicator) => {
-          const s = series.find((s) =>
-            s.indicator_number === indicator.indicator_number &&
-            (s.region_code === region.code || s.region_code === null)
+          const series = judgedSeries.find((candidate) =>
+            candidate.indicator_number === indicator.indicator_number &&
+            (candidate.region_code === region.code || candidate.region_code === null)
           );
-          const judged = s !== undefined &&
+          const judged = series !== undefined &&
             statuses.some((status) =>
-              status.indicator_number === indicator.indicator_number && status.region_code === s.region_code &&
+              status.indicator_number === indicator.indicator_number && status.region_code === series.region_code &&
               status.status === "checked"
             );
           return {
             ...indicator,
-            series: s ? { id: s.id, region_code: s.region_code, frequency: judgedFrequency(s.frequency) } : null,
+            series: series
+              ? { id: series.id, region_code: series.region_code, frequency: judgedFrequency(series.frequency) }
+              : null,
             judged,
           };
         });
       const judgedMembers = members.filter((m) => m.judged);
       const canReach = members.every((m) => !m.required || m.judged) &&
         judgedMembers.filter((m) => !m.required).length >= pattern.pattern_count;
-      if (!canReach) {
-        await recordStatus(db, subject, "missing_data", now);
-        continue;
-      }
       const worrying: WorryingUnusualValue[] = judgedMembers.flatMap((m) =>
-        (openings as Omit<WorryingUnusualValue, "frequency">[])
+        (openings as SupportingUnusualValue[])
           .filter((o) =>
             o.indicator_number === m.indicator_number && o.region_code === m.series!.region_code &&
             o.direction === m.worrying_direction
           )
           .map((o) => ({ ...o, frequency: m.series!.frequency }))
       );
-      const found = patternsOver(pattern, members, worrying, region.name);
+      const found = canReach ? patternsOver(pattern, members, worrying, region.name) : [];
       await record(db, subject, found.map((f) => f.found), {
         foundOn,
         firstRun: await isFirstRun(db, subject),
-        seriesIds: judgedMembers.map((m) => m.series!.id),
+        seriesIds: members.flatMap((m) => m.series ? [m.series.id] : []),
       });
       await recordBreadths(db, subject, found, foundOn);
-      await recordStatus(db, subject, "checked", now);
+      await recordStatus(db, subject, canReach ? "checked" : "missing_data", now);
     }
   }
 }
@@ -1176,11 +1180,12 @@ function patternsOver(
   members: PatternMember[],
   worrying: WorryingUnusualValue[],
   regionName: string,
-): { found: Found; breadths: Breadth[] }[] {
+): FoundPattern[] {
   const outOf = members.filter((m) => m.judged).length;
-  const periods = [...new Set(worrying.flatMap((o) => [o.opened_period, o.ended_period ?? []].flat()))].sort();
-  const openAt = (period: string) =>
-    worrying.filter((o) => o.opened_period <= period && (o.ended_period === null || o.ended_period > period));
+  const periods = [
+    ...new Set(worrying.flatMap((o) => o.ended_period ? [o.opened_period, o.ended_period] : [o.opened_period])),
+  ]
+    .sort();
   // A period is written at the slowest frequency of the Unusual values that opened or ended in it: a quarter
   // that starts in October holds the month of October.
   const formatted = (period: string) => {
@@ -1189,10 +1194,10 @@ function patternsOver(
     return formatPeriod(period, frequencies.reduce(slower, "monthly"));
   };
 
-  const found: { found: Found; breadths: Breadth[] }[] = [];
-  let open: { found: Found; breadths: Breadth[] } | null = null;
+  const found: FoundPattern[] = [];
+  let open: FoundPattern | null = null;
   for (const period of periods) {
-    const openNow = openAt(period);
+    const openNow = worrying.filter((o) => isOpenIn(o, period));
     const pointing = members.filter((m) => openNow.some((o) => o.indicator_number === m.indicator_number));
     const requiredMissing = members.find((m) => m.required && !pointing.includes(m));
     const met = requiredMissing === undefined && pointing.filter((m) => !m.required).length >= pattern.pattern_count;
@@ -1201,7 +1206,7 @@ function patternsOver(
         open.found.endedPeriod = period;
         open.found.endedSentence = ` Ended in ${formatted(period)}, when ` +
           (requiredMissing
-            ? `${lowerFirst(requiredMissing.indicators.name)} no longer pointed ${requiredMissing.worrying_direction}.`
+            ? `${lowerFirst(requiredMissing.indicators.name)} no longer pointed ${worryingWay(requiredMissing)}.`
             : `fewer than ${pattern.pattern_count} of its Indicators still pointed the same way.`);
         open = null;
       } else if (pointing.length !== open.breadths.at(-1)!.pointing) {
@@ -1210,30 +1215,20 @@ function patternsOver(
       continue;
     }
     if (!met) continue;
-    const named = (m: PatternMember) =>
-      `${lowerFirst(m.indicators.name)}${m.series!.region_code === null ? ", worldwide" : ""}`;
-    const notPointing = members.filter((m) => m.judged && !pointing.includes(m));
-    const missing = members.filter((m) => !m.judged);
     open = {
       found: {
         direction: null,
         basis: null,
         openedPeriod: period,
         endedPeriod: null,
-        basedOn: pointing.flatMap((m) =>
-          openNow.filter((o) => o.indicator_number === m.indicator_number).map((o) => ({
-            indicator_number: o.indicator_number,
-            region_code: o.region_code,
-            direction: o.direction,
-            opened_period: o.opened_period,
-          }))
-        ),
+        basedOn: openNow.map(({ indicator_number, region_code, direction, opened_period }) => ({
+          indicator_number,
+          region_code,
+          direction,
+          opened_period,
+        })).sort((a, b) => positionOf(members, a.indicator_number) - positionOf(members, b.indicator_number)),
         usualRange: null,
-        sentence: `${pattern.pattern_name}, ${regionName}: ${pointing.length} of ${outOf} Indicators pointing ` +
-          `the same way in ${formatted(period)}. Pointing the same way: ` +
-          pointing.map((m) => `${named(m)}, ${m.worrying_words ?? m.worrying_direction}`).join("; ") + "." +
-          (notPointing.length > 0 ? ` Not pointing that way: ${notPointing.map(named).join("; ")}.` : "") +
-          (missing.length > 0 ? ` Missing data: ${missing.map((m) => lowerFirst(m.indicators.name)).join("; ")}.` : ""),
+        sentence: patternSentence(pattern, regionName, members, pointing, formatted(period)),
         endedSentence: null,
       },
       breadths: [{ period, pointing: pointing.length, outOf }],
@@ -1241,6 +1236,37 @@ function patternsOver(
     found.push(open);
   }
   return found;
+}
+
+const positionOf = (members: PatternMember[], indicatorNumber: number) =>
+  members.find((m) => m.indicator_number === indicatorNumber)!.position;
+
+/** "up", "down", or the words the reference data gives: lending standards are "tighter". */
+const worryingWay = (m: PatternIndicator) => m.worrying_words ?? m.worrying_direction;
+
+/**
+ * ADR 0007's sentence for a Pattern, listing the Indicators pointing the
+ * same way, those not, and those missing: "Credit, financial stress,
+ * failures, creations and arrears, United States: 3 of 5 Indicators pointing
+ * the same way in October 2008. Pointing the same way: bank lending
+ * standards, tighter; ... Not pointing that way: business failures; ..."
+ */
+function patternSentence(
+  pattern: PatternToJudge,
+  regionName: string,
+  members: PatternMember[],
+  pointing: PatternMember[],
+  period: string,
+): string {
+  const named = (m: PatternMember) =>
+    `${lowerFirst(m.indicators.name)}${m.series?.region_code === null ? ", worldwide" : ""}`;
+  const notPointing = members.filter((m) => m.judged && !pointing.includes(m));
+  const missing = members.filter((m) => !m.judged);
+  return `${pattern.pattern_name}, ${regionName}: ${pointing.length} of ${members.length - missing.length} ` +
+    `Indicators pointing the same way in ${period}. Pointing the same way: ` +
+    pointing.map((m) => `${named(m)}, ${worryingWay(m)}`).join("; ") + "." +
+    (notPointing.length > 0 ? ` Not pointing that way: ${notPointing.map(named).join("; ")}.` : "") +
+    (missing.length > 0 ? ` Missing data: ${missing.map(named).join("; ")}.` : "");
 }
 
 /**
@@ -1251,19 +1277,20 @@ function patternsOver(
 async function recordBreadths(
   db: SupabaseClient,
   subject: Subject,
-  found: { found: Found; breadths: Breadth[] }[],
+  found: FoundPattern[],
   foundOn: string,
 ): Promise<void> {
+  if (found.length === 0) return;
   const { data, error } = await ofSubject(
     db.from("openings").select("id, opened_period, breadths(period)"),
     subject,
   ).is("no_longer_met_on", null);
   if (error) throw error;
   const recorded = data as { id: number; opened_period: string; breadths: { period: string }[] }[];
-  const added = found.flatMap(({ found, breadths }) => {
-    const opening = recorded.find((o) => o.opened_period === found.openedPeriod);
+  const added = found.flatMap((pattern) => {
+    const opening = recorded.find((o) => o.opened_period === pattern.found.openedPeriod);
     if (!opening) return [];
-    return breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period)).map((b) => ({
+    return pattern.breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period)).map((b) => ({
       opening_id: opening.id,
       period: b.period,
       pointing: b.pointing,
