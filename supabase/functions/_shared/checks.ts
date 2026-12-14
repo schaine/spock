@@ -2,8 +2,9 @@
 // each judged Series (one per Indicator and Region; ticket #118) on its level
 // or its change over a year, and each Divergence's gap (tickets #124, #125) on its
 // change over a year, against its own history, or by the rule the Owner set
-// for a young Indicator (ticket #123), and record their Unusual values,
-// Divergences and check status. The whole history is judged every night, each release
+// for a young Indicator (ticket #123), then each Pattern (ticket #126) on the
+// Unusual values open at once, and record their Unusual values, Divergences,
+// Patterns, Breadth and check status. The whole history is judged every night, each release
 // only against the releases before it, then the result is reconciled with
 // what is already recorded, so a night run twice records nothing twice.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -94,10 +95,11 @@ interface Run {
   ended: Release | null;
 }
 
-/** An Unusual value or a Divergence as it is recorded. */
+/** An Unusual value, a Divergence or a Pattern as it is recorded. */
 interface Found {
-  direction: Direction;
-  basis: "usual_range" | "owner_rule";
+  /** Null for a Pattern, whose Indicators each have their own. */
+  direction: Direction | null;
+  basis: "usual_range" | "owner_rule" | null;
   openedPeriod: string;
   endedPeriod: string | null;
   /** The releases it was based on, as a Visitor reads them. */
@@ -170,14 +172,16 @@ export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
   }
 
   await runDivergenceChecks(db, { now, foundOn });
+  await runPatternChecks(db, { now, foundOn });
 }
 
 /**
- * An Unusual value (an Indicator in a Region) or a Divergence (a Watched
- * relationship in a Region, or in a pair of Regions for W8).
+ * An Unusual value (an Indicator in a Region), a Divergence (a Watched
+ * relationship in a Region, or in a pair of Regions for W8) or a Pattern (a
+ * Watched relationship in a Region).
  */
 interface Subject {
-  kind: "unusual_value" | "divergence";
+  kind: "unusual_value" | "divergence" | "pattern";
   indicator_number: number | null;
   watched_relationship_number: number | null;
   /** Null for a worldwide Series, judged once for every Region. */
@@ -627,7 +631,7 @@ interface RecordedOpening {
 }
 
 /**
- * Records tonight's Unusual values or Divergences that are not recorded yet,
+ * Records tonight's Unusual values, Divergences or Patterns that are not recorded yet,
  * the end of recorded ones that ended, and a dated mark on recorded ones that
  * would no longer open (ADR 0007): nothing is ever deleted (ADR 0005). One is
  * the one recorded when the kind, the subject, the Region and the period it
@@ -1036,4 +1040,238 @@ async function majorBreaksOf(db: SupabaseClient, seriesIds: number[], frequency?
   if (error) throw error;
   const periods = data.map((b) => b.period as string);
   return frequency === undefined ? periods : periods.map((p) => periodStart(p, frequency));
+}
+
+interface PatternToJudge {
+  number: number;
+  pattern_count: number;
+  pattern_name: string;
+  watched_relationship_indicators: PatternIndicator[];
+}
+
+interface PatternIndicator {
+  indicator_number: number;
+  position: number;
+  worrying_direction: Direction;
+  /** How the sentence says the worrying direction, when not "up" or "down": "tighter". */
+  worrying_words: string | null;
+  /** Must point the worrying way, outside the count: employment in AI-exposed occupations (5) for W2. */
+  required: boolean;
+  indicators: { name: string };
+}
+
+/** One of a Pattern's Indicators in a Region: the Series judged for it, there or worldwide, if it can be judged. */
+interface PatternMember extends PatternIndicator {
+  series: { id: number; region_code: string | null; frequency: Frequency } | null;
+  /** Its check status tonight is "checked": missing ones and those with too little history count as missing. */
+  judged: boolean;
+}
+
+interface WorryingUnusualValue {
+  indicator_number: number;
+  region_code: string | null;
+  direction: Direction;
+  opened_period: string;
+  ended_period: string | null;
+  frequency: Frequency;
+}
+
+/** A Pattern's Breadth on the period it changed. */
+interface Breadth {
+  period: string;
+  pointing: number;
+  /** The Pattern's Indicators the Region can judge. */
+  outOf: number;
+}
+
+/**
+ * Judges each Pattern in each Region (ADR 0007): an Indicator points the
+ * worrying way while it has an Unusual value open in the Pattern's worrying
+ * direction (one no longer met does not count). The Pattern opens on the
+ * period enough of them point that way at once, and ends on the period they
+ * no longer do; its Breadth, how many point that way out of those the Region
+ * can judge, is recorded when it opens and each time it changes while open.
+ * A worldwide Series counts for every Region. A Region that can never reach
+ * the count has missing data.
+ */
+async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Date; foundOn: string }) {
+  const { data, error } = await db.from("watched_relationships")
+    .select(
+      "number, pattern_count, pattern_name, watched_relationship_indicators(indicator_number, position, " +
+        "worrying_direction, worrying_words, required, indicators(name))",
+    )
+    .eq("kind", "pattern").not("pattern_count", "is", null)
+    .order("number");
+  if (error) throw error;
+  const { data: regions, error: regionsError } = await db.from("regions").select("code, name").order("code");
+  if (regionsError) throw regionsError;
+  const { data: series, error: seriesError } = await db.from("series")
+    .select("id, indicator_number, region_code, frequency").eq("judged", true);
+  if (seriesError) throw seriesError;
+  const { data: statuses, error: statusError } = await db.from("check_status")
+    .select("indicator_number, region_code, status").eq("kind", "unusual_value");
+  if (statusError) throw statusError;
+  const { data: openings, error: openingsError } = await db.from("openings")
+    .select("indicator_number, region_code, direction, opened_period, ended_period")
+    .eq("kind", "unusual_value").is("no_longer_met_on", null);
+  if (openingsError) throw openingsError;
+
+  for (const pattern of data as unknown as PatternToJudge[]) {
+    for (const region of regions as { code: string; name: string }[]) {
+      const subject: Subject = {
+        kind: "pattern",
+        indicator_number: null,
+        watched_relationship_number: pattern.number,
+        region_code: region.code,
+        compared_region_code: null,
+      };
+      const members: PatternMember[] = [...pattern.watched_relationship_indicators]
+        .sort((a, b) => a.position - b.position)
+        .map((indicator) => {
+          const s = series.find((s) =>
+            s.indicator_number === indicator.indicator_number &&
+            (s.region_code === region.code || s.region_code === null)
+          );
+          const judged = s !== undefined &&
+            statuses.some((status) =>
+              status.indicator_number === indicator.indicator_number && status.region_code === s.region_code &&
+              status.status === "checked"
+            );
+          return {
+            ...indicator,
+            series: s ? { id: s.id, region_code: s.region_code, frequency: judgedFrequency(s.frequency) } : null,
+            judged,
+          };
+        });
+      const judgedMembers = members.filter((m) => m.judged);
+      const canReach = members.every((m) => !m.required || m.judged) &&
+        judgedMembers.filter((m) => !m.required).length >= pattern.pattern_count;
+      if (!canReach) {
+        await recordStatus(db, subject, "missing_data", now);
+        continue;
+      }
+      const worrying: WorryingUnusualValue[] = judgedMembers.flatMap((m) =>
+        (openings as Omit<WorryingUnusualValue, "frequency">[])
+          .filter((o) =>
+            o.indicator_number === m.indicator_number && o.region_code === m.series!.region_code &&
+            o.direction === m.worrying_direction
+          )
+          .map((o) => ({ ...o, frequency: m.series!.frequency }))
+      );
+      const found = patternsOver(pattern, members, worrying, region.name);
+      await record(db, subject, found.map((f) => f.found), {
+        foundOn,
+        firstRun: await isFirstRun(db, subject),
+        seriesIds: judgedMembers.map((m) => m.series!.id),
+      });
+      await recordBreadths(db, subject, found, foundOn);
+      await recordStatus(db, subject, "checked", now);
+    }
+  }
+}
+
+/** Each Pattern the Unusual values open at once give, oldest first, with its Breadth over time. */
+function patternsOver(
+  pattern: PatternToJudge,
+  members: PatternMember[],
+  worrying: WorryingUnusualValue[],
+  regionName: string,
+): { found: Found; breadths: Breadth[] }[] {
+  const outOf = members.filter((m) => m.judged).length;
+  const periods = [...new Set(worrying.flatMap((o) => [o.opened_period, o.ended_period ?? []].flat()))].sort();
+  const openAt = (period: string) =>
+    worrying.filter((o) => o.opened_period <= period && (o.ended_period === null || o.ended_period > period));
+  // A period is written at the slowest frequency of the Unusual values that opened or ended in it: a quarter
+  // that starts in October holds the month of October.
+  const formatted = (period: string) => {
+    const frequencies = worrying.filter((o) => o.opened_period === period || o.ended_period === period)
+      .map((o) => o.frequency);
+    return formatPeriod(period, frequencies.reduce(slower, "monthly"));
+  };
+
+  const found: { found: Found; breadths: Breadth[] }[] = [];
+  let open: { found: Found; breadths: Breadth[] } | null = null;
+  for (const period of periods) {
+    const openNow = openAt(period);
+    const pointing = members.filter((m) => openNow.some((o) => o.indicator_number === m.indicator_number));
+    const requiredMissing = members.find((m) => m.required && !pointing.includes(m));
+    const met = requiredMissing === undefined && pointing.filter((m) => !m.required).length >= pattern.pattern_count;
+    if (open) {
+      if (!met) {
+        open.found.endedPeriod = period;
+        open.found.endedSentence = ` Ended in ${formatted(period)}, when ` +
+          (requiredMissing
+            ? `${lowerFirst(requiredMissing.indicators.name)} no longer pointed ${requiredMissing.worrying_direction}.`
+            : `fewer than ${pattern.pattern_count} of its Indicators still pointed the same way.`);
+        open = null;
+      } else if (pointing.length !== open.breadths.at(-1)!.pointing) {
+        open.breadths.push({ period, pointing: pointing.length, outOf });
+      }
+      continue;
+    }
+    if (!met) continue;
+    const named = (m: PatternMember) =>
+      `${lowerFirst(m.indicators.name)}${m.series!.region_code === null ? ", worldwide" : ""}`;
+    const notPointing = members.filter((m) => m.judged && !pointing.includes(m));
+    const missing = members.filter((m) => !m.judged);
+    open = {
+      found: {
+        direction: null,
+        basis: null,
+        openedPeriod: period,
+        endedPeriod: null,
+        basedOn: pointing.flatMap((m) =>
+          openNow.filter((o) => o.indicator_number === m.indicator_number).map((o) => ({
+            indicator_number: o.indicator_number,
+            region_code: o.region_code,
+            direction: o.direction,
+            opened_period: o.opened_period,
+          }))
+        ),
+        usualRange: null,
+        sentence: `${pattern.pattern_name}, ${regionName}: ${pointing.length} of ${outOf} Indicators pointing ` +
+          `the same way in ${formatted(period)}. Pointing the same way: ` +
+          pointing.map((m) => `${named(m)}, ${m.worrying_words ?? m.worrying_direction}`).join("; ") + "." +
+          (notPointing.length > 0 ? ` Not pointing that way: ${notPointing.map(named).join("; ")}.` : "") +
+          (missing.length > 0 ? ` Missing data: ${missing.map((m) => lowerFirst(m.indicators.name)).join("; ")}.` : ""),
+        endedSentence: null,
+      },
+      breadths: [{ period, pointing: pointing.length, outOf }],
+    };
+    found.push(open);
+  }
+  return found;
+}
+
+/**
+ * Records the Breadth of tonight's Patterns that is not recorded yet, by the
+ * period it changed; one recorded before stays (ADR 0005). None for a
+ * Pattern no longer met.
+ */
+async function recordBreadths(
+  db: SupabaseClient,
+  subject: Subject,
+  found: { found: Found; breadths: Breadth[] }[],
+  foundOn: string,
+): Promise<void> {
+  const { data, error } = await ofSubject(
+    db.from("openings").select("id, opened_period, breadths(period)"),
+    subject,
+  ).is("no_longer_met_on", null);
+  if (error) throw error;
+  const recorded = data as { id: number; opened_period: string; breadths: { period: string }[] }[];
+  const added = found.flatMap(({ found, breadths }) => {
+    const opening = recorded.find((o) => o.opened_period === found.openedPeriod);
+    if (!opening) return [];
+    return breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period)).map((b) => ({
+      opening_id: opening.id,
+      period: b.period,
+      pointing: b.pointing,
+      out_of: b.outOf,
+      found_on: foundOn,
+    }));
+  });
+  if (added.length === 0) return;
+  const { error: insertError } = await db.from("breadths").insert(added);
+  if (insertError) throw insertError;
 }
