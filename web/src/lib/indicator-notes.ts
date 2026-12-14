@@ -132,3 +132,18 @@ export const sourcesAnchor = (indicatorName: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+/**
+ * What a plain "percent" is a percentage of, for the Region tiles' one-line description
+ * ("% of labour force"; Owner, 2026-12-14). "%" rather than "Percentage", so it fits on one line.
+ * Keyed by the Indicator's number. A unit that already says it ("percent of firms") needs no entry.
+ */
+export const PERCENT_OF: Record<number, string> = {
+  1: "% of labour force",
+  3: "% of jobs",
+  4: "% of young labour force",
+  13: "% of income",
+  14: "Chance of more jobless",
+  17: "% of banks, net",
+  19: "% of loans",
+};

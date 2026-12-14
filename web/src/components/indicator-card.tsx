@@ -10,7 +10,7 @@ import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatChange, formatNumberIn, formatPeriod, type Frequency, shortFigure, unitWords } from "@/lib/format";
+import { formatChange, formatNumberIn, formatPeriod, type Frequency, tileFigure, unitWords } from "@/lib/format";
 import {
   type IndicatorFigures,
   loadIndicatorFigures,
@@ -20,7 +20,7 @@ import {
   type RegionChoice,
   type RegionFigures,
 } from "@/lib/indicator-data";
-import type { Timing } from "@/lib/indicator-notes";
+import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
 import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
@@ -65,8 +65,14 @@ const REGION_NAME: Record<Region, string> = { US: "United States", EU: "European
 /** A Region with no data, in its tile's place with All regions: a dashed tile, which toggles nothing (spec #71, story 36). */
 function NoDataTag({ region }: { region: Region }) {
   return (
-    <li className="flex min-w-0 items-center rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-2 text-muted-foreground">
-      No data for {region}
+    <li className="grid min-w-0 rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-2 text-muted-foreground">
+      <span className="col-start-1 row-start-1 self-center">No data for {region}</span>
+      {/* An empty copy of a tile's three lines, so this tile is as tall as the others and lines up with them. */}
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-2.5 max-md:hidden">
+        <span>&nbsp;</span>
+        <span className="font-display text-metric-1">&nbsp;</span>
+        <span className="-mt-1">&nbsp;</span>
+      </span>
     </li>
   );
 }
@@ -137,7 +143,7 @@ export function IndicatorCard({
           </Link>
         </div>
       </header>
-      <IndicatorFiguresView name={name} figures={figures} regionChoice={regionChoice} />
+      <IndicatorFiguresView number={number} name={name} figures={figures} regionChoice={regionChoice} />
     </Card>
   );
 }
@@ -179,11 +185,13 @@ export function infoProps(number: number, name: string, timing: Timing, figures:
  * chart, or why there is none (spec #71, stories 36, 37 and 73).
  */
 export function IndicatorFiguresView({
+  number,
   name,
   figures,
   regionChoice,
   showBreaks = true,
 }: {
+  number: number;
   name: string;
   figures: Exclude<UseQueryResult<IndicatorFigures>, { status: "pending" }>;
   regionChoice: RegionChoice;
@@ -229,6 +237,7 @@ export function IndicatorFiguresView({
                 <LatestValue
                   key={region}
                   regionFigures={r}
+                  percentOf={PERCENT_OF[number]}
                   shown={!hidden.has(region)}
                   onToggle={() => toggle(region)}
                 />
@@ -258,23 +267,26 @@ const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
- * A Region's tile (design D, Owner 2026-12-14): its line sample and name, then its latest value and its
- * change over a year. Pressing it hides or shows the Region's line, so the tiles are also the chart's
- * legend. The unit, in words, only where "%" does not say it: without it "159,209" means nothing.
+ * A Region's tile (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
+ * value with its change over a year in a pill, then one line saying what the figure is. Every tile
+ * has these three lines, each on one line, so tiles line up from one card to the next. Pressing it
+ * hides or shows the Region's line, so the tiles are also the chart's legend.
  */
 function LatestValue({
   regionFigures,
+  percentOf,
   shown,
   onToggle,
 }: {
   regionFigures: RegionFigures;
+  percentOf: string | undefined;
   shown: boolean;
   onToggle: () => void;
 }) {
   const { region, latest, yearBefore, unit, decimals } = regionFigures;
   if (!latest) return null;
-  // The figure moved up the scale so it stays short; the change over a year is worked out from the real values.
-  const short = shortFigure(latest.value, unit, decimals);
+  // The change over a year is worked out from the real values, at the tile's one decimal.
+  const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
   return (
     <li className="flex min-w-0">
       <button
@@ -289,22 +301,23 @@ function LatestValue({
       >
         {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
         <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">
-          <span className="flex w-full items-center gap-1 text-label-2 text-muted-foreground max-md:w-auto max-md:shrink-0">
+          <span className="flex w-full min-w-0 items-center gap-1 text-label-2 whitespace-nowrap text-muted-foreground max-md:w-auto max-md:shrink-0">
             <LineSample region={region} />
-            {REGION_NAME[region]}
+            <span className="truncate">{REGION_NAME[region]}</span>
           </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 max-md:justify-end">
-            <span className="font-display text-metric-1 text-foreground">
-              <BreakAfterCommas text={formatNumberIn(short.value, short.unit, short.decimals)} />
-            </span>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <span className="font-display text-metric-1 text-foreground">{figure}</span>
             {yearBefore !== null && (
-              <span className="text-label-2 text-muted-foreground">
-                {formatChange(latest.value, yearBefore, unit, decimals, { withPeriod: false })}
+              <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">
+                {formatChange(latest.value, yearBefore, unit, Math.min(decimals, 1), { withPeriod: false })}
               </span>
             )}
           </span>
         </span>
-        {unitWords(short.unit) && <span className="-mt-1 text-label-2 text-muted-foreground">{unitWords(short.unit)}</span>}
+        {/* The unit's full words on hover, as the line is cut short where it does not fit. */}
+        <span title={unit} className="-mt-1 w-full truncate text-label-2 text-muted-foreground">
+          {description}
+        </span>
       </button>
     </li>
   );

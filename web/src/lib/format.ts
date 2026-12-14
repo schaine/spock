@@ -44,32 +44,64 @@ export function formatNumberIn(value: number, unit: string, decimals: number): s
   return unit === "percent" ? `${formatNumber(value, decimals)}%` : formatNumber(value, decimals);
 }
 
-const SCALES = ["thousand", "million", "billion", "trillion"];
+const SCALES = ["", "thousand", "million", "billion", "trillion"];
+
+/** Short words for a unit, so a Region tile's description holds on one line (Owner, 2026-12-14). */
+const SHORT_UNIT: Record<string, string> = {
+  "chained 2017 dollars, annual rate": "2017 $/year",
+  "dollars, annual rate": "$/year",
+  "euros at 2020 prices": "€, 2020 prices",
+  "euros per hour at 2020 prices": "€/hour, 2020 prices",
+  "business bankruptcy filings": "filings",
+  "business applications": "applications",
+  "job vacancies": "vacancies",
+  "Gini ratio (0 to 1)": "Gini, 0 to 1",
+  "Gini coefficient (0 to 100)": "Gini, 0 to 100",
+  "index (0 to 1)": "scale, 0 to 1",
+};
+
+/** A Region tile's figure and the one line under it that says what the figure is. */
+export interface TileFigure {
+  figure: string;
+  description: string;
+}
 
 /**
- * A large count or amount moved up the scale so its figure stays short (Owner, 2026-12-14):
- * 159,209 thousand people → 159.2 million people, 17,753,430 people → 17.8 million people,
- * 1,996,720.5 million euros → 2.0 trillion euros. Values under 1,000, rates and indexes stay as they are.
+ * How a Region tile writes a latest value (option C, Owner 2026-12-14), so every tile has the same
+ * shape: a short figure, then one line of plain words.
+ * - One decimal, except on a scale from 0 to 1.
+ * - Percentages say what they are a percentage of: "4.0%", "% of labour force".
+ * - Indexes say how far they are from their base year: "122.3", "22% above 2017".
+ * - Large counts and amounts move up the scale, one decimal: "159.2", "million people";
+ *   people are always in millions, so the three Regions of a card read alike.
  */
-export function shortFigure(value: number, unit: string, decimals: number): { value: number; unit: string; decimals: number } {
-  if (unit === "percent" || unit.startsWith("percent ") || unit.startsWith("index") || /\(0 to \d+\)$/.test(unit)) {
-    return { value, unit, decimals };
+export function tileFigure(value: number, unit: string, decimals: number, percentOf?: string): TileFigure {
+  if (unit === "percent" || unit.startsWith("percent of ")) {
+    const of = unit === "percent" ? undefined : `% of ${unit.slice("percent of ".length).replace(/^the /, "").replace(/ at factor cost$/, "")}`;
+    return { figure: `${formatNumber(value, Math.min(decimals, 1))}%`, description: of ?? percentOf ?? "%" };
+  }
+  const index = unit.match(/^index \((\d{4}) = 100\)(?:, per person)?$/);
+  if (index) {
+    const distance = Math.round(value - 100);
+    const words = distance === 0 ? `Same as ${index[1]}` : `${Math.abs(distance)}% ${distance > 0 ? "above" : "below"} ${index[1]}`;
+    // "Per head" does not fit on the line; the unit's full words show on hover.
+    return { figure: formatNumber(value, 1), description: words };
   }
   const [first, ...rest] = unit.split(" ");
-  let step = SCALES.indexOf(first);
-  // A bare count ("people", "job vacancies") starts below "thousand".
-  let words = step === -1 ? unit : rest.join(" ");
+  const from = Math.max(SCALES.indexOf(first), 0);
+  const base = from === 0 ? unit : rest.join(" ");
+  let step = from;
   let shown = value;
-  let moved = false;
-  while (Math.abs(shown) >= 1000 && step < SCALES.length - 1) {
+  while ((Math.abs(shown) >= 1000 || (base === "people" && step < 2)) && step < SCALES.length - 1) {
     shown /= 1000;
     step += 1;
-    moved = true;
   }
-  // A bare count under a million stays whole: "449,213 job vacancies" reads better than "449.2 thousand".
-  if (!moved || SCALES[step] === "thousand") return { value, unit, decimals };
-  if (!words) words = "";
-  return { value: shown, unit: `${SCALES[step]}${words ? ` ${words}` : ""}`, decimals: 1 };
+  const words = SHORT_UNIT[base] ?? base;
+  return {
+    // One decimal, as on every tile; a scale from 0 to 1 keeps its own, or its figures would all read "0.0".
+    figure: formatNumber(shown, step !== from ? 1 : /\(0 to 1\)$/.test(unit) ? decimals : Math.min(decimals, 1)),
+    description: step === 0 ? words : `${SCALES[step]} ${words}`,
+  };
 }
 
 /** The words of a unit written after a number, or nothing when "%" says it. */

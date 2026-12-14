@@ -48,7 +48,11 @@ test("Expand on job openings opens its page; an industry group shows France's gr
 
   const view = largeView(page, "Job openings");
   const tags = view.getByRole("listitem");
-  await expect(tags.filter({ hasText: /^France/ })).toContainText(JOB_VACANCIES_FR_PUBLISHING_LATEST.toLocaleString("en-GB"));
+  // 4,210 job vacancies, moved up the scale like every count on a tile.
+  await expect(tags.filter({ hasText: /^France/ })).toContainText(
+    `${(JOB_VACANCIES_FR_PUBLISHING_LATEST / 1000).toFixed(1)}`,
+  );
+  await expect(tags.filter({ hasText: /^France/ })).toContainText("thousand vacancies");
   await expect(view.getByText("No data for US", { exact: true })).toBeVisible();
   await expect(view.getByRole("img", { name: /^Job openings, FR, / })).toBeVisible();
 

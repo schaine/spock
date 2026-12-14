@@ -121,7 +121,8 @@ test("real household consumption shows the quarterly US Series, though the month
   const us = page.getByRole("region", { name: "Real household consumption" }).getByRole("listitem").filter({ hasText: "United States" });
   // 16,960.654 billion chained 2017 dollars, moved up the scale.
   await expect(us).toContainText("17.0");
-  await expect(us).toContainText("trillion chained 2017 dollars, annual rate");
+  // Its unit in short words, on one line; the full words on hover.
+  await expect(us).toContainText("trillion 2017 $/year");
   await page.getByRole("region", { name: "Real household consumption" }).getByRole("img", { name: /Real household consumption/ }).focus();
   await page.keyboard.press("End");
   await expect(page.getByRole("status").filter({ hasText: "Q3 2026" })).toBeVisible();
@@ -130,11 +131,14 @@ test("real household consumption shows the quarterly US Series, though the month
 test("a chart in a unit other than percent names its unit once, at the top of its scale", async ({ page }) => {
   await openData(page, "/data?tab=finance-and-failures");
   const card = page.getByRole("region", { name: "Business failures" });
-  // Once under France's latest value, once above the scale; the ticks are numbers only.
-  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(2);
-  // A rate needs no words: "%" is on every tick.
+  // Once above the scale; the ticks are numbers only. France's tile says what its index means instead.
+  await expect(card.getByText("index (2021 = 100)", { exact: true })).toHaveCount(1);
+  await expect(card.getByRole("listitem").filter({ hasText: /^France/ })).toContainText("31% above 2021");
+  // A rate needs no words on its scale: "%" is on every tick. Its tiles say what it is a percentage of.
   await openData(page);
-  await expect(page.getByRole("region", { name: "Unemployment rate", exact: true }).getByText("percent")).toHaveCount(0);
+  const unemployment = page.getByRole("region", { name: "Unemployment rate", exact: true });
+  await expect(unemployment.getByText("percent", { exact: true })).toHaveCount(0);
+  await expect(unemployment.getByText("% of labour force", { exact: true })).toHaveCount(3);
 });
 
 test("on a phone the tab row scrolls sideways, so every Core family stays one tap away", async ({ page, isMobile }) => {
@@ -144,4 +148,18 @@ test("on a phone the tab row scrolls sideways, so every Core family stays one ta
   expect(await tabs.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
   await page.getByRole("tab", { name: "AI investment" }).tap();
   await expect(page).toHaveURL("/data?tab=ai-investment");
+});
+
+test("on a computer every Region tile has the same height, so tiles line up from one card to the next", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "On a phone each card takes the whole width, so its tiles stack.");
+  await openData(page);
+  // A Region's tile, or the dashed tile of a Region with no data in its place.
+  const tiles = page.getByRole("region").getByRole("listitem").filter({ hasText: /^(United States|European Union|France|No data for)/ });
+  // The Jobs tab's six cards, three tiles each, once every card has loaded.
+  await expect(tiles).toHaveCount(18);
+  const heights = await tiles.evaluateAll((all) => all.map((tile) => Math.round(tile.getBoundingClientRect().height)));
+  expect(new Set(heights).size, JSON.stringify(heights)).toBe(1);
 });
