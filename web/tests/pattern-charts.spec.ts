@@ -41,8 +41,8 @@ test("each row says where its latest release sits in its own history, seen from 
 });
 
 test("a yearly row draws one release a year, and a young one has too little history to judge", async ({ page }) => {
-  await openSignals(page, "/?region=FR");
-  // Household arrears in France: yearly from 2005, so 2025 has only 19 past changes, one short of the 20 needed.
+  await openSignals(page, "/?region=EU");
+  // Household arrears in the EU: yearly from 2005, so 2025 has only 19 past changes, one short of the 20 needed.
   await expect(latestReleases(card(page, W7))).toContainText("Household arrears, worrying up: 2025, too little history to judge.");
 });
 
@@ -65,7 +65,15 @@ test("following the heatmap shows the date and each row's figure as the checks j
   await page.keyboard.press("End");
   const values = page.getByRole("status").filter({ hasText: "Q3 2026" });
   // Lending standards are judged on their level, household arrears on their change over a year.
-  await expect(values).toContainText("Lending standards40.0%");
-  await expect(values).toContainText("Household arrears0.0 points over a year");
+  await expect(values).toContainText("Lending standards40.0% · Q3 2026");
+  await expect(values).toContainText("Household arrears0.0 points over a year · Q3 2026");
   await expect(values).toContainText("Financial stress—");
+});
+
+test("W6 draws its four Indicators over the period chosen for the page", async ({ page }) => {
+  await openSignals(page, "/?period=30Y");
+  const w6 = card(page, "Are households getting worried and cutting back?");
+  await expect(
+    w6.getByRole("img", { name: /^Unemployment fears, Saving rate, Real consumption and Disposable income, US, Dec 1996 to Dec 2026/ }),
+  ).toBeVisible();
 });

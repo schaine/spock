@@ -120,6 +120,12 @@ const DIVERGENCE_CHARTS = [
   "Is the AI boom paying for itself?",
 ];
 
+const PATTERN_CHARTS = [
+  "Is AI investment replacing the jobs it targets?",
+  "Are households getting worried and cutting back?",
+  "Is the financial system turning against firms and households?",
+];
+
 test("every card shows exactly one status, and its chart, No data for US, or Chart coming soon until its chart arrives", async ({ page }) => {
   await openSignals(page);
   for (const question of ALL_CARDS) {
@@ -129,6 +135,10 @@ test("every card shows exactly one status, and its chart, No data for US, or Cha
       // The test database has no output of the information industry, so W3 has no data.
       await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
       await expect(relationship.getByText(/^No data for US$/).or(relationship.getByRole("img", { name: /^.+ and .+, (US|worldwide), / }))).toHaveCount(1);
+    } else if (PATTERN_CHARTS.includes(question)) {
+      // A Pattern draws the rows the Region has, and says No data in the others' strips (issue #157).
+      await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
+      await expect(relationship.getByRole("img", { name: /, US, / })).toHaveCount(1);
     } else {
       await expect(relationship.getByText(/^(Chart coming soon|No data for US)$/)).toHaveCount(1);
     }

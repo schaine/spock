@@ -38,7 +38,7 @@ export interface PatternCell {
   end: Date;
   shade: Shade | null;
   /** The figure judged, as a Visitor reads it: "+2.1 points over a year", "40.0%". */
-  figure: string;
+  figureWords: string;
 }
 
 export interface PatternRow {
@@ -100,6 +100,13 @@ interface SeriesRow {
 const SINCE_ALWAYS = new Date(Date.UTC(1800, 0, 1));
 const MONTHS_IN: Record<RowFrequency, number> = { monthly: 1, quarterly: 3, yearly: 12 };
 
+/** Keeps the decimals a subtraction of two published values really has, as the checks do, so a figure at the edge of its Usual range is judged the same way. */
+const clean = (x: number) => Number(x.toFixed(10));
+
+/** The first day of the period a date falls in: a Break dated mid-quarter is moved to its quarter, as the checks do. */
+const periodStartOf = (date: Date, frequency: RowFrequency) =>
+  new Date(Date.UTC(date.getUTCFullYear(), Math.floor(date.getUTCMonth() / MONTHS_IN[frequency]) * MONTHS_IN[frequency], 1));
+
 const addMonths = (date: Date, months: number) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
 const monthsBetween = (from: Date, to: Date) =>
@@ -112,7 +119,7 @@ function byMonth(values: { date: Date; value: number }[]) {
     const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
     months.set(month, [...(months.get(month) ?? []), value]);
   }
-  return [...months].map(([time, all]) => ({ date: new Date(time), value: all.reduce((a, b) => a + b, 0) / all.length }));
+  return [...months].map(([time, all]) => ({ date: new Date(time), value: clean(all.reduce((a, b) => a + b, 0) / all.length) }));
 }
 
 /** What the checks judge (ADR 0007): the level, or the change over a year, in points for a rate or a share. */
@@ -154,9 +161,9 @@ function judgedCells(
       // A change over a year that spans a major Break is never judged, nor counted in the history (ADR 0007).
       continue;
     } else if (judged === "points") {
-      figure = value - earlier;
+      figure = clean(value - earlier);
     } else if (earlier > 0) {
-      figure = (value / earlier - 1) * 100;
+      figure = clean((value / earlier - 1) * 100);
     } else {
       continue;
     }
@@ -165,7 +172,7 @@ function judgedCells(
       start: date,
       end: addMonths(date, MONTHS_IN[frequency]),
       shade: enoughHistory ? shadeOf(figure, past, worryingUp) : null,
-      figure: figureWords(figure, judged, series),
+      figureWords: figureWords(figure, judged, series),
     });
     past.push(figure);
   }
@@ -217,7 +224,7 @@ async function rowOf(member: MemberRow, series: SeriesRow | undefined): Promise<
     series,
     member.indicators.judged_on === "level",
     member.worrying_direction === "up",
-    majorBreaks.map((b) => (row.frequency === "monthly" ? new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), 1)) : b)),
+    majorBreaks.map((b) => periodStartOf(b, row.frequency)),
   );
   return { ...row, cells };
 }

@@ -109,7 +109,7 @@ range, on the worrying side, for two releases in a row.
   fortnightly Series are averaged by month, as the check does. Nothing is
   averaged to the slowest row: that would turn W7 in France and the EU into
   one cell a year.
-- **Too little history** (less than 5 years and 20 past values): hatched,
+- **Too little history** (under 5 years, or fewer than 20 past values): hatched,
   with "Too little history to judge" in the legend. **Missing data** is left
   empty. A row the Region lacks says "No data for FR".
 - A legend under the chart: the five steps from "Usual side" to "Outside its

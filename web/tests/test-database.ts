@@ -93,7 +93,7 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - France's number of unemployed people, monthly to Oct 2026 (W5).
  * - Youth unemployment in the United States, monthly to Oct 2026 (YOUTH_UNEMPLOYMENT_US).
  * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
- * - Lending standards and household arrears in the United States, quarterly, and household arrears in France,
+ * - Lending standards and household arrears in the United States, quarterly, and household arrears in the EU,
  *   yearly (W7's Pattern chart).
  */
 /** A path from January 2014 that grows by `step` each period. */
@@ -210,10 +210,11 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
   // their Usual range the tighter way; household arrears flat, on the usual side.
   { code: "DRTSCILM", options: {}, values: endingOn(flatValues("2000-01-01", "2026-07-01", 3, 5), 40) },
   { code: "DRCCLACBS", options: {}, values: flatValues("2000-01-01", "2026-07-01", 3, 3) },
-  // Household arrears in France, yearly to 2025: each cell spans a whole year (issue #157).
+  // Household arrears in the EU, yearly to 2025: each cell spans a whole year (issue #157). France has none,
+  // so its Data dashboard card says No data for FR.
   {
     code: "ilc_mdes08",
-    options: { geo: "FR", unit: "PC", hhcomp: "TOTAL", rskpovth: "TOTAL" },
+    options: { geo: "EU27_2020", unit: "PC", hhcomp: "TOTAL", rskpovth: "TOTAL" },
     values: flatValues("2005-01-01", "2025-01-01", 12, 9),
   },
   { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },

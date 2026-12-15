@@ -161,7 +161,7 @@ function PatternChart({ question, figures, region }: { question: string; figures
       maxFocusDistance: Number.POSITIVE_INFINITY,
       tooltip: {
         use: tooltip,
-        // Every row on the date under the pointer, each with its figure as the checks judge it.
+        // Every row on the date under the pointer, each with its figure as the checks judge it and its period.
         content: (points: readonly ChartPoint[]) => {
           const focused = points[0]?.datum as Cell | undefined;
           if (!focused) return { title: "", rows: [] };
@@ -170,7 +170,8 @@ function PatternChart({ question, figures, region }: { question: string; figures
             title: formatPeriod(focused.start, rows[focused.row].frequency),
             rows: rows.map((r) => {
               const cell = r.cells?.find((c) => c.start.getTime() <= at && at < c.end.getTime());
-              return { label: r.name, value: cell ? cell.figure : "—" };
+              // Each row names its own period: a yearly row's 2025 sits beside a monthly row's Oct 2025.
+              return { label: r.name, value: cell ? `${cell.figureWords} · ${formatPeriod(cell.start, r.frequency)}` : "—" };
             }),
           };
         },
