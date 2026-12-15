@@ -6,7 +6,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled just above the plot in `label-2`, `muted-foreground`, so a peak never runs into the name.
-3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** (below); how a Pattern is drawn is decided by its own ticket's brainstorm (#157).
+3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** and a Pattern as a **Pattern chart** (both below).
 4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
@@ -30,7 +30,7 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 | --- | --- | --- | --- |
 | One Indicator, one to three Regions, over time | Change over time | Line, area, heatmap | **Line** (rule 1) |
 | Two Indicators, one Region, over time (a Divergence) | Deviation | Two lines with the gap shaded, one line for the gap, 12-month changes, connected scatter | **Divergence chart** (below; Owner, 2026-12-12). The other three were dropped in the brainstorm of #156 (`docs/research/divergence-charts.md`). |
-| More than two Indicators, one Region, over time (a Pattern) | Correlation | Heatmap, small multiples, overlaid 12-month changes | Decided by the brainstorm of #157 |
+| More than two Indicators, one Region, over time (a Pattern) | Change over time | Heatmap, small multiples, overlaid 12-month changes, a line of the Breadth | **Pattern chart** (below; Owner, 2026-12-15). The other forms were dropped in the brainstorm of #157 (`docs/research/pattern-charts.md`). |
 | One Indicator, three Regions, compared year by year | Magnitude | Grouped bars, lollipop | **Grouped bars** (Chart card) |
 | One Indicator, three Regions, two dates ("2019 against now") | Change over time | Slope chart, grouped bars | Grouped bars until a slope chart is approved |
 | Latest values ranked across Regions | Ranking | Bars, lollipop | Bars, when ranking is added |
@@ -59,6 +59,20 @@ How a Divergence card draws its two Indicators (approved by the Owner on 2026-12
 - **Unchanged by the status:** no Measure switch, and the chart is the same whether or not a Detection banner shows (rule 4).
 - **Worldwide figures** (W9) draw the same chart whatever the Region, and the card carries a "Worldwide" chip. Several companies' figures are added up only on the periods where every one has published, so the line never jumps when a company starts reporting.
 - **No data:** when the Region lacks one of the two lines, the chart's place keeps its height and says "No data for FR".
+
+## Pattern chart
+
+How a Pattern card draws its Indicators (approved by the Owner on 2026-12-15, after the brainstorm of #157, `docs/research/pattern-charts.md`). It answers "Are several of these Indicators pointing the worrying way at the same time, and since when?", a Change over time of many Indicators at a glance.
+
+- **A heatmap, one row per Indicator**, in the Pattern's order, its required Indicator first (W2's AI-exposed occupations). Each row's name sits above its strip in `label-2` 600 `black`, followed by its worrying way: "Saving rate · up", "Lending standards · tighter", "Hyperscaler spending (worldwide) · up". The same layout on every screen, so a phone keeps the full width for time.
+- **Each cell is one release**, shaded with the `--color-heat-1…5` ramp by where its figure sits in the Indicator's own history up to that date, seen from the worrying side: `heat-1` on the usual side, `heat-2` in the worrying half, `heat-3` the worrying quarter, `heat-4` the worrying 10%, `heat-5` outside its Usual range the worrying way. The figure is the one the checks judge (ADR 0007): the level for unemployment fears, lending standards and financial stress, otherwise the change over a year; each date judged only against the dates before it.
+- **Each row keeps its own frequency** (Owner, 2026-12-15): a yearly cell spans the whole year, a quarterly cell three months. Daily and fortnightly Series are averaged by month, as the checks do.
+- **Too little history** to judge (under 5 years or 20 past values): the cell is hatched in `hairline`. A period with no release is left empty. A row the Region lacks says "No data for FR" in its strip.
+- **Legend under the chart**, in `label-2` `muted-foreground`: "Usual side", the five swatches, "Outside its Usual range, the worrying way"; then the hatching, "Too little history to judge".
+- **Historical episodes** shaded behind the rows, showing between them, and named above them.
+- **The tooltip** names the date under the pointer and lists every row with its figure as the checks judge it ("Lending standards 40.0%", "Household arrears +0.3 points over a year"), or "—". A screen-reader list gives each row's latest release in words ("Lending standards, worrying tighter: Q3 2026, outside its Usual range, the worrying way.").
+- **Unchanged by the status:** no Measure switch, and the chart is the same whether or not a Detection banner shows (rule 4). It draws the Indicators, never the Pattern's own count.
+- **SVG**, like the other charts: 10 years of monthly rows is a few hundred cells.
 
 ## Motion and interaction
 

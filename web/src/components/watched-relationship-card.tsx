@@ -1,11 +1,12 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
 // its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
-// Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156); until
-// theirs arrive, W8 (#158) and the Patterns (#157) read "Chart coming soon".
+// Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156), a
+// Pattern its heatmap (#157); until its chart arrives, W8 (#158) reads "Chart coming soon".
 import { CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { DivergenceFiguresView } from "@/components/divergence-chart";
+import { PatternFiguresView } from "@/components/pattern-chart";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -58,6 +59,14 @@ export function WatchedRelationshipCard({
           region={region}
           chartRegion={WORLDWIDE.has(relationship.number) ? null : region}
           period={period}
+        />
+      ) : relationship.kind === "pattern" && hasData ? (
+        <PatternFiguresView
+          relationship={relationship.number}
+          question={relationship.question}
+          region={region}
+          period={period}
+          rowCount={relationship.indicators.length}
         />
       ) : (
         <div className="mt-auto flex items-center justify-center rounded-md text-center" style={{ height: CHART_HEIGHT }}>

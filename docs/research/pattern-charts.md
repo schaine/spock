@@ -6,8 +6,12 @@ the Signals dashboard: W2, W6 and W7. Every screenshot draws Spock's real
 figures, read on 2026-12-15, with the design system's colours. They are a
 throwaway prototype, not the finished chart.
 
-**Status:** waiting for the Owner's answer on issue #157. Nothing is drawn in
-the app until then.
+**Status:** approved by the Owner on 2026-12-15: all three recommendations
+(the heatmap, each row at its own frequency, five shades). The form is now the
+"Pattern chart" of `design-system/data-visualisation.md`.
+
+The mock-up's card titles were placeholders; the cards keep their own
+questions from the Watched relationships.
 
 ## 1. The message
 
