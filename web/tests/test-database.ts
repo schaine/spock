@@ -93,6 +93,8 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - France's number of unemployed people, monthly to Oct 2026 (W5).
  * - Youth unemployment in the United States, monthly to Oct 2026 (YOUTH_UNEMPLOYMENT_US).
  * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
+ * - Lending standards and household arrears in the United States, quarterly, and household arrears in the EU,
+ *   yearly (W7's Pattern chart).
  */
 /** A path from January 2014 that grows by `step` each period. */
 function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
@@ -203,6 +205,17 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     code: "RevenueFromContractWithCustomerExcludingAssessedTax",
     options: { cik: "1769628" },
     values: endingOn(flatValues("2024-01-01", "2026-07-01", 3, 1_000), 3_000),
+  },
+  // W7 in the United States (issue #157): lending standards flat at 5% from 2000, then 40% in Q3 2026, outside
+  // their Usual range the tighter way; household arrears flat, on the usual side.
+  { code: "DRTSCILM", options: {}, values: endingOn(flatValues("2000-01-01", "2026-07-01", 3, 5), 40) },
+  { code: "DRCCLACBS", options: {}, values: flatValues("2000-01-01", "2026-07-01", 3, 3) },
+  // Household arrears in the EU, yearly to 2025: each cell spans a whole year (issue #157). France has none,
+  // so its Data dashboard card says No data for FR.
+  {
+    code: "ilc_mdes08",
+    options: { geo: "EU27_2020", unit: "PC", hhcomp: "TOTAL", rskpovth: "TOTAL" },
+    values: flatValues("2005-01-01", "2025-01-01", 12, 9),
   },
   { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
   {
@@ -315,6 +328,17 @@ const OPENINGS: {
 
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
 const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
+
+/**
+ * Unusual values of W7's Indicators in the United States, the worrying way, which its Pattern chart counts
+ * (issue #157): lending standards tighter since Q3 2026, still open; household arrears up from Q2 2020 to Q1 2021,
+ * ended; and up again from Q1 2026, but no longer met after a Revision, so not counted (ADR 0007).
+ */
+const W7_UNUSUAL_VALUES: { indicator: number; opened: string; ended: string | null; noLongerMetOn?: string }[] = [
+  { indicator: 17, opened: "2026-07-01", ended: null },
+  { indicator: 19, opened: "2020-04-01", ended: "2021-01-01" },
+  { indicator: 19, opened: "2026-01-01", ended: null, noLongerMetOn: "2026-12-05" },
+];
 
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
 export default async function loadTestDatabase(): Promise<() => Promise<void>> {
@@ -438,6 +462,17 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       indicator_number: OPEN_UNUSUAL_VALUE.indicator,
       watched_relationship_number: null,
     })}`;
+    await sql`insert into public.openings ${sql(
+      W7_UNUSUAL_VALUES.map(({ indicator, opened, ended, noLongerMetOn }) => ({
+        ...opening("unusual_value", "US", opened, ended),
+        ...(noLongerMetOn && {
+          no_longer_met_on: noLongerMetOn,
+          no_longer_met_mark: "No longer met after the Revision of 5 December 2026",
+        }),
+        indicator_number: indicator,
+        watched_relationship_number: null,
+      })),
+    )}`;
   } finally {
     await sql.end();
   }

@@ -6,8 +6,8 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 
 1. **Time series by default.** Every Indicator is a line over time. Bars and other forms come later.
 2. **Historical episodes are always shaded** when the series reaches back far enough: Internet wave 1995–2005, Global financial crisis 2008–2010, Covid shock 2020–2021. Fill `--color-episode` (chip grey at 55%), no border, drawn under the lines and gridlines, labelled just above the plot in `label-2`, `muted-foreground`, so a peak never runs into the name.
-3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** (below); how a Pattern is drawn is decided by its own ticket's brainstorm (#157).
-4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens.
+3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** and a Pattern as a **Pattern chart** (both below).
+4. **Unusual values, Divergences and Patterns are a banner above the chart**, never a mark on it. The chart does not change when one opens. One exception, approved by the Owner on 2026-12-19: the **Pattern chart** counts how many of its Indicators point the worrying way (each with an Unusual value open that way) and marks when each one did, since that count is the question its card asks; it still never marks the Pattern itself.
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
 6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
@@ -30,7 +30,7 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 | --- | --- | --- | --- |
 | One Indicator, one to three Regions, over time | Change over time | Line, area, heatmap | **Line** (rule 1) |
 | Two Indicators, one Region, over time (a Divergence) | Deviation | Two lines with the gap shaded, one line for the gap, 12-month changes, connected scatter | **Divergence chart** (below; Owner, 2026-12-12). The other three were dropped in the brainstorm of #156 (`docs/research/divergence-charts.md`). |
-| More than two Indicators, one Region, over time (a Pattern) | Correlation | Heatmap, small multiples, overlaid 12-month changes | Decided by the brainstorm of #157 |
+| More than two Indicators, one Region, over time (a Pattern) | Change over time | Heatmap, small multiples, overlaid 12-month changes, a line of the Breadth | **Pattern chart** (below): a count line over one strip per Indicator (Owner, 2026-12-19). A heatmap, first approved on 2026-12-15, was dropped once built: its grey shades were hard to tell apart and it left the counting to the reader. The other forms were dropped in the brainstorm of #157 (`docs/research/pattern-charts.md`). |
 | One Indicator, three Regions, compared year by year | Magnitude | Grouped bars, lollipop | **Grouped bars** (Chart card) |
 | One Indicator, three Regions, two dates ("2019 against now") | Change over time | Slope chart, grouped bars | Grouped bars until a slope chart is approved |
 | Latest values ranked across Regions | Ranking | Bars, lollipop | Bars, when ranking is added |
@@ -59,6 +59,22 @@ How a Divergence card draws its two Indicators (approved by the Owner on 2026-12
 - **Unchanged by the status:** no Measure switch, and the chart is the same whether or not a Detection banner shows (rule 4).
 - **Worldwide figures** (W9) draw the same chart whatever the Region, and the card carries a "Worldwide" chip. Several companies' figures are added up only on the periods where every one has published, so the line never jumps when a company starts reporting.
 - **No data:** when the Region lacks one of the two lines, the chart's place keeps its height and says "No data for FR".
+
+## Pattern chart
+
+How a Pattern card draws its Indicators (approved by the Owner on 2026-12-19, after the brainstorm of #157 and a second round of mock-ups, `docs/research/pattern-charts.md`). It answers "Are several of these Indicators pointing the worrying way at the same time, and since when?": the count answers it at a glance, the strips say which Indicators make it.
+
+- **"Pointing the worrying way" is the checks' own rule** (ADR 0007): an Indicator points the worrying way while it has an Unusual value open in the Pattern's worrying direction, from the release that opened it to the one that ended it; one no longer met does not count. So the count reaches the line exactly when the checks open the Pattern, and the chart never disagrees with the banner.
+- **On top, the count**, under the label "How many point the worrying way · of 5" in `label-2` (600 `black`, then `muted-foreground`). A step line, `black` 1.75 px, month by month, over a `chip` fill; the y-axis numbers each whole count, with `hairline` gridlines dashed 3/4. The count needed is a `black` line, 1.5 px, dashed 4/3, named at its left end in `label-2` `muted-foreground`, away from today's count on the right: "Pattern needs 3", and on a card 480 px wide or more, "Pattern needs 3, AI-exposed occupations among them" for a Pattern with a required Indicator (W2).
+- **Under it, one strip per Indicator**, 10 px high, in the Pattern's order, its required Indicator first (W2's AI-exposed occupations). Each row's name sits above its strip in `label-2` 600 `black`, followed by its worrying way: "Saving rate · up", "Lending standards · tighter", "Hyperscaler spending (worldwide) · up". The same layout on every screen, so a phone keeps the full width for time.
+- **Two states and one gap, no shades.** `--color-series-worrying` (`tertiary-ink`, 5.1:1 on paper) while the Indicator points the worrying way; `chip` while the Indicator is judged and not pointing that way; hatched in `hairline` while there is too little history to judge (under 5 years, or fewer than 20 past values). A period with no release is left empty, and a row the Region lacks says "No data for FR". Each row keeps its own frequency: a yearly release spans the whole year.
+- **Colour:** the one place a chart fills with the darker cyan more than once; bright `tertiary` is too faint for a thin strip (Owner, 2026-12-19). The legend always names it, so colour never carries the meaning alone.
+- **Words:** the chart says "pointing the worrying way", the Pattern's own words, never "Unusual value": the Signals dashboard never names Unusual values (ADR 0009), which show on the Data dashboard.
+- **Legend under the chart**, in `label-2` `muted-foreground`: a swatch and "Pointing the worrying way", "Not pointing that way", "Too little history to judge".
+- **Historical episodes** shaded behind the count and the strips, and named above them.
+- **The tooltip** follows the count month by month: the month, "Pointing the worrying way 2 of 5", then every row with its latest release up to that month, its figure as the checks judge it and its own period ("Lending standards Pointing, 40.0% · Q3 2026", "Household arrears +0.3 points over a year · 2025", "Too little history · 2025"), or "—". A screen-reader list gives the count now and each row's latest release in words ("Lending standards, worrying tighter: Q3 2026, pointing the worrying way.").
+- **Unchanged by the status:** no Measure switch, and the chart is the same whether or not a Detection banner shows.
+- **SVG**, like the other charts.
 
 ## Motion and interaction
 
@@ -111,7 +127,7 @@ Motion confirms what the user did and helps the eye follow the data. It never pe
 
 ## Series: monochrome, one highlight
 
-Charts are black, grey and silver, like the reference dashboard. Cyan appears once at most per chart, to put one value forward.
+Charts are black, grey and silver, like the reference dashboard. Cyan appears once at most per chart, to put one value forward; the Pattern chart is the one exception (Pattern chart, above).
 
 | Use | Token | Lines | Bars |
 | --- | --- | --- | --- |
@@ -124,6 +140,7 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 - The highlight is always labelled in text next to it ("Peak · Apr 2020", "Max · 2024"): cyan alone is 1.5:1 on paper and cannot carry the meaning.
 - Choose what to highlight by a stated rule: the maximum, the latest value, or the period of an open Unusual value. One per chart.
 - Regions differ by lightness and dash, so they survive greyscale print and colour-blind viewing. Region tags (chips with a sample of their line, or a swatch above bars) double as the legend.
+- The Pattern chart's strips use `--color-series-worrying` (Pattern chart, above).
 - Heatmaps and ranked fills use the five-step ramp `--color-heat-1` (chip) to `--color-heat-5` (dark-grey); outline the current cell 1.5 px `black`.
 
 ## Axes and grid

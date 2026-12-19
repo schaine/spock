@@ -58,6 +58,9 @@ export function tokens() {
     black: token("--color-black"),
     episode: token("--color-episode"),
     gapWash: token("--color-gap-wash"),
+    chip: token("--color-chip"),
+    // The Pattern chart's strips while an Unusual value is open the worrying way.
+    worrying: token("--color-series-worrying"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
     // label-1 and label-2, in pixels, for the text the chart draws itself.
