@@ -329,6 +329,17 @@ const OPENINGS: {
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
 const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
 
+/**
+ * Unusual values of W7's Indicators in the United States, the worrying way, which its Pattern chart counts
+ * (issue #157): lending standards tighter since Q3 2026, still open; household arrears up from Q2 2020 to Q1 2021,
+ * ended; and up again from Q1 2026, but no longer met after a Revision, so not counted (ADR 0007).
+ */
+const W7_UNUSUAL_VALUES: { indicator: number; opened: string; ended: string | null; noLongerMetOn?: string }[] = [
+  { indicator: 17, opened: "2026-07-01", ended: null },
+  { indicator: 19, opened: "2020-04-01", ended: "2021-01-01" },
+  { indicator: 19, opened: "2026-01-01", ended: null, noLongerMetOn: "2026-12-05" },
+];
+
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
 export default async function loadTestDatabase(): Promise<() => Promise<void>> {
   let restoreStatuses: { id: number; status: string }[] = [];
@@ -451,6 +462,17 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       indicator_number: OPEN_UNUSUAL_VALUE.indicator,
       watched_relationship_number: null,
     })}`;
+    await sql`insert into public.openings ${sql(
+      W7_UNUSUAL_VALUES.map(({ indicator, opened, ended, noLongerMetOn }) => ({
+        ...opening("unusual_value", "US", opened, ended),
+        ...(noLongerMetOn && {
+          no_longer_met_on: noLongerMetOn,
+          no_longer_met_mark: "No longer met after the Revision of 5 December 2026",
+        }),
+        indicator_number: indicator,
+        watched_relationship_number: null,
+      })),
+    )}`;
   } finally {
     await sql.end();
   }

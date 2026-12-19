@@ -1,32 +1,21 @@
-// What a Pattern card of the Signals dashboard draws (issue #157): a heatmap, one row per Indicator, each
-// release shaded by where its figure sits in the Indicator's own history, seen from the worrying side, darkest
-// outside its Usual range the worrying way (Owner, 2026-12-15; docs/research/pattern-charts.md).
-// Each release is judged as the nightly checks judge it (ADR 0007; supabase/functions/_shared/checks.ts): on its
-// level or its change over a year, against the releases before it only, with 5 years and 20 past values needed.
-// Read as any Visitor (ADR 0002).
+// What a Pattern card of the Signals dashboard draws (issue #157): how many of its Indicators point the worrying
+// way at once, month by month, against the count the Pattern needs; and under it one strip per Indicator, marked
+// while it has an Unusual value open the worrying way (Owner, 2026-12-19; docs/research/pattern-charts.md).
+// "Pointing the worrying way" is the checks' own rule (ADR 0007; supabase/functions/_shared/checks.ts,
+// runPatternChecks): the Unusual values recorded in `openings`, so the count and the Pattern banner always agree.
+// Each release's figure is judged as the checks judge it, for the tooltip and to tell where there is too little
+// history to judge. Read as any Visitor (ADR 0002).
 import { type Frequency, formatNumber, formatPeriod, formatValue } from "@/lib/format";
 import { loadValues, type Period, periodStart, type Region, YEARS_IN } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
-/** The checks' rules (ADR 0007): the Usual range leaves out the top and bottom 5%; 5 years and 20 past values first. */
-const USUAL_SHARE = 0.95;
+/** The checks' rules (ADR 0007): a release is judged once there are 5 years and 20 past values before it. */
 const MINIMUM_YEARS = 5;
 const MINIMUM_PAST_VALUES = 20;
 
-/**
- * Where a release sits, from the worrying side, on the `heat-1…5` ramp (Owner, 2026-12-15): 0 on the usual
- * side, 1 in the worrying half of its history, 2 the worrying quarter, 3 the worrying 10%, 4 outside its Usual
- * range the worrying way. Null: too little history to judge.
- */
-export type Shade = 0 | 1 | 2 | 3 | 4;
-
-export const SHADE_WORDS: Record<Shade, string> = {
-  0: "on the usual side",
-  1: "in the worrying half of its history",
-  2: "in the worrying quarter of its history",
-  3: "in the worrying 10% of its history",
-  4: "outside its Usual range, the worrying way",
-};
+// The Signals dashboard never names Unusual values (ADR 0009): a row says it points the worrying way, as a Pattern does.
+export const POINTING = "pointing the worrying way";
+export const NOT_POINTING = "not pointing the worrying way";
 export const TOO_LITTLE_HISTORY = "too little history to judge";
 
 /** The frequency a row is drawn at: faster Series are averaged by month, as the checks judge them. */
@@ -36,7 +25,8 @@ export interface PatternCell {
   /** The release's period, and the day after it ends: a yearly cell spans the whole year. */
   start: Date;
   end: Date;
-  shade: Shade | null;
+  /** False while there is too little history to judge it. */
+  judged: boolean;
   /** The figure judged, as a Visitor reads it: "+2.1 points over a year", "40.0%". */
   figureWords: string;
 }
@@ -48,9 +38,24 @@ export interface PatternRow {
   worrying: string;
   /** Worldwide figures, the same in every Region (ADR 0007). */
   worldwide: boolean;
+  /** Must point the worrying way for the Pattern to open, outside its count: W2's AI-exposed occupations. */
+  required: boolean;
   frequency: RowFrequency;
   /** Its releases in the period, in time order; null when the Region has none for this Indicator. */
   cells: PatternCell[] | null;
+  /** While it had an Unusual value open the worrying way, within the period: from the release that opened it to the one that ended it. */
+  pointing: Span[];
+}
+
+export interface Span {
+  start: Date;
+  end: Date;
+}
+
+/** How many of the Pattern's Indicators point the worrying way, from one month on. */
+export interface CountStep {
+  start: Date;
+  pointing: number;
 }
 
 export interface PatternFigures {
@@ -58,6 +63,10 @@ export interface PatternFigures {
   end: Date;
   /** The Pattern's Indicators in order, its required one first (W2's AI-exposed occupations). */
   rows: PatternRow[];
+  /** Month by month over the period, how many of them point the worrying way. */
+  count: CountStep[];
+  /** How many must point the worrying way at once for the Pattern to open, its required one included. */
+  needed: number;
 }
 
 /** Short names, so a row's name and worrying way hold on one line on a phone. Full names stay in "Linked to". */
@@ -137,12 +146,11 @@ function figureWords(figure: number, judged: JudgedOn, series: SeriesRow): strin
   }
 }
 
-/** Each release, judged against the releases before it, as the checks do; and its shade from the worrying side. */
+/** Each release, with its figure as the checks judge it, and whether there was history enough to judge it then. */
 function judgedCells(
   values: { date: Date; value: number }[],
   series: SeriesRow,
   judgedOnLevel: boolean,
-  worryingUp: boolean,
   majorBreaks: Date[],
 ): PatternCell[] {
   const frequency = rowFrequency(series.frequency);
@@ -171,26 +179,12 @@ function judgedCells(
     cells.push({
       start: date,
       end: addMonths(date, MONTHS_IN[frequency]),
-      shade: enoughHistory ? shadeOf(figure, past, worryingUp) : null,
+      judged: Boolean(enoughHistory),
       figureWords: figureWords(figure, judged, series),
     });
     past.push(figure);
   }
   return cells;
-}
-
-/**
- * The Usual range of a history is [x(n+1-k), x(k)] in the sorted history, with k = ceil(95% of n), as the checks
- * compute it; within it, the share of the past on the usual side of the figure sets the shade.
- */
-function shadeOf(figure: number, past: number[], worryingUp: boolean): Shade {
-  const sorted = [...past].sort((a, b) => a - b);
-  const k = Math.ceil(USUAL_SHARE * sorted.length);
-  const low = sorted[sorted.length - k];
-  const high = sorted[k - 1];
-  if (worryingUp ? figure > high : figure < low) return 4;
-  const usualSide = past.filter((x) => (worryingUp ? x < figure : x > figure)).length / past.length;
-  return usualSide >= 0.9 ? 3 : usualSide >= 0.75 ? 2 : usualSide >= 0.5 ? 1 : 0;
 }
 
 const rowFrequency = (frequency: Frequency): RowFrequency =>
@@ -207,53 +201,120 @@ async function majorBreaksOf(seriesId: number): Promise<Date[]> {
   return rows.data.map((b) => new Date(`${b.period}T00:00:00Z`));
 }
 
-async function rowOf(member: MemberRow, series: SeriesRow | undefined): Promise<PatternRow> {
+interface OpeningRow {
+  indicator_number: number;
+  region_code: Region | null;
+  direction: "up" | "down";
+  opened_period: string;
+  ended_period: string | null;
+}
+
+const dateOf = (period: string) => new Date(`${period}T00:00:00Z`);
+
+/** While an Indicator had an Unusual value open the worrying way, in the Series the checks judge for it. */
+function spansOf(member: MemberRow, series: SeriesRow, openings: OpeningRow[], stillOpen: Date): Span[] {
+  return openings
+    .filter(
+      (o) =>
+        o.indicator_number === member.indicator_number &&
+        o.region_code === series.region_code &&
+        o.direction === member.worrying_direction,
+    )
+    .map((o) => ({ start: dateOf(o.opened_period), end: o.ended_period ? dateOf(o.ended_period) : stillOpen }))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+async function rowOf(
+  member: MemberRow,
+  series: SeriesRow | undefined,
+  openings: OpeningRow[],
+  stillOpen: Date,
+): Promise<PatternRow> {
   const row = {
     indicator: member.indicator_number,
     name: SHORT_NAMES[member.indicator_number] ?? member.indicators.name,
     worrying: member.worrying_words ?? member.worrying_direction,
     worldwide: series?.region_code === null,
+    required: member.required,
     frequency: series ? rowFrequency(series.frequency) : ("monthly" as const),
   };
-  if (!series) return { ...row, cells: null };
+  if (!series) return { ...row, cells: null, pointing: [] };
   const [raw, majorBreaks] = await Promise.all([loadValues(series.id, SINCE_ALWAYS), majorBreaksOf(series.id)]);
   const values = row.frequency === "monthly" && series.frequency !== "monthly" ? byMonth(raw) : raw;
-  if (values.length === 0) return { ...row, cells: null };
+  if (values.length === 0) return { ...row, cells: null, pointing: [] };
   const cells = judgedCells(
     values,
     series,
     member.indicators.judged_on === "level",
-    member.worrying_direction === "up",
     majorBreaks.map((b) => periodStartOf(b, row.frequency)),
   );
-  return { ...row, cells };
+  return { ...row, cells, pointing: spansOf(member, series, openings, stillOpen) };
+}
+
+/** Whether a span covers a month, as the checks count it: open from the release that opened it until the one that ended it. */
+const covers = (span: Span, month: Date) => span.start <= month && month < span.end;
+
+/** Month by month from the start, how many rows point the worrying way; one step each time the count changes. */
+function countOver(rows: PatternRow[], start: Date, end: Date): CountStep[] {
+  const steps: CountStep[] = [];
+  for (let month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)); month < end; month = addMonths(month, 1)) {
+    const pointing = rows.filter((r) => r.pointing.some((s) => covers(s, month))).length;
+    if (steps.at(-1)?.pointing !== pointing) steps.push({ start: month, pointing });
+  }
+  return steps;
 }
 
 /** The Pattern chart of a Watched relationship in a Region, over a period; null when it is not a Pattern. */
 export async function loadPatternFigures(relationship: number, region: Region, period: Period): Promise<PatternFigures | null> {
   const db = visitorDatabase();
-  const members = await db
-    .from("watched_relationship_indicators")
-    .select("indicator_number, position, worrying_direction, worrying_words, required, indicators(name, judged_on)")
-    .eq("watched_relationship_number", relationship)
-    .not("worrying_direction", "is", null)
-    .overrideTypes<MemberRow[], { merge: false }>();
+  const [members, pattern] = await Promise.all([
+    db
+      .from("watched_relationship_indicators")
+      .select("indicator_number, position, worrying_direction, worrying_words, required, indicators(name, judged_on)")
+      .eq("watched_relationship_number", relationship)
+      .not("worrying_direction", "is", null)
+      .overrideTypes<MemberRow[], { merge: false }>(),
+    db
+      .from("watched_relationships")
+      .select("pattern_count")
+      .eq("number", relationship)
+      .maybeSingle()
+      .overrideTypes<{ pattern_count: number | null }, { merge: false }>(),
+  ]);
   if (members.error) throw members.error;
-  if (members.data.length === 0) return null;
+  if (pattern.error) throw pattern.error;
+  if (members.data.length === 0 || !pattern.data?.pattern_count) return null;
   const ordered = [...members.data].sort((a, b) => Number(b.required) - Number(a.required) || a.position - b.position);
-  // The Series the checks judge for each Indicator: in the Region, or worldwide.
-  const series = await db
-    .from("series")
-    .select("id, indicator_number, region_code, unit, decimals, frequency")
-    .eq("judged", true)
-    .eq("status", "active")
-    .in("indicator_number", ordered.map((m) => m.indicator_number))
-    .or(`region_code.eq.${region},region_code.is.null`)
-    .overrideTypes<SeriesRow[], { merge: false }>();
+  const numbers = ordered.map((m) => m.indicator_number);
+  const [series, openings] = await Promise.all([
+    // The Series the checks judge for each Indicator: in the Region, or worldwide.
+    db
+      .from("series")
+      .select("id, indicator_number, region_code, unit, decimals, frequency")
+      .eq("judged", true)
+      .eq("status", "active")
+      .in("indicator_number", numbers)
+      .or(`region_code.eq.${region},region_code.is.null`)
+      .overrideTypes<SeriesRow[], { merge: false }>(),
+    // Its Unusual values, those no longer met left out, as the checks count a Pattern (ADR 0007).
+    db
+      .from("openings")
+      .select("indicator_number, region_code, direction, opened_period, ended_period")
+      .eq("kind", "unusual_value")
+      .is("no_longer_met_on", null)
+      .in("indicator_number", numbers)
+      .or(`region_code.eq.${region},region_code.is.null`)
+      .overrideTypes<OpeningRow[], { merge: false }>(),
+  ]);
   if (series.error) throw series.error;
-  const rows = await Promise.all(ordered.map((m) => rowOf(m, series.data.find((s) => s.indicator_number === m.indicator_number))));
+  if (openings.error) throw openings.error;
 
   const today = new Date();
+  // One still open runs past today, so it covers the current month; the chart clips it to the period.
+  const stillOpen = addMonths(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), 1);
+  const rows = await Promise.all(
+    ordered.map((m) => rowOf(m, series.data.find((s) => s.indicator_number === m.indicator_number), openings.data, stillOpen)),
+  );
   const firsts = rows.flatMap((r) => (r.cells?.[0] ? [r.cells[0].start.getTime()] : []));
   // MAX reaches back to the oldest row, since each row is judged on its own: rows need not share dates.
   const start =
@@ -263,13 +324,27 @@ export async function loadPatternFigures(relationship: number, region: Region, p
   return {
     start,
     end: today,
-    rows: rows.map((r) => ({ ...r, cells: r.cells && r.cells.filter((c) => c.end > start) })),
+    rows: rows.map((r) => ({
+      ...r,
+      cells: r.cells && r.cells.filter((c) => c.end > start),
+      pointing: r.pointing.filter((s) => s.end > start),
+    })),
+    count: countOver(rows, start, today),
+    needed: pattern.data.pattern_count + ordered.filter((m) => m.required).length,
   };
 }
 
-/** A row's latest release in words, for the chart's description: "Q3 2026, outside its Usual range, the worrying way". */
+/** A row on a date: pointing the worrying way (an Unusual value open that way), not pointing that way, or too little history to judge. */
+export function rowWordsAt(row: PatternRow, date: Date): string {
+  const cell = row.cells?.filter((c) => c.start <= date).at(-1);
+  if (row.pointing.some((s) => covers(s, date))) return POINTING;
+  if (!cell) return "";
+  return cell.judged ? NOT_POINTING : TOO_LITTLE_HISTORY;
+}
+
+/** A row's latest release in words, for the chart's description: "Q3 2026, pointing the worrying way". */
 export function latestWords(row: PatternRow): string {
   const latest = row.cells?.at(-1);
   if (!latest) return "";
-  return `${formatPeriod(latest.start, row.frequency)}, ${latest.shade === null ? TOO_LITTLE_HISTORY : SHADE_WORDS[latest.shade]}`;
+  return `${formatPeriod(latest.start, row.frequency)}, ${rowWordsAt(row, latest.start)}`;
 }

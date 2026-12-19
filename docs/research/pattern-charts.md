@@ -6,9 +6,11 @@ the Signals dashboard: W2, W6 and W7. Every screenshot draws Spock's real
 figures, read on 2026-12-15, with the design system's colours. They are a
 throwaway prototype, not the finished chart.
 
-**Status:** approved by the Owner on 2026-12-15: all three recommendations
-(the heatmap, each row at its own frequency, five shades). The form is now the
-"Pattern chart" of `design-system/data-visualisation.md`.
+**Status:** first approved by the Owner on 2026-12-15 (the heatmap, each row
+at its own frequency, five shades), then replaced on 2026-12-19 by a count
+line over one strip per Indicator, after the Owner saw the heatmap built
+(section 8). The form is now the "Pattern chart" of
+`design-system/data-visualisation.md`.
 
 The mock-up's card titles were placeholders; the cards keep their own
 questions from the Watched relationships.
@@ -135,3 +137,55 @@ flips from row to row.
 3. Five shades, which show the build-up before an Indicator leaves its Usual
    range (recommended), or two (inside or outside the Usual range in the
    worrying way), which are calmer and match exactly what the check counts?
+
+## 8. Second round: the heatmap, once built
+
+The Owner's two remarks on 2026-12-19, on the heatmap as built:
+
+1. Five greys are past the limit of the design system's monochrome colours:
+   the middle shades are hard to tell apart, and the lightest is close to the
+   card.
+2. The heatmap does not help find a Pattern. To see "several at once", a
+   Visitor has to scan a column and count dark cells across up to six rows.
+   Monthly rows read as barcodes. Rows of different frequencies do not line
+   up. Nothing counts for the Visitor.
+
+Both remarks hold. Two forms were then mocked up from the same real figures,
+side by side:
+
+- **1, count line + strips.** On top, how many Indicators point the worrying
+  way, month by month, against the count the Pattern needs. Under it, one
+  strip per Indicator with two states: an Unusual value open the worrying way
+  (one colour), or not. "Pointing the worrying way" is exactly the rule the
+  checks use to open a Pattern (ADR 0007), so the count crosses the line when
+  the Pattern opened: W7 United States from October 2008 to mid-2009; W6 in
+  every Region around Covid, as recorded in the database.
+- **2, simplified heatmap.** Three greys: usual, the worrying 10% of its
+  history, outside its Usual range. Clearer, but it still leaves the counting
+  to the reader.
+
+![Side by side, 30 years](pattern-charts/R2-30y.png)
+![Side by side, United States, 10 years](pattern-charts/R2-US.png)
+![Side by side, phone](pattern-charts/R2-phone.png)
+
+**Decision (Owner, 2026-12-19): the count line with strips.** It changes two
+design-system rules, recorded in `design-system/data-visualisation.md`:
+
+- the Pattern chart fills with the darker cyan (`tertiary-ink`, through the
+  `series-worrying` token) more than once, since bright cyan is too faint for
+  a thin strip;
+- rule 4 allows it to count its Indicators and mark when each pointed the
+  worrying way, since that count is the question its card asks. It still
+  never marks the Pattern itself.
+
+Once built, one more constraint showed: the Signals dashboard never names
+Unusual values (ADR 0009). The chart counts the same thing, but says it in
+the Pattern's own words: "Pointing the worrying way", not "Unusual value
+open". The mock-ups above still carry the old legend.
+
+As built, with real figures:
+
+![W7, United States, 30 years](pattern-charts/built2-desktop-us-w7-30y.png)
+![W6, EU, 30 years](pattern-charts/built2-desktop-eu-w6-30y.png)
+![W2, United States, 10 years](pattern-charts/built2-desktop-us-w2.png)
+![W6, France, 30 years, phone](pattern-charts/built2-phone-fr-w6-30y.png)

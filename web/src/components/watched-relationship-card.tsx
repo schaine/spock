@@ -1,7 +1,7 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
 // its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
 // Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156), a
-// Pattern its heatmap (#157); until its chart arrives, W8 (#158) reads "Chart coming soon".
+// Pattern its count of Indicators pointing the worrying way (#157); until its chart arrives, W8 (#158) reads "Chart coming soon".
 import { CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
