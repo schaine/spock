@@ -33,7 +33,7 @@ test("Expand opens a Watched relationship's page with the dashboard's Region and
   await expect(checked(page, "Region")).toHaveText("FR");
   await expect(checked(page, "Period")).toHaveText("30Y");
   await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
-  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, Dec 1996 to Dec 2026/ })).toBeVisible();
+  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, 1996 to 2026/ })).toBeVisible();
 
   // The chart, the status and the address follow the choices.
   await page.getByRole("radio", { name: "US" }).click();
@@ -53,7 +53,7 @@ test("a shared address opens the same Region, period, status and chart; its link
   await expect(checked(page, "Region")).toHaveText("FR");
   await expect(checked(page, "Period")).toHaveText("30Y");
   await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
-  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, Dec 1996 to Dec 2026/ })).toBeVisible();
+  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, 1996 to 2026/ })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Signals" })).toHaveAttribute("aria-current", "page");
 
   await breadcrumb(page).getByRole("link", { name: "Signals" }).click();
@@ -69,7 +69,7 @@ test("every card with a chart has an Expand button; W8 has none until its chart 
 
 test("a Pattern opens with the keyboard, its status in words and its chart larger than on its card", async ({ page }) => {
   await open(page);
-  const chart = card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, US, Dec 2016 to Dec 2026/ });
+  const chart = card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, US, Q4 2016 to Q4 2026/ });
   await expect(chart).toBeVisible();
   let onCard = 0;
   await expect.poll(async () => (onCard = await heightOf(chart))).toBeGreaterThan(0);

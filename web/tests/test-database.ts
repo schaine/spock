@@ -95,6 +95,7 @@ const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-0
  * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
  * - Lending standards and household arrears in the United States, quarterly, and household arrears in the EU,
  *   yearly (W7's Pattern chart).
+ * - Software developers, yearly, and the saving rate, monthly, in the United States (W2's and W6's Pattern charts).
  */
 /** A path from January 2014 that grows by `step` each period. */
 function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
@@ -217,6 +218,9 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
     options: { geo: "EU27_2020", unit: "PC", hhcomp: "TOTAL", rskpovth: "TOTAL" },
     values: flatValues("2005-01-01", "2025-01-01", 12, 9),
   },
+  // W2 and W6 in the United States (issue #185): software developers, yearly to 2025, and the saving rate, monthly.
+  { code: "OEWS", options: { soc: "15-1252" }, values: flatValues("2012-01-01", "2025-01-01", 12, 1_600_000) },
+  { code: "PSAVERT", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 4.5) },
   { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
   {
     code: "jvs_q_r21",
@@ -330,14 +334,34 @@ const OPENINGS: {
 const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
 
 /**
- * Unusual values of W7's Indicators in the United States, the worrying way, which its Pattern chart counts
- * (issue #157): lending standards tighter since Q3 2026, still open; household arrears up from Q2 2020 to Q1 2021,
- * ended; and up again from Q1 2026, but no longer met after a Revision, so not counted (ADR 0007).
+ * Unusual values in the direction their Pattern watches, which its chart counts (issues #157 and #185).
+ * - W7 in the United States: lending standards tighter since Q3 2026, still open; household arrears up from Q2 2020
+ *   to Q1 2021, ended; and up again from Q1 2026, but no longer met after a Revision, so not counted (ADR 0007).
+ * - W2 in the United States, which needs 3 with AI-exposed occupations among them: 3 with them in Q3 and Q4 2024,
+ *   then 3 without them from Q1 to Q3 2025.
+ * - W6 in the United States, which needs 2: the saving rate in January 2019 and consumption in February 2019 take
+ *   turns; both are open since Aug 2026, when its Pattern opened.
  */
-const W7_UNUSUAL_VALUES: { indicator: number; opened: string; ended: string | null; noLongerMetOn?: string }[] = [
-  { indicator: 17, opened: "2026-07-01", ended: null },
-  { indicator: 19, opened: "2020-04-01", ended: "2021-01-01" },
-  { indicator: 19, opened: "2026-01-01", ended: null, noLongerMetOn: "2026-12-05" },
+const PATTERN_UNUSUAL_VALUES: {
+  indicator: number;
+  /** Null for worldwide figures. */
+  region: "US" | null;
+  direction: "up" | "down";
+  opened: string;
+  ended: string | null;
+  noLongerMetOn?: string;
+}[] = [
+  { indicator: 17, region: "US", direction: "up", opened: "2026-07-01", ended: null },
+  { indicator: 19, region: "US", direction: "up", opened: "2020-04-01", ended: "2021-01-01" },
+  { indicator: 19, region: "US", direction: "up", opened: "2026-01-01", ended: null, noLongerMetOn: "2026-12-05" },
+  { indicator: 5, region: "US", direction: "down", opened: "2024-01-01", ended: "2025-01-01" },
+  { indicator: 20, region: null, direction: "up", opened: "2024-07-01", ended: "2025-10-01" },
+  { indicator: 22, region: "US", direction: "up", opened: "2024-07-01", ended: "2025-10-01" },
+  { indicator: 25, region: null, direction: "up", opened: "2025-01-01", ended: "2025-10-01" },
+  { indicator: 13, region: "US", direction: "up", opened: "2019-01-01", ended: "2019-02-01" },
+  { indicator: 12, region: "US", direction: "down", opened: "2019-02-01", ended: "2019-03-01" },
+  { indicator: 13, region: "US", direction: "up", opened: "2026-08-01", ended: null },
+  { indicator: 12, region: "US", direction: "down", opened: "2026-08-01", ended: null },
 ];
 
 /** Loads the test database, and returns what puts it back as the Publisher tests expect it. */
@@ -431,7 +455,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         checked_at: CHECKS_RAN_AT,
       },
     ])}`;
-    const opening = (kind: string, region: string, opened: string, ended: string | null) => ({
+    const opening = (kind: string, region: string | null, opened: string, ended: string | null) => ({
       kind,
       region_code: region,
       // A Pattern has no direction or Usual range of its own: each of its Indicators has its own (#126).
@@ -463,8 +487,9 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       watched_relationship_number: null,
     })}`;
     await sql`insert into public.openings ${sql(
-      W7_UNUSUAL_VALUES.map(({ indicator, opened, ended, noLongerMetOn }) => ({
-        ...opening("unusual_value", "US", opened, ended),
+      PATTERN_UNUSUAL_VALUES.map(({ indicator, region, direction, opened, ended, noLongerMetOn }) => ({
+        ...opening("unusual_value", region, opened, ended),
+        direction,
         ...(noLongerMetOn && {
           no_longer_met_on: noLongerMetOn,
           no_longer_met_mark: "No longer met after the Revision of 5 December 2026",

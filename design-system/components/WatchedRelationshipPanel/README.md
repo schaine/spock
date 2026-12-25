@@ -6,7 +6,7 @@ The card for one Watched relationship on the Signals dashboard: its question and
 
 ## Anatomy
 
-Simplified by the Owner on 2026-12-25 (grill #182); the Expand button is built (#184), but the "i" is not, so the chips and the status are still on the card, with the Expand button on the chips' line.
+Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184) and a Pattern's bars (#185) are built, but the "i" is not, so the chips and the status are still on the card, with the Expand button on the chips' line.
 
 - **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.

@@ -47,7 +47,7 @@
   --color-series-fr:        var(--color-grey);
   --color-series-eu:        var(--color-silver);   /* bars; as a line: black dashed 5/4 */
   --color-series-highlight: var(--color-tertiary);
-  /* The Pattern chart of 2026-12-19; to be removed when the new one is built (grill #182) */
+  /* The Pattern chart's strips, on the Large view only; to be removed when the grid replaces them (grill #182) */
   --color-series-worrying:  var(--color-tertiary-ink);
 
   /* Families */

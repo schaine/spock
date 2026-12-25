@@ -62,12 +62,12 @@ How a Divergence card draws its two Indicators (approved by the Owner on 2026-12
 
 ## Pattern chart
 
-How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #182, `docs/research/pattern-charts.md`, section 9). It answers "Are several of these Indicators moving unusually at the same time, and since when?". The card on the Signals dashboard shows the bars only; the Large view shows the same bars with a grid under them that says which Indicators make each bar. Not built yet: until it is, the app draws the count line over strips of 2026-12-19.
+How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #182, `docs/research/pattern-charts.md`, section 9). It answers "Are several of these Indicators moving unusually at the same time, and since when?". The card on the Signals dashboard shows the bars only; the Large view shows the same bars with a grid under them that says which Indicators make each bar. The bars are built (#185); until the grid is, the Large view keeps the strips of 2026-12-19 under them, one per Indicator, with the grid's legend.
 
 ### What counts
 
 - **The checks' own rule** (ADR 0007): an Indicator counts while it has an Unusual value open in the direction the Pattern watches, from the release that opened it to the one that ended it; one no longer met does not count. So the chart never disagrees with the Status grid.
-- **One column per month, quarter or year:** a month for 5Y, a quarter for 10Y, a year for 30Y and Max. The bars and the grid share the same columns.
+- **One column per month, quarter or year:** a month for 5Y, a quarter for 10Y, a year for 30Y and Max. The bars and the grid share the same columns. The chart starts and ends on whole columns, so the first bar is never cut to part of its quarter or year.
 
 ### The bars (card and Large view)
 
@@ -75,7 +75,8 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 - **Height:** the highest count reached in any single month of the column, never a sum. No bar where the count is zero.
 - **Colour:** `black` when the Pattern's conditions are met in at least one month of the column: the count reaches the number needed, with the required Indicator among them (W2's AI-exposed occupations). `heat-3` grey otherwise. A bar exactly on the line is black.
 - **The number needed:** a `black` line, 1.5 px, dashed 4/3, named at its left end in `label-2` `muted-foreground`: "Pattern needs 3", and on a chart 480 px wide or more, "Pattern needs 3, AI-exposed occupations among them" for W2.
-- The y-axis numbers each whole count, from zero, with `hairline` gridlines dashed 3/4.
+- The y-axis numbers each whole count, from zero, with `hairline` gridlines dashed 3/4. On the time axis, a year's bar has its year under its middle.
+- Words on the chart have a 3 px outline in the card's colour, so the number needed stays readable over a tall black bar.
 - **A calm card has no black bar.** That is the accurate picture, not a fault.
 
 ### The grid (Large view only)
@@ -92,7 +93,7 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 
 ### Chart tooltips (pointer, tap or arrow keys)
 
-- **A bar:** its period and count, then the Indicators that count in its highest month, each with its value: "Q2 2020 · 3 of 4 show an unusual rise or fall".
+- **A bar:** its period and count, then the Indicators that count in its highest month, each with its value and that value's own period: "Q2 2020 · 3 of 4 show an unusual rise or fall", then "Saving rate +11.2 points over a year · Jun 2020". On a phone, a long value goes under the name.
 - **A cell:** the Indicator, the period, what it shows, for how many months, and its value. Black: "Saving rate · Q2 2020: unusual rise, 3 of 3 months. +11.2 points over a year". Grey: "no unusual rise" (or "no unusual fall") and its value. Hatched: "Too little history to judge", with no value.
 - **The value** is the latest in that column, as the checks judge it: a level, or a change over a year.
 - A screen-reader list gives the count now and each row's latest release in words.

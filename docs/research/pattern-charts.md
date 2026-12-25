@@ -227,3 +227,10 @@ Indicators took turns within the year.
 **Wording.** "The worrying way" was replaced by "an unusual rise or fall"
 (ADR 0007, amended). "Fits the Pattern" was dropped because a Visitor must
 first learn what a Pattern is, and "warning sign" because it is a judgement.
+
+The bars as built (#185), with real figures of 2026-12-25. The strips under them
+on the Large view stay until the grid replaces them:
+
+![W6 on the Large view, United States, 10 years, with a bar's tooltip](pattern-charts/bars-large-w6.png)
+![W6 card, France, 10 years, phone, with a bar's tooltip](pattern-charts/bars-phone-fr-w6.png)
+![W7 on the Large view, United States, 30 years, phone](pattern-charts/bars-phone-large-w7-30y.png)
