@@ -22,6 +22,8 @@ import { latestWords, loadPatternFigures, type PatternFigures, type PatternRow }
 
 /** The count on top, in pixels: its height, and the room under it before the first strip. */
 const COUNT_HEIGHT = 88;
+/** The count's height on a Large view, where the strips keep theirs. */
+const LARGE_COUNT_HEIGHT = 240;
 const COUNT_GAP = 22;
 /** One strip: its name above, then the strip; in pixels, so a row reads the same on every screen. */
 const NAME_HEIGHT = 20;
@@ -31,8 +33,8 @@ const ROW_HEIGHT = NAME_HEIGHT + STRIP_HEIGHT + ROW_GAP;
 /** Room above for the Historical episodes' names, left for the count's numbers, below for the years. */
 const MARGIN = { top: 20, bottom: 28, left: 18, right: 0 };
 
-/** How tall the chart is for this many rows. */
-const chartHeight = (rows: number) => MARGIN.top + COUNT_HEIGHT + COUNT_GAP + rows * ROW_HEIGHT - ROW_GAP + MARGIN.bottom;
+/** How tall the chart is for this many rows under a count this tall. */
+const chartHeight = (rows: number, countHeight: number) => MARGIN.top + countHeight + COUNT_GAP + rows * ROW_HEIGHT - ROW_GAP + MARGIN.bottom;
 
 /** "A, B and C". */
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -58,6 +60,7 @@ export function PatternFiguresView({
   region,
   period,
   rowCount,
+  large = false,
 }: {
   relationship: number;
   question: string;
@@ -65,6 +68,8 @@ export function PatternFiguresView({
   period: Period;
   /** How many Indicators the Pattern has, so its place keeps one height while it loads. */
   rowCount: number;
+  /** Drawn larger, on its Large view. */
+  large?: boolean;
 }) {
   const figures = useQuery({
     queryKey: ["pattern", relationship, region, period],
@@ -74,7 +79,8 @@ export function PatternFiguresView({
   useEffect(() => {
     if (figures.error) console.error(`Couldn't load W${relationship}:`, figures.error);
   }, [figures.error, relationship]);
-  const height = chartHeight(rowCount);
+  const countHeight = large ? LARGE_COUNT_HEIGHT : COUNT_HEIGHT;
+  const height = chartHeight(rowCount, countHeight);
 
   if (figures.isPending) {
     return (
@@ -97,7 +103,7 @@ export function PatternFiguresView({
   }
   return (
     <div className="mt-auto flex min-w-0 flex-col gap-3">
-      <PatternChart question={question} figures={figures.data} region={region} />
+      <PatternChart question={question} figures={figures.data} region={region} countHeight={countHeight} />
       <Legend />
     </div>
   );
@@ -143,12 +149,22 @@ interface Month {
   pointing: number;
 }
 
-function PatternChart({ question, figures, region }: { question: string; figures: PatternFigures; region: Region }) {
+function PatternChart({
+  question,
+  figures,
+  region,
+  countHeight,
+}: {
+  question: string;
+  figures: PatternFigures;
+  region: Region;
+  countHeight: number;
+}) {
   const { start, end, rows, count, needed } = figures;
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   // The hatching of "too little history" is an SVG pattern the strips point to by id: one per chart.
   const hatch = `hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const height = chartHeight(rows.length);
+  const height = chartHeight(rows.length, countHeight);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const outOf = rows.length;
 
@@ -167,8 +183,8 @@ function PatternChart({ question, figures, region }: { question: string; figures
   const definition = useMemo(() => {
     const colours = tokens();
     // y counts pixels down from the top of the plot: the count first, then the strips.
-    const countY = (pointing: number) => COUNT_HEIGHT * (1 - pointing / outOf);
-    const top = (row: number) => COUNT_HEIGHT + COUNT_GAP + row * ROW_HEIGHT;
+    const countY = (pointing: number) => countHeight * (1 - pointing / outOf);
+    const top = (row: number) => countHeight + COUNT_GAP + row * ROW_HEIGHT;
     const clip = <T extends { start: Date; end: Date }>(s: T) => ({
       ...s,
       start: s.start < start ? start : s.start,
@@ -301,7 +317,7 @@ function PatternChart({ question, figures, region }: { question: string; figures
         },
       }),
     });
-  }, [figures, rows, start, end, episodes, hatch, plotHeight, region, months, needed, outOf]);
+  }, [figures, rows, start, end, episodes, hatch, plotHeight, region, months, needed, outOf, countHeight]);
 
   const latest = count.at(-1)?.pointing ?? 0;
   const description = [

@@ -6,7 +6,7 @@ The card for one Watched relationship on the Signals dashboard: its question and
 
 ## Anatomy
 
-Simplified by the Owner on 2026-12-25 (grill #182); not built yet.
+Simplified by the Owner on 2026-12-25 (grill #182); the Expand button is built (#184), but the "i" is not, so the chips and the status are still on the card, with the Expand button on the chips' line.
 
 - **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
@@ -22,7 +22,7 @@ Simplified by the Owner on 2026-12-25 (grill #182); not built yet.
 
 ## Large view
 
-The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). W8 gets its button and page with its chart (#158).
+The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, "Linked to [X] Indicators" for Patterns too, and the status without its sentence; its card is as tall as an Indicator's, and taller where a Pattern has many Indicators; the grid, the sentence and the "i" come in later tickets. W8 gets its button and page with its chart (#158).
 
 - It opens with the Region and period of the dashboard. Both can be changed there, for this page only, and are kept in the address.
 - The title is a breadcrumb trail, "← Signals / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.

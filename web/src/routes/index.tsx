@@ -8,7 +8,7 @@ import { WatchedRelationshipCard } from "@/components/watched-relationship-card"
 import { signalsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Region } from "@/lib/indicator-data";
 import { loadWatchedRelationshipStatuses, statusOf } from "@/lib/watched-relationship-statuses";
-import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, SECTIONS } from "@/lib/watched-relationships";
+import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug, SECTIONS } from "@/lib/watched-relationships";
 
 // The Signals dashboard, Spock's home page (spec #149, issue #151).
 export const Route = createFileRoute("/")({
@@ -46,7 +46,7 @@ function SignalsDashboard() {
       search: (previous) => ({ ...previous, region: chosen === "US" ? undefined : chosen }),
       resetScroll: false,
     });
-    document.getElementById(cardId(relationship))?.scrollIntoView({ block: "start" });
+    document.getElementById(relationshipSlug(relationship))?.scrollIntoView({ block: "start" });
   };
   return (
     <Page title="Signals">
@@ -83,7 +83,7 @@ function SignalsDashboard() {
                   // Its top stays clear of the pinned Over time row when a Status grid cell brings it into view.
                   <div
                     key={relationship.number}
-                    id={cardId(relationship.number)}
+                    id={relationshipSlug(relationship.number)}
                     className={`min-w-0 scroll-mt-28 max-md:scroll-mt-44 ${relationship.number === 1 ? "col-span-12" : "col-span-6 max-lg:col-span-12"}`}
                   >
                     <WatchedRelationshipCard
@@ -101,7 +101,3 @@ function SignalsDashboard() {
     </Page>
   );
 }
-
-
-/** A card's place on the page, "w4", for the Status grid to bring it into view. */
-const cardId = (relationship: number) => `w${relationship}`;

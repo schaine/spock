@@ -22,8 +22,8 @@ export function NavigationDock() {
     >
       <NavigationMenuList>
         {PAGES.map(({ to, label, icon: PageIcon }) => {
-          // "/" is current on the home page only, not on every page below it.
-          const current = pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
+          // The pages below a Dashboard are its Large views; the Signals dashboard is "/", its Large views "/signals/w6".
+          const current = pathname === to || pathname.startsWith(to === "/" ? "/signals/" : `${to}/`);
           return (
             <NavigationMenuItem key={to}>
               <NavigationMenuLink asChild active={current}>

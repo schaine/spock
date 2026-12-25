@@ -10,6 +10,9 @@ export interface DashboardChoices {
   period?: Period;
 }
 
+/** The Signals dashboard's choices, US and 10Y left out; a Watched relationship's Large view keeps its own the same way. */
+export type SignalsChoices = Pick<DashboardChoices, "region" | "period">;
+
 /** The Region and period of an address, defaults left out; anything else is dropped. */
 export function regionAndPeriodFrom(search: Record<string, unknown>): { region?: Region; period?: Period } {
   return {
@@ -22,7 +25,7 @@ export function regionAndPeriodFrom(search: Record<string, unknown>): { region?:
  * The Signals dashboard's Region and period (spec #149): one Region, US by default; the defaults are left out.
  * Both keys are always given, even undefined, so an address's own value ("All regions") never shows through.
  */
-export function signalsChoicesFrom(search: Record<string, unknown>): { region?: Region; period?: Period } {
+export function signalsChoicesFrom(search: Record<string, unknown>): SignalsChoices {
   const { region, period } = regionAndPeriodFrom(search);
   return { region: region === "US" ? undefined : region, period };
 }
@@ -31,11 +34,12 @@ export function dashboardChoicesFrom(search: Record<string, unknown>): Dashboard
   return { ...(isCoreFamily(search.tab) && { tab: search.tab }), ...regionAndPeriodFrom(search) };
 }
 
-// A large view remembers, in the browser's history, the Data dashboard it was opened from, so its
-// "← Back" link returns to it as the Visitor left it (spec #71, story 45). Not in the address: a
-// shared link carries the large view's own choices only.
+// A Large view remembers, in the browser's history, the Dashboard it was opened from (Data or Signals), so its
+// link back returns to it as the Visitor left it (spec #71, story 45). Not in the address: a
+// shared link carries the Large view's own choices only.
 declare module "@tanstack/react-router" {
   interface HistoryState {
     dashboard?: DashboardChoices;
+    signals?: SignalsChoices;
   }
 }

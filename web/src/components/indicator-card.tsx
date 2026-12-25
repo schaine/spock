@@ -5,6 +5,7 @@ import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
+import { ICON_BUTTON } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
@@ -252,10 +253,6 @@ export function IndicatorFiguresView({
 
 /** Whether any Region shown has a value: a Region whose Series has none yet has no data either. */
 const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.latest !== null);
-
-// A 32 px round hit area for an icon (design-system/components/ChartCard).
-const ICON_BUTTON =
-  "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * A Region's tile (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
