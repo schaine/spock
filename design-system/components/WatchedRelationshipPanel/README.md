@@ -1,18 +1,33 @@
 # Watched relationship panel
 
-The card for one Watched relationship on the Signals dashboard: its question, its status, and one Divergence or Pattern chart for the Region chosen for the whole page (ADR 0009).
+The card for one Watched relationship on the Signals dashboard: its question and one Divergence or Pattern chart for the Region chosen for the whole page (ADR 0009).
 
 **Base:** shadcn `Card`, `rounded-lg bg-card shadow-card` (no border class: the shadow carries a faint outline), `p-7 flex flex-col gap-5`. 12 columns when featured (W1), 6 otherwise.
 
 ## Anatomy
 
-- Meta chips: id (`W1`) and kind (Divergence or Pattern) as chips; frequency in `text-label-2 text-muted-foreground`.
-- The question `font-display text-heading-2`.
+Simplified by the Owner on 2026-12-25 (grill #182); not built yet.
+
+- **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
-- No Region switch and no Measure switch: the Region and period are chosen once for the page, under "Over time" (ADR 0009). W8 always shows the three Regions. W9 carries a "Worldwide" tag.
-- **Status slot**, always filled with exactly one of: the Detection banner (Divergence or Pattern only, never an Unusual value); or, in `text-label-2 text-muted-foreground`, "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet". A card without a banner never stays silent.
-- Chart: one per card. A Divergence is drawn as a **Divergence chart** (`data-visualisation.md`; Owner, 2026-12-12): two lines, the gap shaded, with their tags above it. A Pattern is drawn as a **Pattern chart** (`data-visualisation.md`; Owner, 2026-12-19): how many of its Indicators point the worrying way against the count it needs, over one strip per Indicator, with its legend under it.
-- No "Show supporting Indicators" fold (dropped, ADR 0009): the "Linked to [X] Indicators" list leads to each Indicator's full chart.
-- "i" panel, as on the Chart card, ending with a **Past** list: each ended Divergence or Pattern of this Watched relationship in the chosen Region, with its opening and end dates and its sentence.
+- **Nothing else above the chart:** no id or kind chip, no status line and no Detection banner. One exception: W9 keeps its "Worldwide" chip on the card, since it explains why the Region choice does not change its chart.
+- **"i" panel**, opened by a click, a tap or the keyboard, never by hover (a `Popover` on a computer, a `Sheet` from the bottom on a phone, as on the Chart card). In this order:
+  1. the chips: id (`W1`) and kind (Divergence or Pattern);
+  2. the status, always exactly one: "Divergence detected" or "Pattern detected", with its opening date, its full factual sentence (ADR 0007) and, where they apply, "Found on [date], from today's figures" and "No longer met after the Revision of [date]"; or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet";
+  3. the **Past** list: each ended Divergence or Pattern of this Watched relationship in the chosen Region, newest first, with its opening and end dates and its sentence.
+- **Chart:** one per card. A Divergence is drawn as a **Divergence chart** and a Pattern as the bars of a **Pattern chart** (`data-visualisation.md`).
+- No Region switch and no Measure switch: the Region and period are chosen once for the page, under "Over time" (ADR 0009). W8 always shows the three Regions.
 - A Region with no data for the Watched relationship: the card keeps its place and height and says "No data for FR".
 - No source line, Data-coverage notice or FRED attribution: they sit on the Sources page (spec #71, grill decision).
+
+## Large view
+
+The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). W8 gets its button and page with its chart (#158).
+
+- It opens with the Region and period of the dashboard. Both can be changed there, for this page only, and are kept in the address.
+- The title is a breadcrumb trail, "← Signals / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.
+- **The status in words, with its sentence when something is Open, directly under the title.** The chips and the Past list stay behind the "i".
+- **A Pattern:** the bars, with the grid under them. Each Indicator's name in the grid links to its card on the Data dashboard, so there is no "Linked to" list.
+- **A Divergence:** the same chart as on the card, larger, with "Linked to [X] Indicators".
+
+The preview still shows the earlier version.

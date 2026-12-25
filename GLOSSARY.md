@@ -138,6 +138,10 @@ _Avoid_: Overview, scoreboard, heatmap, summary
 The secondary Dashboard: it shows the Indicators grouped by Core family, for exploring them one by one. Its on-screen label is "Data".
 _Avoid_: Data (on its own), explorer, raw data
 
+**Large view**:
+The page that shows one card of a Dashboard on its own, larger and with its own address: an Indicator from the Data dashboard, or a Watched relationship from the Signals dashboard.
+_Avoid_: Detail page, dedicated page, expanded card
+
 **Sources page**:
 Spock's public page that says, for each Indicator, where each Series comes from and how Spock computes or arranges it, together with the Publishers' required notices. Its on-screen label is "Sources".
 _Avoid_: Methodology, about page, credits

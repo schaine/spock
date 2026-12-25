@@ -16,3 +16,14 @@ Approved by the Owner, `schaine`, on 2026-12-10, during the grill of the Signals
 - The Region and period choices sit under an "Over time" heading at the start of the charts, not at the top of the page, so they do not seem to filter the Status grid. They stay pinned at the top of the screen while the charts scroll and are kept in the page address.
 - Each card is one chart. The panel's "Show supporting Indicators" fold is dropped; a single "Linked to [X] Indicators" link opens a list that leads to each Indicator's card on the Data dashboard, with the same Region and period.
 - The Signals dashboard shows only Divergences and Patterns. Unusual values show on their Indicator's card on the Data dashboard.
+
+## Amended on 2026-12-25
+
+The Owner found the Pattern cards too full to read (issue #182). One Region at a time, and the Status grid as the only place where Regions meet, both stand. What changes:
+
+- **Every Watched relationship card gets a Large view**, its own page opened by an Expand button, as on the Data dashboard. The card keeps its question, the "Linked to [X] Indicators" link, the "i" and one chart; the chips and the status move behind the "i".
+- **A Pattern's card shows only how many of its Indicators count, as bars.** Which Indicators they are moves to the Large view, in a grid under the same bars. This does not bring back the "Now" and "Over time" split rejected above: both stay on the dashboard, and only the detail behind a chart moves.
+- **The Region and period can be changed on a Large view**, for that page only. The dashboard still has one choice for all its cards.
+- **The words "unusual rise" and "unusual fall" are allowed on the Signals dashboard**, since they say what a Pattern counts. Unusual values themselves, with their banner and sentence, still show only on the Data dashboard.
+
+Approved by the Owner, `schaine`, on 2026-12-25.
