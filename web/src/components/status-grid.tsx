@@ -133,12 +133,13 @@ function StatusCell({ status, onClick }: { status: WatchedRelationshipStatus; on
   );
 }
 
-const KIND_COLOUR = { divergence: "bg-kind-divergence", pattern: "bg-kind-pattern" } as const;
+// A square and a circle, so the kinds also stand apart without their colours.
+const KIND_MARK = { divergence: "rounded-[1px] bg-kind-divergence", pattern: "rounded-full bg-kind-pattern" } as const;
 
 /** A small mark in the kind's colour before the words of what is Open; nothing for a calm status. */
 function KindMarker({ status }: { status: WatchedRelationshipStatus }) {
   if (status.status !== "open") return null;
-  return <span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 rounded-[3px] max-md:mr-1 max-md:size-2 ${KIND_COLOUR[status.kind]}`} />;
+  return <span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 max-md:mr-1 max-md:size-2 ${KIND_MARK[status.kind]}`} />;
 }
 
 function FullWords({ status }: { status: WatchedRelationshipStatus }) {

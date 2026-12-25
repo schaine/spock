@@ -8,7 +8,7 @@ The grid at the top of the Signals dashboard, titled "What's open now?": for eac
 
 - Columns: US · FR · EU, always all three, whatever Region the charts below show.
 - Rows: the nine Watched relationships by their question, grouped under the four section titles, in the page's order.
-- Each cell, exactly one status: "Divergence detected" or "Pattern detected", with a marker in the kind's colour before the words (`size-2.5 rounded-[3px]`, `size-2` on a phone, `kind-divergence` or `kind-pattern`), "since [month year]" and, for a Pattern, its Breadth as a visual level; else "Nothing detected", "Too little history to check yet", "Not checked: missing data" or "Not checked yet" in `text-muted-foreground`. An item stays as long as it is Open and leaves the day it ends: no "New" mark, no recently-ended list.
+- Each cell, exactly one status: "Divergence detected" or "Pattern detected", with a marker in the kind's colour before the words (`size-2.5`, `size-2` on a phone: a square `rounded-[1px]` in `kind-divergence`, a circle in `kind-pattern`), "since [month year]" and, for a Pattern, its Breadth as a visual level; else "Nothing detected", "Too little history to check yet", "Not checked: missing data" or "Not checked yet" in `text-muted-foreground`. An item stays as long as it is Open and leaves the day it ends: no "New" mark, no recently-ended list.
 - W8 (compares Regions in pairs) and W9 (worldwide figures only): one cell across the three columns. W8 names the pair with an Open Divergence ("US against FR"); W9 is labelled "Worldwide".
 - Only Divergences and Patterns. Unusual values live on the Data dashboard.
 - Tapping a cell chooses that Region for the charts and scrolls to its card.

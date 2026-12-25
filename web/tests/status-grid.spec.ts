@@ -123,28 +123,31 @@ test("on a phone, the three columns stay with short words, and a tap shows the f
   await expect(card(page, W4).getByRole("heading", { name: W4 })).toBeInViewport();
 });
 
-/** The colours drawn as a small filled mark in a cell; the words themselves have no fill. */
-const markColours = (page: Page, question: string, region: "US" | "FR" | "EU") =>
+/** The small filled marks drawn in a cell, by colour and corner rounding; the words themselves have no fill. */
+const marks = (page: Page, question: string, region: "US" | "FR" | "EU") =>
   cell(page, question, region)
     .getByRole("button")
     .evaluate((button) =>
       [...button.querySelectorAll("*")]
         .filter((e) => e.getClientRects().length > 0)
-        .map((e) => getComputedStyle(e).backgroundColor)
-        .filter((colour) => colour !== "rgba(0, 0, 0, 0)"),
+        .map((e) => ({ colour: getComputedStyle(e).backgroundColor, rounding: getComputedStyle(e).borderRadius }))
+        .filter(({ colour }) => colour !== "rgba(0, 0, 0, 0)"),
     );
 
 test("an Open cell carries its kind's marker before words that still name the kind; a calm cell has none", async ({ page }) => {
   await openSignals(page);
   await expect(cell(page, W1, "US").getByRole("button")).toHaveAccessibleName(/^Divergence detected/);
   await expect(cell(page, W6, "US").getByRole("button")).toHaveAccessibleName(/^Pattern detected/);
-  const divergence = await markColours(page, W1, "US");
-  const pattern = await markColours(page, W6, "US");
+  const divergence = await marks(page, W1, "US");
+  const pattern = await marks(page, W6, "US");
   expect(divergence).toHaveLength(1);
   expect(pattern).toHaveLength(1);
-  expect(pattern).not.toEqual(divergence);
-  expect(await markColours(page, W4, "FR")).toEqual(divergence);
-  for (const region of ["US", "EU"] as const) expect(await markColours(page, W4, region)).toEqual([]);
+  expect(pattern[0].colour).not.toBe(divergence[0].colour);
+  expect(await marks(page, W4, "FR")).toEqual(divergence);
+  for (const region of ["US", "EU"] as const) expect(await marks(page, W4, region)).toEqual([]);
+
+  // Told apart without colour too, for a colour-blind Visitor: the two marks are not the same shape.
+  expect(pattern[0].rounding).not.toBe(divergence[0].rounding);
 });
 
 test("on a 375 px phone, a marker and its word stay on one line", async ({ page }) => {
