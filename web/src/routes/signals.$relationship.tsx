@@ -62,14 +62,17 @@ function LargeView() {
     >
       {/* As tall as an Indicator's Large view; a Pattern with many Indicators grows past it. */}
       <Card role="region" aria-labelledby={titleId} className="mt-8 min-h-[38rem] max-md:min-h-[32rem] max-md:p-5">
-        <header className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-          {/* The chart's accessible name; the page's title already shows it. */}
-          <span id={titleId} className="sr-only">
-            {relationship.question}
-          </span>
-          <LinkedIndicators relationship={relationship} region={region} period={period} />
-          <WorldwideChip relationship={relationship} />
-        </header>
+        {/* The chart's accessible name; the page's title already shows it. */}
+        <span id={titleId} className="sr-only">
+          {relationship.question}
+        </span>
+        {/* A Pattern's Indicators are linked from the names in its grid. */}
+        {relationship.kind === "divergence" && (
+          <header className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+            <LinkedIndicators relationship={relationship} region={region} period={period} />
+            <WorldwideChip relationship={relationship} />
+          </header>
+        )}
         <WatchedRelationshipChart relationship={relationship} region={region} period={period} large />
       </Card>
     </Page>

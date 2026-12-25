@@ -12,7 +12,7 @@ import { ICON_BUTTON } from "@/components/icon-button";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { signalsChoicesFrom } from "@/lib/dashboard-choices";
+import { dataChoicesFor, signalsChoicesFrom } from "@/lib/dashboard-choices";
 import { drawsDivergence } from "@/lib/divergence-figures";
 import type { Period, Region } from "@/lib/indicator-data";
 import { checkedDay, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
@@ -151,8 +151,7 @@ export function StatusLine({ status }: { status: WatchedRelationshipStatus }) {
 
 /**
  * "Linked to [X] Indicators": a list of the Indicators the card compares, each opening the Data dashboard on
- * that Indicator's card with the same Region and period (issue #150). The Region is always named, since the
- * Data dashboard opens on All regions otherwise; 10Y, the default of both, is left out.
+ * that Indicator's card with the same Region and period (issue #150).
  */
 export function LinkedIndicators({ relationship, region, period }: { relationship: WatchedRelationship; region: Region; period: Period }) {
   return (
@@ -164,7 +163,7 @@ export function LinkedIndicators({ relationship, region, period }: { relationshi
       <DropdownMenuContent>
         {relationship.indicators.map((indicator) => (
           <DropdownMenuItem key={indicator.number} asChild>
-            <Link to="/data" search={{ region, ...(period !== "10Y" && { period }) }} hash={indicator.slug}>
+            <Link to="/data" search={dataChoicesFor(region, period)} hash={indicator.slug}>
               {indicator.name}
             </Link>
           </DropdownMenuItem>

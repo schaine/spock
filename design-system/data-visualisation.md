@@ -62,7 +62,7 @@ How a Divergence card draws its two Indicators (approved by the Owner on 2026-12
 
 ## Pattern chart
 
-How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #182, `docs/research/pattern-charts.md`, section 9). It answers "Are several of these Indicators moving unusually at the same time, and since when?". The card on the Signals dashboard shows the bars only; the Large view shows the same bars with a grid under them that says which Indicators make each bar. The bars are built (#185); until the grid is, the Large view keeps the strips of 2026-12-19 under them, one per Indicator, with the grid's legend.
+How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #182, `docs/research/pattern-charts.md`, section 9). It answers "Are several of these Indicators moving unusually at the same time, and since when?". The card on the Signals dashboard shows the bars only; the Large view shows the same bars with a grid under them that says which Indicators make each bar.
 
 ### What counts
 
@@ -82,8 +82,9 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 ### The grid (Large view only)
 
 - One row per Indicator, in the Pattern's order, its required Indicator first. Its name in `label-2` 600 `black`, then the direction watched: "Saving rate · up", "Lending standards · tighter", "Hyperscaler spending (worldwide) · up". The name links to that Indicator's card on the Data dashboard, with the same Region and period. On a computer it sits left of its row; on a phone, above it.
-- Above the grid: "Only the direction shown beside each Indicator counts."
-- **Two states and two gaps, no shades and no numbers.** `black` if the Indicator counted at any time in the column; `chip` if it was judged and did not; hatched where there is too little history to judge (under 5 years, or fewer than 20 past values); empty where there is no release. A row the Region lacks says "No data for FR". A yearly release fills every column of its year.
+- Above the chart, under what each bar is: "Only the direction shown beside each Indicator counts."
+- **Two states and two gaps, no shades and no numbers.** `black` if the Indicator counted at any time in the column; `chip` if it was judged and did not; hatched in `heat-3` where there is too little history to judge (under 5 years, or fewer than 20 past values); empty where there is no release, or where a change over a year cannot be worked out (it spans a major Break, or the year before is missing). An Indicator still counting stays `black` until its next release, as in the bars. A row the Region lacks says "No data for FR". A yearly release fills every column of its year.
+- A row sits on the card's colour, so a Historical episode's shade shows between the rows only: under an empty place, it would pass for a grey cell.
 - The black cells of a column explain the bar above it. Rarely, there are more black cells than the bar is high, when Indicators took turns within one quarter or year (W6, United States, 2009): the tooltip gives the number of months.
 - **Legend** under the grid, in `label-2` `muted-foreground`: "Unusual rise or fall", "None in the direction shown", "Too little history to judge".
 
@@ -95,7 +96,8 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 
 - **A bar:** its period and count, then the Indicators that count in its highest month, each with its value and that value's own period: "Q2 2020 · 3 of 4 show an unusual rise or fall", then "Saving rate +11.2 points over a year · Jun 2020". On a phone, a long value goes under the name.
 - **A cell:** the Indicator, the period, what it shows, for how many months, and its value. Black: "Saving rate · Q2 2020: unusual rise, 3 of 3 months. +11.2 points over a year". Grey: "no unusual rise" (or "no unusual fall") and its value. Hatched: "Too little history to judge", with no value.
-- **The value** is the latest in that column, as the checks judge it: a level, or a change over a year.
+- **The value** is the latest in that column, as the checks judge it: a level, or a change over a year. In a cell, it says its own period when that is not within the column's: "40.0% · Q3 2026" in Q4 2026, or a yearly figure in one of its quarters.
+- **Arrow keys:** left and right follow the bars or a row; up and down go from a bar to the cells under it.
 - A screen-reader list gives the count now and each row's latest release in words.
 
 **Also:** Historical episodes shaded behind the bars and the grid, and named above them (a name that would run into the next one ends at its band's end instead); no Measure switch; SVG, like the other charts.

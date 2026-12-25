@@ -1,6 +1,6 @@
 // A Pattern's chart on the Signals dashboard (issue #185): one bar per month, quarter or year, how many of the
 // Pattern's Indicators show an unusual rise or fall at once, against the number it needs. The Large view adds, under
-// the bars, one strip per Indicator, until the grid replaces them (Owner, 2026-12-25;
+// the bars, a grid that says which Indicators make each of them (issue #186; Owner, 2026-12-25;
 // design-system/data-visualisation.md, "Pattern chart"). It is the same whatever the card's status.
 import { barY, type ChartPoint, type ChartTooltipContent, crosshair, defineChart, rect, ruleY, text } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
@@ -9,32 +9,56 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { CHART_HEIGHT, episodeLabel, TOOLTIP_STYLE, tokens, yearLabel } from "@/components/indicator-chart";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
+import { dataChoicesFor } from "@/lib/dashboard-choices";
 import { formatPeriod } from "@/lib/format";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { Period, Region } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
-import { countWords, latestWords, loadPatternFigures, nameWords, type PatternColumn, type PatternFigures } from "@/lib/pattern-figures";
+import {
+  countWords,
+  type GridCell,
+  type GridRow,
+  type GridState,
+  latestWords,
+  loadPatternFigures,
+  nameWords,
+  type PatternColumn,
+  type PatternFigures,
+} from "@/lib/pattern-figures";
+import { useIsPhone } from "@/lib/use-is-phone";
 
-/** The bars' height in pixels on a Large view, where the strips come under them, and the room before the first strip. */
+/** The bars' height in pixels on a Large view, where the grid comes under them, and the room before its first row. */
 const LARGE_BARS_HEIGHT = 240;
-const BARS_GAP = 22;
+const BARS_GAP = 28;
 /** A bar is never wider than this, on however wide a screen (data-visualisation.md, Axes and grid). */
 const MAX_BAR_WIDTH = 26;
-/** One strip: its name above, then the strip; in pixels, so a row reads the same on every screen. */
-const NAME_HEIGHT = 20;
-const STRIP_HEIGHT = 10;
-const ROW_GAP = 8;
-const ROW_HEIGHT = NAME_HEIGHT + STRIP_HEIGHT + ROW_GAP;
 /** Room above for the Historical episodes' names, left for the numbers, below for the years. */
 const MARGIN = { top: 20, bottom: 28, left: 18, right: 0 };
 
-/** As tall as the other cards' charts; on a Large view, as tall as its strips need. */
-const chartHeight = (rows: number, large: boolean) =>
-  large ? MARGIN.top + LARGE_BARS_HEIGHT + BARS_GAP + rows * ROW_HEIGHT - ROW_GAP + MARGIN.bottom : CHART_HEIGHT;
+/** Where the grid's rows sit, in pixels, so a row reads the same on every screen. */
+interface GridLayout {
+  /** The room for a name above its row; none on a computer, where it sits on the left. */
+  nameHeight: number;
+  cellHeight: number;
+  gap: number;
+  /** The room left of the plot. */
+  left: number;
+}
+const GRID_ON_COMPUTER: GridLayout = { nameHeight: 0, cellHeight: 32, gap: 4, left: 264 };
+const GRID_ON_PHONE: GridLayout = { nameHeight: 24, cellHeight: 28, gap: 8, left: MARGIN.left };
+
+const rowHeight = ({ nameHeight, cellHeight, gap }: GridLayout) => nameHeight + cellHeight + gap;
+/** The top of a row's cells, from the top of the plot. */
+const cellTop = (layout: GridLayout, row: number) => LARGE_BARS_HEIGHT + BARS_GAP + row * rowHeight(layout) + layout.nameHeight;
+
+/** As tall as the other cards' charts; on a Large view, as tall as its grid needs. */
+const chartHeight = (rows: number, grid: GridLayout | null) =>
+  grid ? MARGIN.top + LARGE_BARS_HEIGHT + BARS_GAP + rows * rowHeight(grid) - grid.gap + MARGIN.bottom : CHART_HEIGHT;
 
 /** "A, B and C". */
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -72,7 +96,9 @@ export function PatternFiguresView({
   useEffect(() => {
     if (figures.error) console.error(`Couldn't load W${relationship}:`, figures.error);
   }, [figures.error, relationship]);
-  const height = chartHeight(rowCount, large);
+  const isPhone = useIsPhone();
+  const grid = large ? (isPhone ? GRID_ON_PHONE : GRID_ON_COMPUTER) : null;
+  const height = chartHeight(rowCount, grid);
   // At least as tall as a Divergence's, whether or not a line says what each bar is, so the card keeps its height.
   const area = "mt-auto flex min-h-76 min-w-0 flex-col gap-3";
 
@@ -97,18 +123,18 @@ export function PatternFiguresView({
   }
   return (
     <div className={cn(area, "justify-between")}>
-      <PatternChart question={question} figures={figures.data} region={region} large={large} />
+      <PatternChart question={question} figures={figures.data} region={region} period={period} grid={grid} />
       {large && <Legend />}
     </div>
   );
 }
 
-/** What the strips' fills say, under the chart: never left to the tooltip. */
+/** What the grid's fills say, under the chart: never left to the tooltip. */
 function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-label-2 text-muted-foreground">
       <span className="flex items-center gap-2">
-        <span aria-hidden="true" className="h-3 w-[18px] bg-series-worrying" />
+        <span aria-hidden="true" className="h-3 w-[18px] bg-black" />
         <span>Unusual rise or fall</span>
       </span>
       <span className="flex items-center gap-2">
@@ -119,7 +145,7 @@ function Legend() {
         <span
           aria-hidden="true"
           className="h-3 w-[18px] outline-1 outline-hairline"
-          style={{ background: "repeating-linear-gradient(45deg, var(--color-hairline) 0 2px, transparent 2px 5px)" }}
+          style={{ background: "repeating-linear-gradient(-45deg, var(--color-heat-3) 0 1px, transparent 1px 5px)" }}
         />
         <span>Too little history to judge</span>
       </span>
@@ -162,43 +188,58 @@ function PatternChart({
   question,
   figures,
   region,
-  large,
+  period,
+  grid,
 }: {
   question: string;
   figures: PatternFigures;
   region: Region;
-  large: boolean;
+  period: Period;
+  /** How the grid is laid out under the bars, on a Large view only. */
+  grid: GridLayout | null;
 }) {
   const { start, end, rows, columns, columnFrequency, now, needed } = figures;
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
-  // The hatching of "too little history" is an SVG pattern the strips point to by id: one per chart.
+  // The hatching of "too little history" is an SVG pattern the cells point to by id: one per chart.
   const hatch = `hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const outOf = rows.length;
-  const height = chartHeight(outOf, large);
+  const height = chartHeight(outOf, grid);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
-  const barsHeight = large ? LARGE_BARS_HEIGHT : plotHeight;
+  const barsHeight = grid ? LARGE_BARS_HEIGHT : plotHeight;
+
+  const gridFocus = useGridFocus(grid);
 
   const definition = useMemo(() => {
     const colours = tokens();
-    // y counts pixels down from the top of the plot: the bars first, then a Large view's strips.
+    // y counts pixels down from the top of the plot: the bars first, then a Large view's grid.
     const countY = (count: number) => barsHeight * (1 - count / outOf);
     const counts = Array.from({ length: outOf + 1 }, (_, i) => i);
 
     return defineChart({
-      focus: "nearest-x",
+      focus: grid ? gridFocus.strategy : "nearest-x",
       maxFocusDistance: Number.POSITIVE_INFINITY,
       tooltip: {
         use: tooltip,
         content: (points: readonly ChartPoint[]) => {
-          const column = points[0]?.datum as PatternColumn | undefined;
-          if (!column) return { title: "", rows: [] };
+          const focused = points[0]?.datum as PatternColumn | PlacedCell | undefined;
+          if (!focused) return { title: "", rows: [] };
+          if (isCell(focused)) {
+            const { row, column, words, value } = focused;
+            return {
+              title: `${nameWords(rows[row])} · ${formatPeriod(columns[column].start, columnFrequency)}:`,
+              rows: [{ label: value ? `${words}.` : words, value: value ?? "" }],
+            };
+          }
+          const column = focused;
           return {
             title: `${formatPeriod(column.start, columnFrequency)} · ${countWords(column.count, outOf)}`,
             rows: column.counting.map(({ name, value }) => ({ label: name, value })),
           };
         },
       },
-      margin: MARGIN,
+      // Black on a Large view: a ring in the cell's own light grey would not show on it.
+      focusRing: grid ? { stroke: colours.black } : true,
+      margin: { ...MARGIN, left: grid?.left ?? MARGIN.left },
       chart: ({ width }) => ({
         marks: [
           // Episode bands sit under everything, and take no pointer focus.
@@ -235,7 +276,7 @@ function PatternChart({
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
           // Every column takes the focus, a count of zero included, whose bar has no height.
           barY(columns, {
-            id: "bars",
+            id: BARS,
             x: middleOf,
             y1: () => countY(0),
             y2: (c) => countY(c.count),
@@ -258,7 +299,7 @@ function PatternChart({
               fill: colours.muted,
             }),
           ),
-          ...(large ? stripMarks(figures, region, barsHeight + BARS_GAP, `url(#${hatch})`, colours) : []),
+          ...(grid ? gridMarks(figures, region, grid, width, `url(#${hatch})`, colours) : []),
         ],
         scales: {
           x: {
@@ -272,7 +313,7 @@ function PatternChart({
         },
       }),
     });
-  }, [figures, columns, columnFrequency, start, end, episodes, hatch, plotHeight, region, needed, outOf, barsHeight, large]);
+  }, [figures, columns, columnFrequency, start, end, episodes, hatch, plotHeight, region, needed, outOf, barsHeight, grid, rows, gridFocus]);
 
   const nowWords = `Now: ${countWords(now, outOf)}; the Pattern needs ${needed}.`;
   const description = [question, nowWords, episodes.length ? `Shaded: ${episodes.map((e) => e.name).join(", ")}.` : ""]
@@ -286,12 +327,13 @@ function PatternChart({
           <span className="font-semibold text-foreground">How many show an unusual rise or fall?</span> · of {outOf}
         </p>
         {BAR_WORDS[columnFrequency] && <p>{BAR_WORDS[columnFrequency]}</p>}
+        {grid && <p>Only the direction shown beside each Indicator counts.</p>}
       </div>
-      <div className="relative min-w-0">
+      <div className="relative min-w-0" onKeyDownCapture={gridFocus.onKeyDownCapture}>
         <svg width="0" height="0" className="absolute" aria-hidden="true" focusable="false">
           <defs>
             <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="5" stroke="var(--color-hairline)" strokeWidth="2" />
+              <line x1="0" y1="0" x2="0" y2="5" stroke="var(--color-heat-3)" strokeWidth="2" />
             </pattern>
           </defs>
         </svg>
@@ -303,13 +345,17 @@ function PatternChart({
           className="min-w-0 font-ui text-label-2 text-muted-foreground [&_text]:stroke-card [&_text]:stroke-3 [&_text]:[paint-order:stroke]"
           ariaLabel={`${listed(rows.map((r) => r.name))}, ${region}, ${periodWords(columns[0])} to ${periodWords(columns.at(-1))}`}
           ariaDescription={description}
-          renderTooltipBody={({ content }) => (typeof content === "string" ? content : <BarTooltip content={content} />)}
+          onFocusChange={gridFocus.onFocusChange}
+          renderTooltipBody={({ content, points }) =>
+            typeof content === "string" ? content : isCell(points[0]?.datum) ? <CellTooltip content={content} /> : <BarTooltip content={content} />
+          }
         />
+        {grid && <IndicatorNames rows={rows} region={region} period={period} grid={grid} />}
         {/* What the chart says, in words, for screen readers: the count now, and each Indicator's latest release. */}
         <ul className="sr-only" aria-label="Each Indicator's latest release">
           <li>{nowWords}</li>
           {rows.map((r) => (
-            <li key={r.indicator}>{r.cells?.length ? `${r.name}: ${latestWords(r)}.` : `${r.name}: no data for ${region}.`}</li>
+            <li key={r.indicator}>{r.releases?.length ? `${r.name}: ${latestWords(r)}.` : `${r.name}: no data for ${region}.`}</li>
           ))}
         </ul>
       </div>
@@ -332,52 +378,104 @@ function BarTooltip({ content }: { content: ChartTooltipContent }) {
   );
 }
 
-/** A Large view's strips, one per Indicator from `top` down: its name and the direction watched, then when it counted. */
-function stripMarks(
-  { rows, start, end }: PatternFigures,
+/** A cell's tooltip, one sentence: "Saving rate · Q2 2020: unusual rise, 3 of 3 months. +11.2 points over a year". */
+function CellTooltip({ content }: { content: ChartTooltipContent }) {
+  return (
+    <p className="max-w-72 rounded-md bg-popover px-3 py-2 text-label-2 text-popover-foreground shadow-overlay">
+      <span className="font-semibold">{content.title}</span>{" "}
+      {content.rows.map(({ label, value }) => `${label} ${value}`.trim())}
+    </p>
+  );
+}
+
+/** Each row's Indicator and the direction watched: left of its cells on a computer, above them on a phone. */
+function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; region: Region; period: Period; grid: GridLayout }) {
+  const beside = grid.nameHeight === 0;
+  return (
+    <ul aria-label="Indicators">
+      {rows.map((r, row) => (
+        <li
+          key={r.indicator}
+          className="absolute flex items-center whitespace-pre text-label-2 font-semibold text-foreground"
+          style={{
+            left: beside ? 0 : grid.left,
+            top: MARGIN.top + cellTop(grid, row) - grid.nameHeight,
+            height: beside ? grid.cellHeight : grid.nameHeight,
+          }}
+        >
+          <Link
+            to="/data"
+            search={dataChoicesFor(region, period)}
+            hash={r.slug}
+            className="flex h-full items-center underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {nameWords(r)}
+          </Link>
+          {` · ${r.watched}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A cell with its place in the grid, as the chart draws it and the focus finds it. */
+interface PlacedCell extends GridCell {
+  row: number;
+  column: number;
+  start: Date;
+  end: Date;
+}
+
+const BARS = "bars";
+const isCell = (datum: unknown): datum is PlacedCell => typeof datum === "object" && datum !== null && "row" in datum;
+
+/** A Large view's grid: one row per Indicator, on the bars' own columns. */
+function gridMarks(
+  { rows, columns, start, end }: PatternFigures,
   region: Region,
-  top: number,
+  layout: GridLayout,
+  width: number,
   hatching: string,
   colours: ReturnType<typeof tokens>,
 ) {
-  const stripTop = (row: number) => top + row * ROW_HEIGHT + NAME_HEIGHT;
-  const clip = <T extends { start: Date; end: Date }>(s: T) => ({
-    ...s,
-    start: s.start < start ? start : s.start,
-    end: s.end > end ? end : s.end,
-  });
-  const cells = rows.flatMap((r, row) => (r.cells ?? []).map((c) => ({ ...clip(c), row })));
-  const spans = rows.flatMap((r, row) => r.counts.map((s) => ({ ...clip(s), row })));
-  const names = rows.map((r, row) => ({ row, words: `${nameWords(r)} · ${r.watched}` }));
-  const noData = rows.flatMap((r, row) => (r.cells === null ? [{ row }] : []));
-  const strip = (data: { start: Date; end: Date; row: number }[], id: string, fill: string) =>
-    decorative(
-      rect(data, {
-        id,
+  const placed: PlacedCell[] = rows.flatMap((r, row) =>
+    r.cells.flatMap((cell, column) => (cell ? [{ ...cell, row, column, start: columns[column].start, end: columns[column].end }] : [])),
+  );
+  const noData = rows.flatMap((r, row) => (r.releases === null && !r.cells.some(Boolean) ? [row] : []));
+  const fills: Record<GridState, string> = { counted: colours.black, judged: colours.chip, unjudged: hatching };
+  const cellsIn = (state: GridState) =>
+    rect(
+      placed.filter((c) => c.state === state),
+      {
+        id: state,
+        key: (c) => `${c.row}-${c.column}`,
         x1: "start",
         x2: "end",
-        y1: (c) => stripTop(c.row),
-        y2: (c) => stripTop(c.row) + STRIP_HEIGHT,
-        fill,
-        inset: 0,
-      }),
+        y1: (c) => cellTop(layout, c.row),
+        y2: (c) => cellTop(layout, c.row) + layout.cellHeight,
+        fill: fills[state],
+        // Narrow columns keep most of their width for the cell.
+        inset: width / columns.length < 8 ? 0.5 : 1,
+        radius: 2,
+      },
     );
+  // An empty place shows the card, not a Historical episode's shade, which would pass for a grey cell.
+  const backed = rows.flatMap((_, row) => (noData.includes(row) ? [] : [{ row, start, end }]));
   return [
     decorative(
-      text(names, {
-        x: () => start,
-        y: (n) => stripTop(n.row) - 9,
-        text: "words",
-        anchor: "start",
-        fontSize: colours.label2,
-        fontWeight: 600,
-        fill: colours.black,
+      rect(backed, {
+        x1: "start",
+        x2: "end",
+        y1: ({ row }) => cellTop(layout, row),
+        y2: ({ row }) => cellTop(layout, row) + layout.cellHeight,
+        fill: colours.card,
+        inset: 0,
       }),
     ),
     decorative(
       text(noData, {
         x: () => start,
-        y: (n) => stripTop(n.row) + STRIP_HEIGHT,
+        y: (row) => cellTop(layout, row) + layout.cellHeight / 2,
         text: () => `No data for ${region}`,
         anchor: "start",
         fontSize: colours.label2,
@@ -385,8 +483,53 @@ function stripMarks(
         fill: colours.muted,
       }),
     ),
-    strip(cells.filter((c) => c.judged), "judged", colours.chip),
-    strip(cells.filter((c) => !c.judged), "unjudged", hatching),
-    strip(spans, "counts", colours.worrying),
+    cellsIn("judged"),
+    cellsIn("unjudged"),
+    cellsIn("counted"),
   ];
+}
+
+/**
+ * How the bars and the grid take the focus together: the pointer, the column under it, in the bars or in the row it is
+ * on; the arrow keys, left and right along a row, up and down a column, the bars being the first row. The library
+ * walks one list of points, asked for at each key press: here, the row or the column the focus is in.
+ */
+function useGridFocus(grid: GridLayout | null) {
+  const current = useRef<ChartPoint | null>(null);
+  const vertical = useRef(false);
+  return useMemo(() => {
+    const rowOf = (point: ChartPoint) => (isCell(point.datum) ? point.datum.row : -1);
+    const columnOf = (point: ChartPoint) => (isCell(point.datum) ? point.datum.column : point.datumIndex);
+    const nearest = <T,>(items: readonly T[], distance: (item: T) => number): T | undefined =>
+      items.reduce<T | undefined>((best, item) => (best === undefined || distance(item) < distance(best) ? item : best), undefined);
+    const strategy = {
+      resolve<P extends ChartPoint>(points: readonly P[], { x, y }: { x: number; y: number }): P[] {
+        const bar = nearest(points.filter((p) => p.markId === BARS), (p) => Math.abs(p.x - x));
+        if (!bar) return [];
+        if (y < MARGIN.top + LARGE_BARS_HEIGHT + BARS_GAP / 2) return [bar];
+        if (!grid) return [];
+        const row = Math.floor((y - MARGIN.top - cellTop(grid, 0) + grid.nameHeight + grid.gap / 2) / rowHeight(grid));
+        // An empty place, with no release, shows nothing.
+        return points.filter((p) => rowOf(p) === Math.max(0, row) && columnOf(p) === columnOf(bar));
+      },
+      group: <P extends ChartPoint>(_points: readonly P[], { point }: { point: P }): P[] => [point],
+      navigation<P extends ChartPoint>(points: readonly P[]): P[] {
+        const from = current.current;
+        if (from && vertical.current) {
+          return points.filter((p) => columnOf(p) === columnOf(from)).sort((a, b) => rowOf(a) - rowOf(b));
+        }
+        const row = from ? rowOf(from) : -1;
+        return points.filter((p) => rowOf(p) === row).sort((a, b) => columnOf(a) - columnOf(b));
+      },
+    };
+    return {
+      strategy,
+      onFocusChange: (point: ChartPoint | null) => {
+        current.current = point;
+      },
+      onKeyDownCapture: (e: React.KeyboardEvent) => {
+        vertical.current = e.key === "ArrowUp" || e.key === "ArrowDown";
+      },
+    };
+  }, [grid]);
 }
