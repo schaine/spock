@@ -64,12 +64,12 @@ How a Divergence card draws its two Indicators (approved by the Owner on 2026-12
 
 How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #182, `docs/research/pattern-charts.md`, section 9). It answers "Are several of these Indicators moving unusually at the same time, and since when?". The card on the Signals dashboard shows the bars only; the Large view shows the same bars with a grid under them that says which Indicators make each bar. Not built yet: until it is, the app draws the count line over strips of 2026-12-19.
 
-**What counts**
+### What counts
 
 - **The checks' own rule** (ADR 0007): an Indicator counts while it has an Unusual value open in the direction the Pattern watches, from the release that opened it to the one that ended it; one no longer met does not count. So the chart never disagrees with the Status grid.
 - **One column per month, quarter or year:** a month for 5Y, a quarter for 10Y, a year for 30Y and Max. The bars and the grid share the same columns.
 
-**The bars** (card and Large view)
+### The bars (card and Large view)
 
 - **Title:** "How many show an unusual rise or fall?", followed by "· of 5", in `label-2` (600 `black`, then `muted-foreground`). Under it, for a quarter or a year, "Each bar: the highest month of the quarter" (or "of the year").
 - **Height:** the highest count reached in any single month of the column, never a sum. No bar where the count is zero.
@@ -78,7 +78,7 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 - The y-axis numbers each whole count, from zero, with `hairline` gridlines dashed 3/4.
 - **A calm card has no black bar.** That is the accurate picture, not a fault.
 
-**The grid** (Large view only)
+### The grid (Large view only)
 
 - One row per Indicator, in the Pattern's order, its required Indicator first. Its name in `label-2` 600 `black`, then the direction watched: "Saving rate · up", "Lending standards · tighter", "Hyperscaler spending (worldwide) · up". The name links to that Indicator's card on the Data dashboard, with the same Region and period. On a computer it sits left of its row; on a phone, above it.
 - Above the grid: "Only the direction shown beside each Indicator counts."
@@ -86,11 +86,11 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 - The black cells of a column explain the bar above it. Rarely, there are more black cells than the bar is high, when Indicators took turns within one quarter or year (W6, United States, 2009): the tooltip gives the number of months.
 - **Legend** under the grid, in `label-2` `muted-foreground`: "Unusual rise or fall", "None in the direction shown", "Too little history to judge".
 
-**Words**
+### Words
 
 - "An unusual rise" or "an unusual fall" for an Indicator judged on its change over a year; "unusually high", or "unusually tight" for lending standards, for one judged on its level (unemployment fears, lending standards, financial stress). Never "the worrying way": it is a judgement, it does not say what is worrying, and it is wrong for W2, where more AI investment is not worrying in itself. Never the term "Unusual value" on the Signals dashboard (ADR 0009).
 
-**Tooltips** (pointer, tap or arrow keys)
+### Chart tooltips (pointer, tap or arrow keys)
 
 - **A bar:** its period and count, then the Indicators that count in its highest month, each with its value: "Q2 2020 · 3 of 4 show an unusual rise or fall".
 - **A cell:** the Indicator, the period, what it shows, for how many months, and its value. Black: "Saving rate · Q2 2020: unusual rise, 3 of 3 months. +11.2 points over a year". Grey: "no unusual rise" (or "no unusual fall") and its value. Hatched: "Too little history to judge", with no value.
