@@ -17,7 +17,7 @@ import { formatPeriod } from "@/lib/format";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import type { Period, Region } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
-import { countWords, latestWords, loadPatternFigures, type PatternColumn, type PatternFigures } from "@/lib/pattern-figures";
+import { countWords, latestWords, loadPatternFigures, nameWords, type PatternColumn, type PatternFigures } from "@/lib/pattern-figures";
 
 /** The bars' height in pixels on a Large view, where the strips come under them, and the room before the first strip. */
 const LARGE_BARS_HEIGHT = 240;
@@ -348,7 +348,7 @@ function stripMarks(
   });
   const cells = rows.flatMap((r, row) => (r.cells ?? []).map((c) => ({ ...clip(c), row })));
   const spans = rows.flatMap((r, row) => r.counts.map((s) => ({ ...clip(s), row })));
-  const names = rows.map((r, row) => ({ row, words: `${r.name}${r.worldwide ? " (worldwide)" : ""} · ${r.watched}` }));
+  const names = rows.map((r, row) => ({ row, words: `${nameWords(r)} · ${r.watched}` }));
   const noData = rows.flatMap((r, row) => (r.cells === null ? [{ row }] : []));
   const strip = (data: { start: Date; end: Date; row: number }[], id: string, fill: string) =>
     decorative(

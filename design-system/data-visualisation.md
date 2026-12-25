@@ -98,7 +98,7 @@ How a Pattern is drawn (approved by the Owner on 2026-12-25, in the grill of #18
 - **The value** is the latest in that column, as the checks judge it: a level, or a change over a year.
 - A screen-reader list gives the count now and each row's latest release in words.
 
-**Also:** Historical episodes shaded behind the bars and the grid, and named above them; no Measure switch; SVG, like the other charts.
+**Also:** Historical episodes shaded behind the bars and the grid, and named above them (a name that would run into the next one ends at its band's end instead); no Measure switch; SVG, like the other charts.
 
 ## Motion and interaction
 

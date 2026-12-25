@@ -33,6 +33,8 @@ export interface PatternRow {
   watched: string;
   /** What it shows while it counts: "unusual rise", or "unusually tight" when judged on its level. */
   unusualWords: string;
+  /** What it shows while it does not: "no unusual rise", "not unusually tight". */
+  usualWords: string;
   /** Worldwide figures, the same in every Region (ADR 0007). */
   worldwide: boolean;
   /** Must count for the Pattern to open: W2's AI-exposed occupations. */
@@ -260,6 +262,7 @@ async function rowOf(
     name: SHORT_NAMES[member.indicator_number] ?? member.indicators.name,
     watched: member.worrying_words ?? member.worrying_direction,
     unusualWords: unusualWords(member),
+    usualWords: `${member.indicators.judged_on === "level" ? "not" : "no"} ${unusualWords(member)}`,
     worldwide: series?.region_code === null,
     required: member.required,
     frequency: series ? rowFrequency(series.frequency) : ("monthly" as const),
@@ -280,6 +283,9 @@ async function rowOf(
 /** Whether a span covers a month, as the checks count it: open from the release that opened it until the one that ended it. */
 const covers = (span: Span, month: Date) => span.start <= month && month < span.end;
 
+/** An Indicator's name on the chart, saying when its figures are worldwide. */
+export const nameWords = (row: PatternRow) => (row.worldwide ? `${row.name} (worldwide)` : row.name);
+
 const isCounting = (row: PatternRow, month: Date) => row.counts.some((s) => covers(s, month));
 
 /** Its latest figure before a date, as the checks judge it, with its own period, since a quarter's figure holds until the next. */
@@ -298,7 +304,7 @@ function columnFrom(start: Date, frequency: RowFrequency, thisMonth: Date, rows:
   }
   const count = Math.max(...months.map((m) => m.counting.length));
   const highest = months.filter((m) => m.counting.length === count);
-  // Of several months as high, the tooltip names one that explains a black bar, and the latest of those.
+  // Of several months as high, the tooltip names one that meets the Pattern's conditions if any does, and the latest of those.
   const shown = highest.filter((m) => m.met).at(-1) ?? highest.at(-1);
   return {
     start,
@@ -306,7 +312,7 @@ function columnFrom(start: Date, frequency: RowFrequency, thisMonth: Date, rows:
     count,
     met: months.some((m) => m.met),
     counting: (shown?.counting ?? []).map((r) => ({
-      name: r.worldwide ? `${r.name} (worldwide)` : r.name,
+      name: nameWords(r),
       value: valueBefore(r, end),
     })),
   };
@@ -380,7 +386,7 @@ export async function loadPatternFigures(relationship: number, region: Region, p
   }
   return {
     start,
-    end: addMonths(periodStartOf(today, columnFrequency), MONTHS_IN[columnFrequency]),
+    end: columns.at(-1)?.end ?? stillOpen,
     columnFrequency,
     columns,
     rows: rows.map((r) => ({
@@ -400,11 +406,10 @@ export const countWords = (count: number, outOf: number) => `${count} of ${outOf
 export function latestWords(row: PatternRow): string {
   const latest = row.cells?.at(-1);
   if (!latest) return "";
-  const not = row.unusualWords.startsWith("unusually") ? "not" : "no";
   const words = isCounting(row, latest.start)
     ? row.unusualWords
     : latest.judged
-      ? `${not} ${row.unusualWords}`
+      ? row.usualWords
       : "too little history to judge";
   return `${formatPeriod(latest.start, row.frequency)}, ${words}`;
 }
