@@ -6,11 +6,11 @@ the Signals dashboard: W2, W6 and W7. Every screenshot draws Spock's real
 figures, read on 2026-12-15, with the design system's colours. They are a
 throwaway prototype, not the finished chart.
 
-**Status:** first approved by the Owner on 2026-12-15 (the heatmap, each row
-at its own frequency, five shades), then replaced on 2026-12-19 by a count
-line over one strip per Indicator, after the Owner saw the heatmap built
-(section 8). The form is now the "Pattern chart" of
-`design-system/data-visualisation.md`.
+**Status:** the current form is the third one, approved by the Owner on
+2026-12-25: bars on the card, and a black-or-grey grid under them on the Large
+view (section 9). It replaces the count line over strips of 2026-12-19
+(section 8), which had replaced the heatmap of 2026-12-15 (sections 1 to 7).
+The rules are in "Pattern chart", `design-system/data-visualisation.md`.
 
 The mock-up's card titles were placeholders; the cards keep their own
 questions from the Watched relationships.
@@ -189,3 +189,41 @@ As built, with real figures:
 ![W6, EU, 30 years](pattern-charts/built2-desktop-eu-w6-30y.png)
 ![W2, United States, 10 years](pattern-charts/built2-desktop-us-w2.png)
 ![W6, France, 30 years, phone](pattern-charts/built2-phone-fr-w6-30y.png)
+
+## 9. Third round: bars and a grid (grill of issue #182)
+
+The Owner's remark on the count line with strips, once built: the card shows
+too much and is hard to read. The Owner's ideas: bars or lollipops instead of
+the line, grey below the number needed and black from it, only that chart on
+the card, and the Indicators on a page of their own, as a grid.
+
+Mocked up from real figures read on 2026-12-25. The mock-ups use stand-in
+fonts and leave out the link, the "i" and the Expand button.
+
+- **Bars, not lollipops:** over 10 years there are 120 months in about 590 px
+  (about 300 on a phone), so lollipop heads would overlap.
+- **Columns that follow the period:** a month for 5Y, a quarter for 10Y, a
+  year for 30Y and Max. One bar per month would be about 2.5 px wide on a
+  phone over 10 years, and under 1 px over 30.
+- **Many cards have no black bar:** W2 has not reached its number in any
+  Region in 30 years, nor W7 in the United States in the last 10.
+
+![The simplified card](pattern-charts/R3-card.png)
+
+Two grids were compared:
+
+- **A, black or grey** (chosen): the black cells of a column explain the bar
+  above it. It drops how many months each lasted, which the tooltip gives.
+- **B, numbered and shaded:** each cell gives the number of months. Its many
+  zeros bring the clutter back, and on a phone its numbers run together.
+
+![The two grids](pattern-charts/R3-grids.png)
+![The two grids on a phone](pattern-charts/R3-phone.png)
+
+Over 10Y and 30Y, for the three Patterns and three Regions, only one column has
+more black cells than its bar is high: W6, United States, 2009, when two
+Indicators took turns within the year.
+
+**Wording.** "The worrying way" was replaced by "an unusual rise or fall"
+(ADR 0007, amended). "Fits the Pattern" was dropped because a Visitor must
+first learn what a Pattern is, and "warning sign" because it is a judgement.

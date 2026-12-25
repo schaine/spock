@@ -66,3 +66,14 @@ Approved by the Owner, `schaine`, on 2026-12-06, during the grill of issue #13.
 - W9 cannot open a Divergence until revenue of AI model companies (25) has 5 years of history, about 2028; until then the Owner's rules on 25 and 26 cover it.
 - The "Flag" of earlier documents is now called "Unusual value" (`GLOSSARY.md`).
 - The Owner-set thresholds of "later option C" (decision 9) now exist for three Indicators; for the others they remain a later option.
+
+## Amended on 2026-12-25
+
+The rules for opening and ending do not change. What Visitors see does, on the Signals dashboard (grill of issue #182):
+
+- **No banner for a Divergence or a Pattern.** Its status, opening date and full sentence sit behind the card's "i", and on its Large view directly under the title. The Status grid stays the place that says what is Open, and the only one that shows a Pattern's Breadth as a visual level. The banner of an Unusual value, on the Data dashboard, stays.
+- **"The worrying way" is no longer shown to Visitors.** They read "an unusual rise" or "an unusual fall", or "unusually high" and "unusually tight" for an Indicator judged on its level. "Worrying" is a judgement (ADR 0001), it does not say what is worrying, and it is wrong for W2, where more AI investment is not worrying in itself. In this record, "the worrying direction" still names the direction a Pattern watches.
+
+Accepted trade-off: with no banner, an Open Divergence is not visible on its card until the "i" is opened. The Owner preferred calm cards.
+
+Approved by the Owner, `schaine`, on 2026-12-25.
