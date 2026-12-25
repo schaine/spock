@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { TODAY } from "./test-database";
 
 // The Large view of one Watched relationship (issue #184): its own page and address, opened by its card's
@@ -19,6 +19,8 @@ const W9 = "Is the AI boom paying for itself?";
 const card = (page: Page, question: string) => page.getByRole("region", { name: question, exact: true });
 const checked = (page: Page, choice: "Region" | "Period") =>
   page.getByRole("radiogroup", { name: choice }).getByRole("radio", { checked: true });
+/** A chart's height, or 0 at the moment it redraws itself to fit its place. */
+const heightOf = async (chart: Locator) => (await chart.boundingBox())?.height ?? 0;
 const breadcrumb = (page: Page) => page.getByRole("navigation", { name: "Breadcrumb" });
 
 test("Expand opens a Watched relationship's page with the dashboard's Region and period; choices there leave the dashboard's alone", async ({ page }) => {
@@ -69,18 +71,21 @@ test("a Pattern opens with the keyboard, its status in words and its chart large
   await open(page);
   const chart = card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, US, Dec 2016 to Dec 2026/ });
   await expect(chart).toBeVisible();
-  const onCard = (await chart.boundingBox())!;
+  let onCard = 0;
+  await expect.poll(async () => (onCard = await heightOf(chart))).toBeGreaterThan(0);
   await card(page, W6).getByRole("link", { name: `Expand ${W6}` }).focus();
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL("/signals/w6");
   await expect(page.getByText("Pattern detected · since Aug 2026")).toBeVisible();
   await expect(chart).toBeVisible();
-  expect((await chart.boundingBox())!.height).toBeGreaterThan(onCard.height + 100);
+  await expect.poll(() => heightOf(chart)).toBeGreaterThan(onCard + 100);
 
   // The Region is changed with the arrow keys, as on the dashboard.
   await page.getByRole("radio", { name: "US" }).focus();
   await page.keyboard.press("ArrowRight");
+  // The focus moves just after the key press: Space pressed sooner would choose US again.
+  await expect(page.getByRole("radio", { name: "FR" })).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page).toHaveURL("/signals/w6?region=FR");
   await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
@@ -90,10 +95,11 @@ test("a Divergence's chart is larger than on its card", async ({ page }) => {
   await open(page);
   const chart = card(page, W4).getByRole("img", { name: /^Under 25 and Everyone, US/ });
   await expect(chart).toBeVisible();
-  const onCard = (await chart.boundingBox())!;
+  let onCard = 0;
+  await expect.poll(async () => (onCard = await heightOf(chart))).toBeGreaterThan(0);
   await open(page, "/signals/w4");
   await expect(chart).toBeVisible();
-  await expect.poll(async () => (await chart.boundingBox())!.height).toBeGreaterThan(onCard.height + 80);
+  await expect.poll(() => heightOf(chart)).toBeGreaterThan(onCard + 80);
 });
 
 test("the Linked to Indicators list keeps the Large view's own Region and period", async ({ page }) => {
