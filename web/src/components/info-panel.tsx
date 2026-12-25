@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsPhone } from "@/lib/use-is-phone";
 
-/** `title` names what the panel is about, and opens it. */
+/** `title` is what the panel is about: its heading, and the button's name ("About [title]"). */
 export function InfoPanel({ title, children }: { title: string; children: ReactNode }) {
   const isPhone = useIsPhone();
   const titleId = useId();
@@ -25,7 +25,7 @@ export function InfoPanel({ title, children }: { title: string; children: ReactN
         <SheetContent side="bottom">
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription asChild>
-            <div>{children}</div>
+            <div className="flex flex-col gap-4">{children}</div>
           </SheetDescription>
         </SheetContent>
       </Sheet>

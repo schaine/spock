@@ -66,13 +66,11 @@ export function WatchedRelationshipCard({
 export function WatchedRelationshipInfo({ relationship, status }: { relationship: WatchedRelationship; status: WatchedRelationshipStatus }) {
   return (
     <InfoPanel title={relationship.question}>
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <span className={CHIP}>W{relationship.number}</span>
-          <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
-        </div>
-        <FullStatus status={status} />
+      <div className="flex items-center gap-2">
+        <span className={CHIP}>W{relationship.number}</span>
+        <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
       </div>
+      <FullStatus status={status} />
     </InfoPanel>
   );
 }
