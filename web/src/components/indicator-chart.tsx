@@ -59,7 +59,9 @@ export function tokens() {
     episode: token("--color-episode"),
     gapWash: token("--color-gap-wash"),
     chip: token("--color-chip"),
-    // The Pattern chart's strips while an Unusual value is open the worrying way.
+    // A Pattern chart's bars below the number needed.
+    heat3: token("--color-heat-3"),
+    // A Pattern chart's strips, until the grid replaces them (data-visualisation.md, "Pattern chart").
     worrying: token("--color-series-worrying"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),

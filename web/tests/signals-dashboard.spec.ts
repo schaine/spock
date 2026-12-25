@@ -111,7 +111,7 @@ test("the four sections show their number, question and summary in order, with t
 /** Every status a card's slot can show (status-grid.spec.ts says which card shows which). */
 const STATUS = /^(Divergence detected|Pattern detected|Nothing detected · checked .+|Too little history to check yet|Not checked: missing data|Not checked yet)$/;
 
-/** The Divergence cards that draw their chart (issue #156); W8 (#158) and the Patterns (#157) come later. */
+/** The Divergence cards that draw their chart (issue #156); W8's (#158) comes later. */
 const DIVERGENCE_CHARTS = [
   "Are workers getting their share of AI's gains?",
   "Is the tech industry growing without hiring?",
@@ -136,7 +136,7 @@ test("every card shows exactly one status, and its chart, No data for US, or Cha
       await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
       await expect(relationship.getByText(/^No data for US$/).or(relationship.getByRole("img", { name: /^.+ and .+, (US|worldwide), / }))).toHaveCount(1);
     } else if (PATTERN_CHARTS.includes(question)) {
-      // A Pattern draws the rows the Region has, and says No data in the others' strips (issue #157).
+      // A Pattern draws its bars as soon as the Region has one of its Indicators (issue #185).
       await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
       await expect(relationship.getByRole("img", { name: /, US, / })).toHaveCount(1);
     } else {
