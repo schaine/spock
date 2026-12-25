@@ -36,9 +36,9 @@
   --color-warning-foreground: var(--color-black);   /* white fails: 2.4:1 */
 
   /* Kind of a detection: a small marker before its words, never in a chart; far apart for colour-blind Visitors */
-  --color-kind-unusual-value: #226929;
+  --color-kind-unusual-value: #612665;
   --color-kind-divergence:    #288dd4;
-  --color-kind-pattern:       #612665;
+  --color-kind-pattern:       #226929;
 
   /* Monochrome ramp (heatmaps, ranked fills) */
   --color-heat-1: var(--color-chip);
