@@ -1,10 +1,11 @@
 // What a Pattern's chart draws on the Signals dashboard (issue #185): column by column, how many of its Indicators
-// show an unusual rise or fall at once, against the number the Pattern needs; and on the Large view, one strip per
-// Indicator (Owner, 2026-12-25; design-system/data-visualisation.md, "Pattern chart").
+// show an unusual rise or fall at once, against the number the Pattern needs; and on the Large view, a grid that says
+// which ones, on the same columns (issue #186; Owner, 2026-12-25; design-system/data-visualisation.md, "Pattern chart").
 // What counts is the checks' own rule (ADR 0007; supabase/functions/_shared/checks.ts, runPatternChecks): the
 // Unusual values recorded in `openings`, in the direction the Pattern watches, so the bars and the Status grid agree.
 // Each release's figure is judged as the checks judge it, for the tooltip and to tell where there is too little
 // history to judge. Read as any Visitor (ADR 0002).
+import { slugOf } from "@/lib/breakdowns";
 import { type Frequency, formatNumber, formatPeriod, formatValue } from "@/lib/format";
 import { loadValues, type Period, periodStart, type Region, YEARS_IN } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
@@ -16,19 +17,33 @@ const MINIMUM_PAST_VALUES = 20;
 /** The frequency a row is drawn at: faster Series are averaged by month, as the checks judge them. */
 export type RowFrequency = "monthly" | "quarterly" | "yearly";
 
-export interface PatternCell {
-  /** The release's period, and the day after it ends: a yearly cell spans the whole year. */
+export interface PatternRelease {
+  /** The release's period, and the day after it ends: a yearly release spans the whole year. */
   start: Date;
   end: Date;
   /** False while there is too little history to judge it. */
   judged: boolean;
-  /** The figure judged, as a Visitor reads it: "+2.1 points over a year", "40.0%". */
-  figureWords: string;
+  /** The figure judged, as a Visitor reads it: "+2.1 points over a year", "40.0%"; null in a Series' first year, with no year before to compare. */
+  figureWords: string | null;
+}
+
+/** What an Indicator shows in one column of the grid: it counted, it was judged and did not, or it had too little history. */
+export type GridState = "counted" | "judged" | "unjudged";
+
+/** One cell of the grid: an Indicator in a column of the bars. */
+export interface GridCell {
+  state: GridState;
+  /** "unusual rise, 3 of 3 months", "no unusual rise", "too little history to judge". */
+  words: string;
+  /** Its latest figure in the column, with its own period when that is not within the column's; null with too little history. */
+  value: string | null;
 }
 
 export interface PatternRow {
   indicator: number;
   name: string;
+  /** Its card's name in the Data dashboard's address: "saving-rate". */
+  slug: string;
   /** The direction the Pattern watches: "up", "down", "tighter". */
   watched: string;
   /** What it shows while it counts: "unusual rise", or "unusually tight" when judged on its level. */
@@ -41,7 +56,7 @@ export interface PatternRow {
   required: boolean;
   frequency: RowFrequency;
   /** Its releases in the period, in time order; null when the Region has none for this Indicator. */
-  cells: PatternCell[] | null;
+  releases: PatternRelease[] | null;
   /** While it counts: an Unusual value open in the direction watched, from the release that opened it to the one that ended it. */
   counts: Span[];
 }
@@ -49,6 +64,11 @@ export interface PatternRow {
 export interface Span {
   start: Date;
   end: Date;
+}
+
+/** A row of the grid, one place per column; null where it has no release. */
+export interface GridRow extends PatternRow {
+  cells: (GridCell | null)[];
 }
 
 /** An Indicator that counts in a column, with its latest figure there, as the bar's tooltip lists it. */
@@ -79,7 +99,7 @@ export interface PatternFigures {
   columnFrequency: RowFrequency;
   columns: PatternColumn[];
   /** The Pattern's Indicators in order, its required one first (W2's AI-exposed occupations). */
-  rows: PatternRow[];
+  rows: GridRow[];
   /** How many of them count this month. */
   now: number;
   /** How many must count at once for the Pattern to open, its required one included. */
@@ -89,7 +109,7 @@ export interface PatternFigures {
 /** Columns wide enough to see on a phone (data-visualisation.md, "What counts"). */
 const COLUMN_FREQUENCY: Record<Period, RowFrequency> = { "5Y": "monthly", "10Y": "quarterly", "30Y": "yearly", MAX: "yearly" };
 
-/** Short names, so a row's name and direction hold on one line on a phone. Full names stay in "Linked to". */
+/** Short names, so a row's name and direction hold on one line on a phone. Full names are on the Data dashboard. */
 const SHORT_NAMES: Record<number, string> = {
   5: "AI-exposed occupations",
   11: "Disposable income",
@@ -167,44 +187,41 @@ function figureWords(figure: number, judged: JudgedOn, series: SeriesRow): strin
 }
 
 /** Each release, with its figure as the checks judge it, and whether there was history enough to judge it then. */
-function judgedCells(
+function judgedReleases(
   values: { date: Date; value: number }[],
   series: SeriesRow,
   judgedOnLevel: boolean,
   majorBreaks: Date[],
-): PatternCell[] {
+): PatternRelease[] {
   const frequency = rowFrequency(series.frequency);
   const judged: JudgedOn = judgedOnLevel ? "level" : series.unit.startsWith("percent") ? "points" : "per cent";
   const byTime = new Map(values.map((v) => [v.date.getTime(), v.value]));
-  const first = values[0]?.date;
   const past: number[] = [];
-  const cells: PatternCell[] = [];
+  const first = values[0].date;
+  const releases: PatternRelease[] = [];
   for (const { date, value } of values) {
     const yearBefore = addMonths(date, -12);
     const earlier = byTime.get(yearBefore.getTime());
-    let figure: number;
+    let figure: number | null = null;
     if (judged === "level") {
       figure = value;
-    } else if (earlier === undefined || majorBreaks.some((b) => yearBefore < b && b <= date)) {
+    } else if (earlier !== undefined && !majorBreaks.some((b) => yearBefore < b && b <= date)) {
       // A change over a year that spans a major Break is never judged, nor counted in the history (ADR 0007).
-      continue;
-    } else if (judged === "points") {
-      figure = clean(value - earlier);
-    } else if (earlier > 0) {
-      figure = clean((value / earlier - 1) * 100);
-    } else {
-      continue;
+      if (judged === "points") figure = clean(value - earlier);
+      else if (earlier > 0) figure = clean((value / earlier - 1) * 100);
     }
-    const enoughHistory = past.length >= MINIMUM_PAST_VALUES && first && monthsBetween(first, date) / 12 >= MINIMUM_YEARS;
-    cells.push({
+    const enoughHistory = past.length >= MINIMUM_PAST_VALUES && monthsBetween(first, date) / 12 >= MINIMUM_YEARS;
+    // With history enough but no figure (a major Break, a missing year before), it is neither usual nor unusual: left out.
+    if (figure === null && enoughHistory) continue;
+    releases.push({
       start: date,
       end: addMonths(date, MONTHS_IN[frequency]),
-      judged: Boolean(enoughHistory),
-      figureWords: figureWords(figure, judged, series),
+      judged: enoughHistory,
+      figureWords: figure === null ? null : figureWords(figure, judged, series),
     });
-    past.push(figure);
+    if (figure !== null) past.push(figure);
   }
-  return cells;
+  return releases;
 }
 
 const rowFrequency = (frequency: Frequency): RowFrequency =>
@@ -260,6 +277,7 @@ async function rowOf(
   const row = {
     indicator: member.indicator_number,
     name: SHORT_NAMES[member.indicator_number] ?? member.indicators.name,
+    slug: slugOf(member.indicators.name),
     watched: member.worrying_words ?? member.worrying_direction,
     unusualWords: unusualWords(member),
     usualWords: `${member.indicators.judged_on === "level" ? "not" : "no"} ${unusualWords(member)}`,
@@ -267,17 +285,17 @@ async function rowOf(
     required: member.required,
     frequency: series ? rowFrequency(series.frequency) : ("monthly" as const),
   };
-  if (!series) return { ...row, cells: null, counts: [] };
+  if (!series) return { ...row, releases: null, counts: [] };
   const [raw, majorBreaks] = await Promise.all([loadValues(series.id, SINCE_ALWAYS), majorBreaksOf(series.id)]);
   const values = row.frequency === "monthly" && series.frequency !== "monthly" ? byMonth(raw) : raw;
-  if (values.length === 0) return { ...row, cells: null, counts: [] };
-  const cells = judgedCells(
+  if (values.length === 0) return { ...row, releases: null, counts: [] };
+  const releases = judgedReleases(
     values,
     series,
     member.indicators.judged_on === "level",
     majorBreaks.map((b) => periodStartOf(b, row.frequency)),
   );
-  return { ...row, cells, counts: spansOf(member, series, openings, stillOpen) };
+  return { ...row, releases, counts: spansOf(member, series, openings, stillOpen) };
 }
 
 /** Whether a span covers a month, as the checks count it: open from the release that opened it until the one that ended it. */
@@ -290,18 +308,41 @@ const isCounting = (row: PatternRow, month: Date) => row.counts.some((s) => cove
 
 /** Its latest figure before a date, as the checks judge it, with its own period, since a quarter's figure holds until the next. */
 function valueBefore(row: PatternRow, date: Date): string {
-  const cell = row.cells?.filter((c) => c.start < date).at(-1);
-  return cell ? `${cell.figureWords} · ${formatPeriod(cell.start, row.frequency)}` : "";
+  const release = row.releases?.filter((r) => r.start < date && r.figureWords !== null).at(-1);
+  return release ? `${release.figureWords} · ${formatPeriod(release.start, row.frequency)}` : "";
 }
 
-/** The column that starts on a date, up to this month: a future month holds nothing to count. */
+/** The months of a column, up to this one: a future month holds nothing to count. */
+function monthsOf(start: Date, end: Date, thisMonth: Date): Date[] {
+  const months: Date[] = [];
+  for (let month = start; month < end && month <= thisMonth; month = addMonths(month, 1)) months.push(month);
+  return months;
+}
+
+/** What an Indicator shows in a column. It counts by the bars' own rule, so the black cells explain the bar above them. */
+function gridCell(row: PatternRow, { start, end }: PatternColumn, thisMonth: Date): GridCell | null {
+  const months = monthsOf(start, end, thisMonth);
+  const counted = months.filter((month) => isCounting(row, month)).length;
+  const releases = (row.releases ?? []).filter((r) => r.start < end && r.end > start);
+  if (counted === 0 && !releases.some((r) => r.judged)) {
+    return releases.length ? { state: "unjudged", words: "too little history to judge", value: null } : null;
+  }
+  // One still counting before the column's own release shows the release that holds until then.
+  const latest = releases.filter((r) => r.figureWords !== null).at(-1);
+  const withinColumn = latest && latest.start >= start && latest.end <= end;
+  const value = withinColumn ? latest.figureWords : valueBefore(row, end);
+  return counted
+    ? { state: "counted", words: `${row.unusualWords}, ${counted} of ${months.length} ${months.length === 1 ? "month" : "months"}`, value }
+    : { state: "judged", words: row.usualWords, value };
+}
+
+/** The column that starts on a date. */
 function columnFrom(start: Date, frequency: RowFrequency, thisMonth: Date, rows: PatternRow[], needed: number): PatternColumn {
   const end = addMonths(start, MONTHS_IN[frequency]);
-  const months: { counting: PatternRow[]; met: boolean }[] = [];
-  for (let month = start; month < end && month <= thisMonth; month = addMonths(month, 1)) {
+  const months = monthsOf(start, end, thisMonth).map((month) => {
     const counting = rows.filter((r) => isCounting(r, month));
-    months.push({ counting, met: counting.length >= needed && rows.every((r) => !r.required || counting.includes(r)) });
-  }
+    return { counting, met: counting.length >= needed && rows.every((r) => !r.required || counting.includes(r)) };
+  });
   const count = Math.max(...months.map((m) => m.counting.length));
   const highest = months.filter((m) => m.counting.length === count);
   // Of several months as high, the tooltip names one that meets the Pattern's conditions if any does, and the latest of those.
@@ -370,8 +411,8 @@ export async function loadPatternFigures(relationship: number, region: Region, p
   const rows = await Promise.all(
     ordered.map((m) => rowOf(m, series.data.find((s) => s.indicator_number === m.indicator_number), openings.data, stillOpen)),
   );
-  const firsts = rows.flatMap((r) => (r.cells?.[0] ? [r.cells[0].start.getTime()] : []));
-  // MAX reaches back to the oldest row, since each row is judged on its own: rows need not share dates.
+  const firsts = rows.flatMap((r) => r.releases?.find((release) => release.figureWords !== null)?.start.getTime() ?? []);
+  // MAX reaches back to the oldest figure judged, since each row is judged on its own: rows need not share dates.
   const from =
     period === "MAX"
       ? new Date(firsts.length ? Math.min(...firsts) : periodStart(today, YEARS_IN["10Y"]).getTime())
@@ -391,8 +432,9 @@ export async function loadPatternFigures(relationship: number, region: Region, p
     columns,
     rows: rows.map((r) => ({
       ...r,
-      cells: r.cells && r.cells.filter((c) => c.end > start),
+      releases: r.releases && r.releases.filter((release) => release.end > start),
       counts: r.counts.filter((s) => s.end > start),
+      cells: columns.map((column) => gridCell(r, column, thisMonth)),
     })),
     now: rows.filter((r) => isCounting(r, thisMonth)).length,
     needed,
@@ -404,8 +446,8 @@ export const countWords = (count: number, outOf: number) => `${count} of ${outOf
 
 /** A row's latest release in words, for screen readers: "Q3 2026, unusually tight", "Q3 2026, no unusual rise". */
 export function latestWords(row: PatternRow): string {
-  const latest = row.cells?.at(-1);
-  if (!latest) return "";
+  const latest = row.releases?.at(-1);
+  if (!latest) return "no release in this period";
   const words = isCounting(row, latest.start)
     ? row.unusualWords
     : latest.judged

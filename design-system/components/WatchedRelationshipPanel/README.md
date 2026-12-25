@@ -22,7 +22,7 @@ Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184) and
 
 ## Large view
 
-The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger (a Pattern's with its strips and their legend under the bars, #185), "Linked to [X] Indicators" for Patterns too, and the status without its sentence; its card is as tall as an Indicator's, and taller where a Pattern has many Indicators; the grid, the sentence and the "i" come in later tickets. W8 gets its button and page with its chart (#158).
+The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, a Pattern's with its grid (#186), and the status without its sentence; its card is as tall as an Indicator's, and taller where a Pattern has many Indicators; the sentence and the "i" come in later tickets. W8 gets its button and page with its chart (#158).
 
 - It opens with the Region and period of the dashboard. Both can be changed there, for this page only, and are kept in the address.
 - The title is a breadcrumb trail, "← Signals / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.

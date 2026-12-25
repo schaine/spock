@@ -30,6 +30,12 @@ export function signalsChoicesFrom(search: Record<string, unknown>): SignalsChoi
   return { region: region === "US" ? undefined : region, period };
 }
 
+/**
+ * The Region and period of a link from the Signals dashboard to the Data dashboard. The Region is always named, since
+ * the Data dashboard opens on All regions otherwise; 10Y, the default of both, is left out.
+ */
+export const dataChoicesFor = (region: Region, period: Period): DashboardChoices => regionAndPeriodFrom({ region, period });
+
 export function dashboardChoicesFrom(search: Record<string, unknown>): DashboardChoices {
   return { ...(isCoreFamily(search.tab) && { tab: search.tab }), ...regionAndPeriodFrom(search) };
 }

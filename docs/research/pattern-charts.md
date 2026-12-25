@@ -229,8 +229,16 @@ Indicators took turns within the year.
 first learn what a Pattern is, and "warning sign" because it is a judgement.
 
 The bars as built (#185), with real figures of 2026-12-25. The strips under them
-on the Large view stay until the grid replaces them:
+on the Large view stayed until the grid replaced them (#186):
 
 ![W6 on the Large view, United States, 10 years, with a bar's tooltip](pattern-charts/bars-large-w6.png)
 ![W6 card, France, 10 years, phone, with a bar's tooltip](pattern-charts/bars-phone-fr-w6.png)
 ![W7 on the Large view, United States, 30 years, phone](pattern-charts/bars-phone-large-w7-30y.png)
+
+The grid as built (#186), with real figures of 2026-12-25. Hatching is darker than
+in the mock-ups, and the rows sit on the card's colour, so that an empty place
+inside a Historical episode does not pass for a grey cell:
+
+![W6 on the Large view, United States, 10 years, with a cell's tooltip](pattern-charts/grid-large-w6.png)
+![W7 on the Large view, United States, 30 years](pattern-charts/grid-large-w7-30y.png)
+![W6 on the Large view, United States, 10 years, phone](pattern-charts/grid-phone-w6.png)

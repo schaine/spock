@@ -59,10 +59,9 @@ export function tokens() {
     episode: token("--color-episode"),
     gapWash: token("--color-gap-wash"),
     chip: token("--color-chip"),
+    card: token("--color-card"),
     // A Pattern chart's bars below the number needed.
     heat3: token("--color-heat-3"),
-    // A Pattern chart's strips, until the grid replaces them (data-visualisation.md, "Pattern chart").
-    worrying: token("--color-series-worrying"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
     // label-1 and label-2, in pixels, for the text the chart draws itself.
