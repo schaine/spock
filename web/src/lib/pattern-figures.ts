@@ -109,7 +109,7 @@ export interface PatternFigures {
 /** Columns wide enough to see on a phone (data-visualisation.md, "What counts"). */
 const COLUMN_FREQUENCY: Record<Period, RowFrequency> = { "5Y": "monthly", "10Y": "quarterly", "30Y": "yearly", MAX: "yearly" };
 
-/** Short names, so a row's name and direction hold on one line on a phone. Full names stay in "Linked to". */
+/** Short names, so a row's name and direction hold on one line on a phone. Full names are on the Data dashboard. */
 const SHORT_NAMES: Record<number, string> = {
   5: "AI-exposed occupations",
   11: "Disposable income",
@@ -411,8 +411,8 @@ export async function loadPatternFigures(relationship: number, region: Region, p
   const rows = await Promise.all(
     ordered.map((m) => rowOf(m, series.data.find((s) => s.indicator_number === m.indicator_number), openings.data, stillOpen)),
   );
-  const firsts = rows.flatMap((r) => (r.releases?.[0] ? [r.releases[0].start.getTime()] : []));
-  // MAX reaches back to the oldest row, since each row is judged on its own: rows need not share dates.
+  const firsts = rows.flatMap((r) => r.releases?.find((release) => release.figureWords !== null)?.start.getTime() ?? []);
+  // MAX reaches back to the oldest figure judged, since each row is judged on its own: rows need not share dates.
   const from =
     period === "MAX"
       ? new Date(firsts.length ? Math.min(...firsts) : periodStart(today, YEARS_IN["10Y"]).getTime())
@@ -447,7 +447,7 @@ export const countWords = (count: number, outOf: number) => `${count} of ${outOf
 /** A row's latest release in words, for screen readers: "Q3 2026, unusually tight", "Q3 2026, no unusual rise". */
 export function latestWords(row: PatternRow): string {
   const latest = row.releases?.at(-1);
-  if (!latest) return "";
+  if (!latest) return "no release in this period";
   const words = isCounting(row, latest.start)
     ? row.unusualWords
     : latest.judged

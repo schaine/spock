@@ -56,6 +56,10 @@ const rowHeight = ({ nameHeight, cellHeight, gap }: GridLayout) => nameHeight + 
 /** The top of a row's cells, from the top of the plot. */
 const cellTop = (layout: GridLayout, row: number) => LARGE_BARS_HEIGHT + BARS_GAP + row * rowHeight(layout) + layout.nameHeight;
 
+/** The row a height in the chart falls in, its name included. */
+const rowAt = (layout: GridLayout, y: number) =>
+  Math.max(0, Math.floor((y - MARGIN.top - cellTop(layout, 0) + layout.nameHeight + layout.gap / 2) / rowHeight(layout)));
+
 /** As tall as the other cards' charts; on a Large view, as tall as its grid needs. */
 const chartHeight = (rows: number, grid: GridLayout | null) =>
   grid ? MARGIN.top + LARGE_BARS_HEIGHT + BARS_GAP + rows * rowHeight(grid) - grid.gap + MARGIN.bottom : CHART_HEIGHT;
@@ -355,7 +359,7 @@ function PatternChart({
         <ul className="sr-only" aria-label="Each Indicator's latest release">
           <li>{nowWords}</li>
           {rows.map((r) => (
-            <li key={r.indicator}>{r.releases?.length ? `${r.name}: ${latestWords(r)}.` : `${r.name}: no data for ${region}.`}</li>
+            <li key={r.indicator}>{r.releases ? `${r.name}: ${latestWords(r)}.` : `${r.name}: no data for ${region}.`}</li>
           ))}
         </ul>
       </div>
@@ -441,7 +445,7 @@ function gridMarks(
   const placed: PlacedCell[] = rows.flatMap((r, row) =>
     r.cells.flatMap((cell, column) => (cell ? [{ ...cell, row, column, start: columns[column].start, end: columns[column].end }] : [])),
   );
-  const noData = rows.flatMap((r, row) => (r.releases === null && !r.cells.some(Boolean) ? [row] : []));
+  const noData = rows.flatMap((r, row) => (r.releases === null ? [row] : []));
   const fills: Record<GridState, string> = { counted: colours.black, judged: colours.chip, unjudged: hatching };
   const cellsIn = (state: GridState) =>
     rect(
@@ -505,12 +509,12 @@ function useGridFocus(grid: GridLayout | null) {
     const strategy = {
       resolve<P extends ChartPoint>(points: readonly P[], { x, y }: { x: number; y: number }): P[] {
         const bar = nearest(points.filter((p) => p.markId === BARS), (p) => Math.abs(p.x - x));
-        if (!bar) return [];
+        // Left of the plot are the names and the numbers: they belong to no column.
+        if (!grid || !bar || x < grid.left) return [];
         if (y < MARGIN.top + LARGE_BARS_HEIGHT + BARS_GAP / 2) return [bar];
-        if (!grid) return [];
-        const row = Math.floor((y - MARGIN.top - cellTop(grid, 0) + grid.nameHeight + grid.gap / 2) / rowHeight(grid));
+        const row = rowAt(grid, y);
         // An empty place, with no release, shows nothing.
-        return points.filter((p) => rowOf(p) === Math.max(0, row) && columnOf(p) === columnOf(bar));
+        return points.filter((p) => rowOf(p) === row && columnOf(p) === columnOf(bar));
       },
       group: <P extends ChartPoint>(_points: readonly P[], { point }: { point: P }): P[] => [point],
       navigation<P extends ChartPoint>(points: readonly P[]): P[] {

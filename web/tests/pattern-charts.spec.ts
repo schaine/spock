@@ -92,7 +92,7 @@ async function follow(page: Page, chart: Locator, columnsBack: number) {
 }
 const tooltip = (page: Page, title: string) => page.getByRole("status").filter({ hasText: title });
 
-test("the three cards draw bars and the number the Pattern needs, without strips, for every Region and period", async ({ page }) => {
+test("the three cards draw bars and the number the Pattern needs, without the grid, for every Region and period", async ({ page }) => {
   for (const { period, from, note } of [
     { period: "5Y", from: "Dec 2021 to Dec 2026", note: null },
     { period: "10Y", from: "Q4 2016 to Q4 2026", note: "Each bar: the highest month of the quarter" },
@@ -107,7 +107,7 @@ test("the three cards draw bars and the number the Pattern needs, without strips
         await expect(pattern.getByText(`How many show an unusual rise or fall? · of ${outOf}`)).toBeVisible();
         await expect(pattern.getByText(new RegExp(`^Pattern needs ${needed}`))).toBeVisible();
         await expect(pattern.getByText(/^Each bar:/)).toHaveText(note ? [note] : []);
-        // The strips' names and legend are on the Large view only.
+        // The grid's names and legend are on the Large view only.
         await expect(pattern.getByText(/ · (up|down|tighter)$/)).toHaveCount(0);
         await expect(pattern.getByText("Too little history to judge", { exact: true })).toHaveCount(0);
       }
@@ -239,6 +239,8 @@ test("the grid's columns stand under the bars, for every period", async ({ page 
     { period: "5Y", columns: 61 },
     { period: "10Y", columns: 41 },
     { period: "30Y", columns: 31 },
+    // From the first change over a year, in 2015.
+    { period: "MAX", columns: 12 },
   ]) {
     await open(page, `/signals/w6?period=${period}`);
     const w6 = card(page, W6);
@@ -327,6 +329,13 @@ test("a cell's tooltip opens by pointer; on a phone a tap pins it, and a tap els
   if (isMobile) await w7.getByText("How many show an unusual rise or fall?").tap();
   else await page.mouse.move(0, 0);
   await expect(shown.filter({ hasText: "Q4 2026" })).toHaveCount(0);
+  // The names and the numbers have nothing to say, left of the first column.
+  if (!isMobile) {
+    const name = (await w7.getByRole("link", { name: "Lending standards", exact: true }).boundingBox())!;
+    await page.mouse.move(name.x + name.width + 70, name.y - 60);
+    await page.mouse.move(name.x + name.width + 72, name.y - 60);
+    await expect(shown.filter({ hasText: "Q4 2016" })).toHaveCount(0);
+  }
   // A row with no data has nothing to say, not its neighbour's words.
   await chart.scrollIntoViewIfNeeded();
   await point(await middleOf("Financial stress"));
