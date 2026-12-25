@@ -5,15 +5,13 @@
 import { Info } from "@phosphor-icons/react";
 import { useId } from "react";
 import { PageLink } from "@/components/text-link";
+import { ICON_BUTTON } from "@/components/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatDay } from "@/lib/format";
 import type { Region } from "@/lib/indicator-data";
 import { INDICATOR_NOTES, sourcesAnchor, TIMING_MEANING, type Timing } from "@/lib/indicator-notes";
 import { useIsPhone } from "@/lib/use-is-phone";
-
-const TRIGGER =
-  "inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A Region shown on the card whose Series is failing for more than a week or late, and when its last new value came. */
 export interface NotUpdated {
@@ -35,7 +33,7 @@ export function IndicatorInfo(props: PanelProps) {
   const isPhone = useIsPhone();
   const titleId = useId();
   const trigger = (
-    <button type="button" aria-label={`About ${name}`} className={TRIGGER}>
+    <button type="button" aria-label={`About ${name}`} className={ICON_BUTTON}>
       <Info size={20} weight="bold" aria-hidden="true" />
     </button>
   );

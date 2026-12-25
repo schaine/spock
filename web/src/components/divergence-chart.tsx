@@ -27,6 +27,7 @@ import { type DivergenceFigures, type DivergenceScale, loadDivergenceFigures } f
 import { formatNumber, formatPeriod } from "@/lib/format";
 import { episodesBetween } from "@/lib/historical-episodes";
 import type { Period, Region } from "@/lib/indicator-data";
+import { cn } from "@/lib/utils";
 
 /** The two lines: headline Indicator black, the second grey, both solid 2 px (data-visualisation.md, Series). */
 const LINES = ["headline", "second"] as const;
@@ -35,8 +36,9 @@ const LINE_SAMPLE: Record<Line, string> = { headline: "Solid black line", second
 const lineColour = (line: Line, colours: ReturnType<typeof tokens>) => (line === "headline" ? colours.black : colours.grey);
 
 /** The tags above the chart, the unit line and the chart: one fixed height, so every state of the card matches. */
-const AREA_HEIGHT = CHART_HEIGHT + 64;
-
+const AREA_HEIGHT = "h-76";
+/** The same on a Large view, shorter on a phone. */
+const LARGE_AREA_HEIGHT = "h-[31.5rem] max-md:h-[26.5rem]";
 
 /** A value as the y-axis writes it: "4.4%", "7,200", "112.5". */
 function onAxis(value: number, scale: DivergenceScale, decimals: number) {
@@ -78,6 +80,7 @@ export function DivergenceFiguresView({
   region,
   chartRegion,
   period,
+  large = false,
 }: {
   relationship: number;
   question: string;
@@ -86,7 +89,10 @@ export function DivergenceFiguresView({
   /** The Region whose figures the chart draws, or null for worldwide figures. */
   chartRegion: Region | null;
   period: Period;
+  /** Drawn larger, on its Large view. */
+  large?: boolean;
 }) {
+  const area = large ? LARGE_AREA_HEIGHT : AREA_HEIGHT;
   const figures = useQuery({
     queryKey: ["divergence", relationship, chartRegion, period],
     // Worldwide figures are read with any Region: only worldwide Series are chosen.
@@ -99,7 +105,7 @@ export function DivergenceFiguresView({
 
   if (figures.isPending) {
     return (
-      <div className="mt-auto flex flex-col gap-3" style={{ height: AREA_HEIGHT }} aria-busy="true">
+      <div className={cn("mt-auto flex flex-col gap-3", area)} aria-busy="true">
         <span className="sr-only">Loading the chart</span>
         <div className="flex gap-3">
           <Skeleton className="h-7 w-32 rounded-full" />
@@ -111,7 +117,7 @@ export function DivergenceFiguresView({
   }
   if (figures.isError) {
     return (
-      <div className="mt-auto flex flex-col items-center justify-center gap-4 text-center" style={{ height: AREA_HEIGHT }}>
+      <div className={cn("mt-auto flex flex-col items-center justify-center gap-4 text-center", area)}>
         <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
         <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
           Reload data
@@ -122,7 +128,7 @@ export function DivergenceFiguresView({
   if (!figures.data) {
     // The card keeps its place and height, so the page does not jump (spec #149, story 9 of the card).
     return (
-      <div className="mt-auto flex items-center justify-center text-center" style={{ height: AREA_HEIGHT }}>
+      <div className={cn("mt-auto flex items-center justify-center text-center", area)}>
         <p className="text-label-1 text-muted-foreground">No data for {region}</p>
       </div>
     );
@@ -130,7 +136,7 @@ export function DivergenceFiguresView({
   const data = figures.data;
   const unit = axisWords(data);
   return (
-    <div className="mt-auto flex min-w-0 flex-col gap-3" style={{ height: AREA_HEIGHT }}>
+    <div className={cn("mt-auto flex min-w-0 flex-col gap-3", area)}>
       {/* The tags are the chart's legend and carry each line's latest value, so the tooltip is never essential. */}
       <ul className="flex flex-wrap gap-2">
         {LINES.map((line, i) => {

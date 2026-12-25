@@ -1,0 +1,139 @@
+import { expect, type Page, test } from "@playwright/test";
+import { TODAY } from "./test-database";
+
+// The Large view of one Watched relationship (issue #184): its own page and address, opened by its card's
+// Expand button, with its own Region and period, its status under the title and its chart, larger.
+
+async function open(page: Page, address = "/") {
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(address);
+}
+
+const W1 = "Are workers getting their share of AI's gains?";
+const W4 = "Are young people hit first?";
+const W6 = "Are households getting worried and cutting back?";
+const W8 = "Is AI adoption showing up in productivity, and where first?";
+const W9 = "Is the AI boom paying for itself?";
+
+/** A card on the Signals dashboard, or the Large view's chart: a region named by the question. */
+const card = (page: Page, question: string) => page.getByRole("region", { name: question, exact: true });
+const checked = (page: Page, choice: "Region" | "Period") =>
+  page.getByRole("radiogroup", { name: choice }).getByRole("radio", { checked: true });
+const breadcrumb = (page: Page) => page.getByRole("navigation", { name: "Breadcrumb" });
+
+test("Expand opens a Watched relationship's page with the dashboard's Region and period; choices there leave the dashboard's alone", async ({ page }) => {
+  await open(page, "/?region=FR&period=30Y");
+  await card(page, W6).getByRole("link", { name: `Expand ${W6}` }).click();
+
+  await expect(page).toHaveURL("/signals/w6?region=FR&period=30Y");
+  await expect(breadcrumb(page)).toHaveText(`Signals/${W6}`);
+  await expect(breadcrumb(page).getByRole("heading", { level: 1, name: W6 })).toBeVisible();
+  await expect(checked(page, "Region")).toHaveText("FR");
+  await expect(checked(page, "Period")).toHaveText("30Y");
+  await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
+  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, Dec 1996 to Dec 2026/ })).toBeVisible();
+
+  // The chart, the status and the address follow the choices.
+  await page.getByRole("radio", { name: "US" }).click();
+  await page.getByRole("radio", { name: "5Y" }).click();
+  await expect(page).toHaveURL("/signals/w6?period=5Y");
+  await expect(page.getByText("Pattern detected · since Aug 2026")).toBeVisible();
+  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, US, Dec 2021 to Dec 2026/ })).toBeVisible();
+
+  await breadcrumb(page).getByRole("link", { name: "Signals" }).click();
+  await expect(page).toHaveURL("/?region=FR&period=30Y");
+  await expect(checked(page, "Region")).toHaveText("FR");
+  await expect(checked(page, "Period")).toHaveText("30Y");
+});
+
+test("a shared address opens the same Region, period, status and chart; its link back opens the dashboard on US and 10Y", async ({ page }) => {
+  await open(page, "/signals/w6?region=FR&period=30Y");
+  await expect(checked(page, "Region")).toHaveText("FR");
+  await expect(checked(page, "Period")).toHaveText("30Y");
+  await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
+  await expect(card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, FR, Dec 1996 to Dec 2026/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Signals" })).toHaveAttribute("aria-current", "page");
+
+  await breadcrumb(page).getByRole("link", { name: "Signals" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("every card with a chart has an Expand button; W8 has none until its chart arrives", async ({ page }) => {
+  await open(page);
+  await expect(card(page, W8)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Expand / })).toHaveCount(8);
+  await expect(card(page, W8).getByRole("link", { name: /^Expand / })).toHaveCount(0);
+});
+
+test("a Pattern opens with the keyboard, its status in words and its chart larger than on its card", async ({ page }) => {
+  await open(page);
+  const chart = card(page, W6).getByRole("img", { name: /^Unemployment fears, .+, US, Dec 2016 to Dec 2026/ });
+  await expect(chart).toBeVisible();
+  const onCard = (await chart.boundingBox())!;
+  await card(page, W6).getByRole("link", { name: `Expand ${W6}` }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL("/signals/w6");
+  await expect(page.getByText("Pattern detected · since Aug 2026")).toBeVisible();
+  await expect(chart).toBeVisible();
+  expect((await chart.boundingBox())!.height).toBeGreaterThan(onCard.height + 100);
+
+  // The Region is changed with the arrow keys, as on the dashboard.
+  await page.getByRole("radio", { name: "US" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL("/signals/w6?region=FR");
+  await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
+});
+
+test("the Linked to Indicators list keeps the Large view's own Region and period", async ({ page }) => {
+  await open(page, "/signals/w4?region=FR&period=30Y");
+  await page.getByRole("button", { name: "Linked to 2 Indicators" }).click();
+  await expect(page.getByRole("menuitem", { name: "Unemployment rate", exact: true })).toHaveAttribute(
+    "href",
+    "/data?region=FR&period=30Y#unemployment-rate",
+  );
+});
+
+test("W9 keeps its Worldwide chip and the same chart whatever the Region", async ({ page }) => {
+  await open(page, "/signals/w9?region=EU");
+  await expect(card(page, W9).getByText("Worldwide", { exact: true })).toBeVisible();
+  await expect(card(page, W9).getByRole("img", { name: /, worldwide, Dec 2016 to Dec 2026/ })).toBeVisible();
+});
+
+test("a Region with no data says so, in a page of the same height", async ({ page }) => {
+  await open(page, "/signals/w1");
+  await expect(card(page, W1).getByRole("img", { name: /^Productivity and Real pay per hour, US/ })).toBeVisible();
+  const before = (await card(page, W1).boundingBox())!;
+  await page.getByRole("radio", { name: "FR" }).click();
+  await expect(card(page, W1).getByText("No data for FR", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not checked: missing data")).toBeVisible();
+  expect((await card(page, W1).boundingBox())!.height).toBe(before.height);
+});
+
+test("an unknown address, or W8's before its chart, is not found, as an unknown Indicator's is", async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  const unknownIndicator = await page.goto("/data/no-such-indicator");
+  const words = await page.getByRole("paragraph").first().innerText();
+  for (const address of ["/signals/w99", "/signals/w8", "/signals/w06"]) {
+    const response = await page.goto(address);
+    expect(response!.status()).toBe(unknownIndicator!.status());
+    await expect(page.getByRole("paragraph").first()).toHaveText(words);
+    await expect(breadcrumb(page)).toHaveCount(0);
+  }
+});
+
+test("on a 375 px phone, a Large view is no wider than the screen, its status right under its title", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const address of ["w2", "w4", "w7"]) {
+    await open(page, `/signals/${address}`);
+    await expect(page.getByRole("region").getByRole("img", { name: /, US, / })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await open(page, "/signals/w4");
+  const status = (await page.getByText(/^Nothing detected/).boundingBox())!;
+  const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const region = (await page.getByRole("radiogroup", { name: "Region" }).boundingBox())!;
+  expect(status.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(status.y).toBeLessThan(region.y);
+});

@@ -3,7 +3,6 @@
 // Data dashboard's Region and period and changes them for this Indicator only; it
 // adds the choice of breakdown, Monthly or Quarterly where both exist, and a switch
 // for the Break ticks. Its address keeps Region, period, breakdown and frequency.
-import { ArrowLeft } from "@phosphor-icons/react";
 import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures } from "@/components/indicator-card";
@@ -11,14 +10,7 @@ import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Page } from "@/components/page";
 import { RegionAndPeriod } from "@/components/region-and-period";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { BackTo, TitleTrail } from "@/components/title-trail";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -201,23 +193,13 @@ function TrailFromDashboard({
   const [dashboard, setDashboard] = useState<DashboardChoices>({ tab });
   useEffect(() => setDashboard(remembered ?? { tab }), [remembered, tab]);
   return (
-    <Breadcrumb className="font-ui text-label-1">
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link to="/data" search={dashboard} className="inline-flex items-baseline gap-1.5">
-              <ArrowLeft size={14} weight="bold" aria-hidden="true" className="self-center" />
-              {tabName}
-            </Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <h1>
-            <BreadcrumbPage>{title}</BreadcrumbPage>
-          </h1>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
+    <TitleTrail
+      title={title}
+      back={
+        <Link to="/data" search={dashboard}>
+          <BackTo>{tabName}</BackTo>
+        </Link>
+      }
+    />
   );
 }

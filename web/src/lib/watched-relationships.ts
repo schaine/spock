@@ -2,6 +2,7 @@
 // read as any Visitor (ADR 0002) from the reference data the checks share
 // (supabase/migrations/20261212120000_watched_relationships.sql).
 import { slugOf } from "@/lib/breakdowns";
+import { drawsDivergence } from "@/lib/divergence-figures";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
@@ -59,6 +60,13 @@ export interface WatchedRelationship {
   /** The Regions with data for it, so a card can say "No data for FR" (spec #149, story 9 of the card). */
   regionsWithData: Region[];
 }
+
+/** Its short name in an address, "w6": its Large view's, and its card's place on the Signals dashboard. */
+export const relationshipSlug = (relationship: number) => `w${relationship}`;
+
+/** Whether it has a Large view: once it has a chart. W8 gets both together (#158). */
+export const hasLargeView = ({ number, kind }: Pick<WatchedRelationship, "number" | "kind">) =>
+  kind === "pattern" || drawsDivergence(number);
 
 interface RelationshipRow {
   number: number;
