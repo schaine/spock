@@ -1,7 +1,7 @@
 // The Status grid at the top of the Signals dashboard, "What's open now?" (design-system/components/StatusGrid,
 // ADR 0009, issue #152): for each Watched relationship and each Region, whether a Divergence or a Pattern is Open,
 // and if not, why. The three Regions always show, whatever Region the charts below show.
-// Kind colours come with the Detection banner (#153): until then, words only.
+// What is Open carries a marker in its kind's colour (#153); the words always name the kind, so colour is never the only clue.
 import { ArrowDown } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -51,7 +51,7 @@ export function StatusGrid({
           <div role="row" className={`${ROW} pb-2`}>
             <span aria-hidden="true" className="max-md:hidden" />
             {REGIONS_IN_SIGNALS_ORDER.map((region) => (
-              <span key={region} role="columnheader" className="px-3 text-label-2 text-muted-foreground max-md:px-2">
+              <span key={region} role="columnheader" className="px-3 text-label-2 text-muted-foreground max-md:px-1">
                 {region}
               </span>
             ))}
@@ -120,9 +120,12 @@ function StatusCell({ status, onClick }: { status: WatchedRelationshipStatus; on
       type="button"
       aria-label={since ? `${words} ${since}` : words}
       onClick={onClick}
-      className={`flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-2 ${status.status === "open" ? "text-foreground" : "text-muted-foreground"}`}
+      className={`flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1 ${status.status === "open" ? "text-foreground" : "text-muted-foreground"}`}
     >
-      <span className="md:hidden">{shortStatusWords(status)}</span>
+      <span className="whitespace-nowrap md:hidden">
+        <KindMarker status={status} />
+        {shortStatusWords(status)}
+      </span>
       <span className="flex flex-col gap-0.5 max-md:hidden">
         <FullWords status={status} />
       </span>
@@ -130,11 +133,23 @@ function StatusCell({ status, onClick }: { status: WatchedRelationshipStatus; on
   );
 }
 
+// A square and a circle, so the kinds also stand apart without their colours.
+const KIND_MARK = { divergence: "rounded-[1px] bg-kind-divergence", pattern: "rounded-full bg-kind-pattern" } as const;
+
+/** A small mark in the kind's colour before the words of what is Open; nothing for a calm status. */
+function KindMarker({ status }: { status: WatchedRelationshipStatus }) {
+  if (status.status !== "open") return null;
+  return <span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 max-md:mr-1 max-md:size-2 ${KIND_MARK[status.kind]}`} />;
+}
+
 function FullWords({ status }: { status: WatchedRelationshipStatus }) {
   const { words, since } = statusWords(status);
   return (
     <>
-      <span className={status.status === "open" ? "font-medium" : undefined}>{words}</span>
+      <span className={status.status === "open" ? "font-medium" : undefined}>
+        <KindMarker status={status} />
+        {words}
+      </span>
       {since && <span className="text-muted-foreground"> {since}</span>}
     </>
   );

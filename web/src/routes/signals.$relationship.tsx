@@ -8,9 +8,10 @@ import { RegionAndPeriod } from "@/components/region-and-period";
 import { BackTo, TitleTrail } from "@/components/title-trail";
 import { Card } from "@/components/ui/card";
 import {
+  FullStatus,
   LinkedIndicators,
-  StatusLine,
   WatchedRelationshipChart,
+  WatchedRelationshipInfo,
   WorldwideChip,
 } from "@/components/watched-relationship-card";
 import { type SignalsChoices, signalsChoicesFrom } from "@/lib/dashboard-choices";
@@ -36,6 +37,7 @@ function LargeView() {
   const { region = "US", period = "10Y" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const titleId = useId();
+  const status = statusOf(statuses, relationship.number, region);
   // Choices replace the address rather than add to the history, so the breadcrumb and the browser's Back both
   // return to the Signals dashboard; the dashboard it came from stays in the history's state.
   const choose = (change: SignalsChoices) =>
@@ -47,7 +49,7 @@ function LargeView() {
       heading={
         <div className="flex min-w-0 flex-col gap-3">
           <TrailFromSignals title={relationship.question} />
-          <StatusLine status={statusOf(statuses, relationship.number, region)} />
+          <FullStatus status={status} />
         </div>
       }
       actions={
@@ -61,18 +63,22 @@ function LargeView() {
       }
     >
       {/* As tall as an Indicator's Large view; a Pattern with many Indicators grows past it. */}
-      <Card role="region" aria-labelledby={titleId} className="mt-8 min-h-[38rem] max-md:min-h-[32rem] max-md:p-5">
+      <Card role="region" aria-labelledby={titleId} className="relative mt-8 min-h-[38rem] max-md:min-h-[32rem] max-md:p-5">
         {/* The chart's accessible name; the page's title already shows it. */}
         <span id={titleId} className="sr-only">
           {relationship.question}
         </span>
-        {/* A Pattern's Indicators are linked from the names in its grid. */}
-        {relationship.kind === "divergence" && (
-          <header className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-            <LinkedIndicators relationship={relationship} region={region} period={period} />
+        {/* On a computer, a Pattern's "i" sits beside its chart's caption rather than alone on a line. */}
+        <header
+          className={`flex min-h-8 items-center justify-between gap-3 ${relationship.kind === "pattern" ? "md:absolute md:top-7 md:right-7" : ""}`}
+        >
+          {/* A Pattern's Indicators are linked from the names in its grid. */}
+          {relationship.kind === "divergence" && <LinkedIndicators relationship={relationship} region={region} period={period} />}
+          <div className="ml-auto flex items-center gap-2">
             <WorldwideChip relationship={relationship} />
-          </header>
-        )}
+            <WatchedRelationshipInfo relationship={relationship} status={status} />
+          </div>
+        </header>
         <WatchedRelationshipChart relationship={relationship} region={region} period={period} large />
       </Card>
     </Page>

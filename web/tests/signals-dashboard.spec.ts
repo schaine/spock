@@ -3,8 +3,8 @@ import { TODAY } from "./test-database";
 
 // The Signals dashboard, Spock's home page (issue #151, spec #149): its title,
 // the "Over time" Region and period choices, and its four sections of
-// Watched relationship cards. The Divergence charts (divergence-charts.spec.ts), the Status grid and the
-// cards' statuses (status-grid.spec.ts) have their own tests.
+// Watched relationship cards. The Divergence charts (divergence-charts.spec.ts), the Status grid
+// (status-grid.spec.ts) and the cards' statuses (status-panel.spec.ts) have their own tests.
 
 async function openSignals(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
@@ -108,9 +108,6 @@ test("the four sections show their number, question and summary in order, with t
   }
 });
 
-/** Every status a card's slot can show (status-grid.spec.ts says which card shows which). */
-const STATUS = /^(Divergence detected|Pattern detected|Nothing detected · checked .+|Too little history to check yet|Not checked: missing data|Not checked yet)$/;
-
 /** The Divergence cards that draw their chart (issue #156); W8's (#158) comes later. */
 const DIVERGENCE_CHARTS = [
   "Are workers getting their share of AI's gains?",
@@ -126,11 +123,10 @@ const PATTERN_CHARTS = [
   "Is the financial system turning against firms and households?",
 ];
 
-test("every card shows exactly one status, and its chart, No data for US, or Chart coming soon until its chart arrives", async ({ page }) => {
+test("every card shows its chart, No data for US, or Chart coming soon until its chart arrives", async ({ page }) => {
   await openSignals(page);
   for (const question of ALL_CARDS) {
     const relationship = card(page, question);
-    await expect(relationship.getByText(STATUS)).toHaveCount(1);
     if (DIVERGENCE_CHARTS.includes(question)) {
       // The test database has no output of the information industry, so W3 has no data.
       await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
@@ -210,7 +206,6 @@ test("a card whose Region has no data says so, keeping its place and height", as
   await page.getByRole("radio", { name: "FR" }).click();
   await expect(w1.getByText("No data for FR", { exact: true })).toBeVisible();
   await expect(chart).toHaveCount(0);
-  await expect(w1.getByText("Not checked: missing data", { exact: true })).toBeVisible();
   const after = await w1.boundingBox();
   expect(after!.height).toBe(before!.height);
   // W1 keeps its place, still the only card of its section.
