@@ -1,6 +1,6 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
-// its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
-// Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156), a
+// its question and, for the Region chosen for the whole page, its chart (ADR 0009). Its id, its kind and its status,
+// the same as in the Status grid, are behind its "i" (issue #153), so the card stays calm. A Divergence draws its chart (#156), a
 // Pattern the bars that count its Indicators (#185); until its chart arrives, W8 (#158) reads "Chart coming soon".
 // Its Large view (routes/signals.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
 import { ArrowsOutSimple, CaretDown } from "@phosphor-icons/react";
@@ -9,6 +9,7 @@ import { useId } from "react";
 import { DivergenceFiguresView } from "@/components/divergence-chart";
 import { PatternFiguresView } from "@/components/pattern-chart";
 import { ICON_BUTTON } from "@/components/icon-button";
+import { InfoPanel } from "@/components/info-panel";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -41,22 +42,38 @@ export function WatchedRelationshipCard({
   return (
     <Card role="region" aria-labelledby={titleId} className="h-full max-md:p-5">
       <header className="flex flex-col gap-4">
-        {/* As tall as the Expand button, so a card without one (W8) lines up with its neighbour. */}
-        <div className="flex min-h-8 items-center gap-2">
-          <span className={CHIP}>W{relationship.number}</span>
-          <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
-          <WorldwideChip relationship={relationship} />
-          {hasLargeView(relationship) && <ExpandLink relationship={relationship} region={region} period={period} />}
+        <div className="flex items-start justify-between gap-4">
+          <h3 id={titleId} className="font-display text-heading-2">
+            {relationship.question}
+          </h3>
+          <div className="flex shrink-0 items-center gap-1">
+            <WatchedRelationshipInfo relationship={relationship} status={status} />
+            {hasLargeView(relationship) && <ExpandLink relationship={relationship} region={region} period={period} />}
+          </div>
         </div>
-        <h3 id={titleId} className="font-display text-heading-2">
-          {relationship.question}
-        </h3>
-        <LinkedIndicators relationship={relationship} region={region} period={period} />
+        {/* As tall as W9's chip, so a card without one lines up with its neighbour. */}
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-3">
+          <LinkedIndicators relationship={relationship} region={region} period={period} />
+          <WorldwideChip relationship={relationship} />
+        </div>
       </header>
-      {/* The status slot: always exactly one status, so a card is never silent. */}
-      <StatusLine status={status} />
       <WatchedRelationshipChart relationship={relationship} region={region} period={period} />
     </Card>
+  );
+}
+
+/** Its "i" panel, on its card and on its Large view: its id and kind, then its status in full. */
+export function WatchedRelationshipInfo({ relationship, status }: { relationship: WatchedRelationship; status: WatchedRelationshipStatus }) {
+  return (
+    <InfoPanel title={relationship.question}>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <span className={CHIP}>W{relationship.number}</span>
+          <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
+        </div>
+        <FullStatus status={status} />
+      </div>
+    </InfoPanel>
   );
 }
 
@@ -70,7 +87,7 @@ function ExpandLink({ relationship, region, period }: { relationship: WatchedRel
       search={choices}
       state={{ signals: choices }}
       aria-label={`Expand ${relationship.question}`}
-      className={`ml-auto ${ICON_BUTTON}`}
+      className={ICON_BUTTON}
     >
       <ArrowsOutSimple size={20} weight="bold" aria-hidden="true" />
     </Link>
@@ -130,22 +147,26 @@ export function WatchedRelationshipChart({
 }
 
 /**
- * A Watched relationship's status in words, as in the Status grid. An Open Divergence or Pattern stands out from the calm
- * statuses until the Detection banner replaces it (#153); a calm card says when it was checked.
+ * A Watched relationship's status in full, always exactly one: for an Open Divergence or Pattern, its opening date,
+ * its factual sentence and, when it was found looking back, when; otherwise one quiet line.
  */
-export function StatusLine({ status }: { status: WatchedRelationshipStatus }) {
+export function FullStatus({ status }: { status: WatchedRelationshipStatus }) {
   const { words, since } = statusWords(status);
-  if (status.status === "open") {
+  if (status.status !== "open") {
     return (
-      <p className="text-label-2">
-        <span className="font-medium">{words}</span> <span className="text-muted-foreground">· {since}</span>
+      <p className="text-label-2 text-muted-foreground">
+        {status.status === "nothing_detected" ? `${words} · checked ${checkedDay(status.checkedAt)}` : words}
       </p>
     );
   }
   return (
-    <p className="text-label-2 text-muted-foreground">
-      {status.status === "nothing_detected" ? `${words} · checked ${checkedDay(status.checkedAt)}` : words}
-    </p>
+    <div className="flex max-w-2xl flex-col gap-2">
+      <p className="text-label-2">
+        {words} <span className="text-muted-foreground">· {since}</span>
+      </p>
+      <p className="text-label-1 leading-[1.3]">{status.sentence}</p>
+      {status.foundLabel && <p className="text-label-2 text-muted-foreground">{status.foundLabel}</p>}
+    </div>
   );
 }
 

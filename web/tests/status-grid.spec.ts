@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CHECKS_RAN_ON, TODAY } from "./test-database";
 
-// The Status grid at the top of the Signals dashboard, "What's open now?", and the status slot of each
-// Watched relationship card (issue #152, spec #149, ADR 0009), read from the known findings of the test database.
+// The Status grid at the top of the Signals dashboard, "What's open now?" (issue #152, spec #149,
+// ADR 0009), read from the known findings of the test database. The cards' own statuses are in status-panel.spec.ts.
 
 async function openSignals(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
@@ -78,28 +78,6 @@ test("each cell shows exactly one status, and an ended Divergence no longer show
   }
 });
 
-test("each card's status slot shows the same status in words, for the Region chosen for the charts", async ({ page }) => {
-  await openSignals(page);
-  await expect(card(page, W1).getByText("Divergence detected", { exact: true })).toBeVisible();
-  await expect(card(page, W1).getByText("· since Apr 2026", { exact: true })).toBeVisible();
-  await expect(card(page, W6).getByText("Pattern detected", { exact: true })).toBeVisible();
-  // A calm card says when it was checked; the ended Divergence of W4 in the United States no longer shows.
-  await expect(card(page, W4).getByText(`Nothing detected · checked ${CHECKS_RAN_ON}`, { exact: true })).toBeVisible();
-  await expect(card(page, W4).getByText("Divergence detected")).toHaveCount(0);
-  await expect(card(page, W5).getByText("Not checked yet", { exact: true })).toBeVisible();
-  await expect(card(page, W9).getByText("Too little history to check yet", { exact: true })).toBeVisible();
-
-  await openSignals(page, "/?region=FR");
-  await expect(card(page, W1).getByText("Not checked: missing data", { exact: true })).toBeVisible();
-  await expect(card(page, W4).getByText("Divergence detected", { exact: true })).toBeVisible();
-  await expect(card(page, W4).getByText("· since Mar 2026", { exact: true })).toBeVisible();
-  await expect(card(page, W6).getByText(`Nothing detected · checked ${CHECKS_RAN_ON}`, { exact: true })).toBeVisible();
-
-  await openSignals(page, "/?region=EU");
-  await expect(card(page, W4).getByText("Too little history to check yet", { exact: true })).toBeVisible();
-  await expect(card(page, W6).getByText("Not checked yet", { exact: true })).toBeVisible();
-});
-
 test("on a computer, a cell tap chooses its Region for the charts, in the address, and brings its card into view", async ({ page }) => {
   test.skip(test.info().project.name !== "computer", "a phone's tap first shows the full words");
   await openSignals(page, "/?period=30Y");
@@ -143,6 +121,38 @@ test("on a phone, the three columns stay with short words, and a tap shows the f
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL("/?region=FR");
   await expect(card(page, W4).getByRole("heading", { name: W4 })).toBeInViewport();
+});
+
+/** The colours drawn as a small filled mark in a cell; the words themselves have no fill. */
+const markColours = (page: Page, question: string, region: "US" | "FR" | "EU") =>
+  cell(page, question, region)
+    .getByRole("button")
+    .evaluate((button) =>
+      [...button.querySelectorAll("*")]
+        .filter((e) => e.getClientRects().length > 0)
+        .map((e) => getComputedStyle(e).backgroundColor)
+        .filter((colour) => colour !== "rgba(0, 0, 0, 0)"),
+    );
+
+test("an Open cell carries its kind's marker before words that still name the kind; a calm cell has none", async ({ page }) => {
+  await openSignals(page);
+  await expect(cell(page, W1, "US").getByRole("button")).toHaveAccessibleName(/^Divergence detected/);
+  await expect(cell(page, W6, "US").getByRole("button")).toHaveAccessibleName(/^Pattern detected/);
+  const divergence = await markColours(page, W1, "US");
+  const pattern = await markColours(page, W6, "US");
+  expect(divergence).toHaveLength(1);
+  expect(pattern).toHaveLength(1);
+  expect(pattern).not.toEqual(divergence);
+  expect(await markColours(page, W4, "FR")).toEqual(divergence);
+  for (const region of ["US", "EU"] as const) expect(await markColours(page, W4, region)).toEqual([]);
+});
+
+test("on a 375 px phone, a marker and its word stay on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openSignals(page);
+  const calm = (await cell(page, W4, "US").getByRole("button").boundingBox())!;
+  const open = (await cell(page, W4, "FR").getByRole("button").boundingBox())!;
+  expect(open.height).toBe(calm.height);
 });
 
 test("no Unusual value shows anywhere on the page, though one is Open", async ({ page }) => {

@@ -6,14 +6,14 @@ The card for one Watched relationship on the Signals dashboard: its question and
 
 ## Anatomy
 
-Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184) and a Pattern's bars (#185) are built, but the "i" is not, so the chips and the status are still on the card, with the Expand button on the chips' line.
+Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a Pattern's bars (#185) and the "i" (#153) are built; its Past list is not yet (#154).
 
 - **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
-- **Nothing else above the chart:** no id or kind chip, no status line and no Detection banner. One exception: W9 keeps its "Worldwide" chip on the card, since it explains why the Region choice does not change its chart.
+- **Nothing else above the chart:** no id or kind chip, no status line and no Detection banner. One exception: W9 keeps its "Worldwide" chip on the card, since it explains why the Region choice does not change its chart; it sits at the right of the "Linked to" line, as on its Large view.
 - **"i" panel**, opened by a click, a tap or the keyboard, never by hover (a `Popover` on a computer, a `Sheet` from the bottom on a phone, as on the Chart card). In this order:
   1. the chips: id (`W1`) and kind (Divergence or Pattern);
-  2. the status, always exactly one: "Divergence detected" or "Pattern detected", with its opening date, its full factual sentence (ADR 0007) and, where they apply, "Found on [date], from today's figures" and "No longer met after the Revision of [date]"; or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet";
+  2. the status, always exactly one and without its kind's marker, which belongs to the Status grid: "Divergence detected" or "Pattern detected", with its opening date, its full factual sentence (ADR 0007) and, where they apply, "Found on [date], from today's figures" and "No longer met after the Revision of [date]"; or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet";
   3. the **Past** list: each ended Divergence or Pattern of this Watched relationship in the chosen Region, newest first, with its opening and end dates and its sentence.
 - **Chart:** one per card. A Divergence is drawn as a **Divergence chart** and a Pattern as the bars of a **Pattern chart** (`data-visualisation.md`).
 - No Region switch and no Measure switch: the Region and period are chosen once for the page, under "Over time" (ADR 0009). W8 always shows the three Regions.
@@ -22,11 +22,11 @@ Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184) and
 
 ## Large view
 
-The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, a Pattern's with its grid (#186), and the status without its sentence; its card is as tall as an Indicator's, and taller where a Pattern has many Indicators; the sentence and the "i" come in later tickets. W8 gets its button and page with its chart (#158).
+The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, and a Pattern's with its grid (#186); its card is as tall as an Indicator's, and taller where a Pattern has many Indicators. W8 gets its button and page with its chart (#158).
 
 - It opens with the Region and period of the dashboard. Both can be changed there, for this page only, and are kept in the address.
 - The title is a breadcrumb trail, "← Signals / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.
-- **The status in words, with its sentence when something is Open, directly under the title.** The chips and the Past list stay behind the "i".
+- **The status in words, with its sentence when something is Open, directly under the title.** The chips and the Past list stay behind the "i", at the right of the card's header.
 - **A Pattern:** the bars, with the grid under them. Each Indicator's name in the grid links to its card on the Data dashboard, so there is no "Linked to" list.
 - **A Divergence:** the same chart as on the card, larger, with "Linked to [X] Indicators".
 

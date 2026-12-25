@@ -1,0 +1,163 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { CHECKS_RAN_ON, FOUND_ON_FIRST_RUN, TODAY, W1_US_SENTENCE, W4_FR_SENTENCE, W6_US_SENTENCE } from "./test-database";
+
+// The "i" panel of each Watched relationship card (issue #153, ADR 0007 and ADR 0009 as amended on 2026-12-25):
+// its id, its kind and its status, with the opening date and the factual sentence of what is Open. The card
+// itself shows none of them.
+
+async function open(page: Page, address = "/") {
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(address);
+  // The server draws the cards before the page answers a tap; once their charts have loaded, it does.
+  await expect(page.getByRole("region").first()).toBeVisible();
+  await expect(page.getByText("Loading the chart")).toHaveCount(0);
+}
+
+const W1 = "Are workers getting their share of AI's gains?";
+const W4 = "Are young people hit first?";
+const W5 = "Are employers hiring less without laying off yet?";
+const W6 = "Are households getting worried and cutting back?";
+const W9 = "Is the AI boom paying for itself?";
+
+const card = (page: Page, question: string) => page.getByRole("region", { name: question, exact: true });
+const infoButton = (page: Page, question: string) =>
+  card(page, question).getByRole("button", { name: `About ${question}`, exact: true });
+
+async function openPanel(page: Page, question: string) {
+  await infoButton(page, question).click();
+  const panel = page.getByRole("dialog", { name: question, exact: true });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Each text sits under the one before it, once a phone's sheet has finished sliding up. */
+async function expectInOrder(...texts: Locator[]) {
+  await expect(async () => {
+    const tops = [];
+    for (const text of texts) tops.push((await text.boundingBox())!.y);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  }).toPass({ timeout: 5000 });
+}
+
+test("no card shows its id, its kind or its status; W9 still says Worldwide", async ({ page }) => {
+  await open(page);
+  // The Status grid, which does say the statuses, is not one of these regions.
+  const cards = page.getByRole("region");
+  await expect(card(page, W1)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^About / })).toHaveCount(9);
+  for (const words of [/^W\d$/, /^(Divergence|Pattern)$/, /detected/, /^Not checked/, /^Too little history/]) {
+    await expect(cards.getByText(words)).toHaveCount(0);
+  }
+  await expect(cards.getByText("Worldwide", { exact: true })).toHaveCount(1);
+  await expect(card(page, W9).getByText("Worldwide", { exact: true })).toBeVisible();
+});
+
+test("an Open Divergence's panel gives its id and kind, then its status, opening date and sentence", async ({ page }) => {
+  await open(page);
+  const panel = await openPanel(page, W1);
+  const status = panel.getByText("Divergence detected · since Apr 2026", { exact: true });
+  const sentence = panel.getByText(W1_US_SENTENCE, { exact: true });
+  await expect(status).toBeVisible();
+  await expect(sentence).toBeVisible();
+  await expect(panel.getByText("Divergence", { exact: true })).toBeVisible();
+  await expectInOrder(panel.getByText("W1", { exact: true }), status, sentence);
+  // Found on an ordinary night, so nothing says it was found looking back.
+  await expect(panel.getByText(/^Found on/)).toHaveCount(0);
+});
+
+test("an Open Pattern's panel gives its status, opening date and sentence", async ({ page }) => {
+  await open(page);
+  const panel = await openPanel(page, W6);
+  await expect(panel.getByText("W6", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Pattern", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Pattern detected · since Aug 2026", { exact: true })).toBeVisible();
+  await expect(panel.getByText(W6_US_SENTENCE, { exact: true })).toBeVisible();
+});
+
+test("the panel follows the Region chosen, and says when a Divergence was found looking back", async ({ page }) => {
+  await open(page, "/?region=FR");
+  const panel = await openPanel(page, W4);
+  await expect(panel.getByText("Divergence detected · since Mar 2026", { exact: true })).toBeVisible();
+  await expect(panel.getByText(W4_FR_SENTENCE, { exact: true })).toBeVisible();
+  await expect(panel.getByText(FOUND_ON_FIRST_RUN, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // No longer met after a Revision, so not Open: nothing of it shows as a finding.
+  const households = await openPanel(page, W6);
+  await expect(households.getByText(`Nothing detected · checked ${CHECKS_RAN_ON}`, { exact: true })).toBeVisible();
+});
+
+test("a panel with nothing Open says so in one quiet line, without a sentence", async ({ page }) => {
+  for (const { address, question, words } of [
+    // W4's Divergence in the United States has ended.
+    { address: "/", question: W4, words: `Nothing detected · checked ${CHECKS_RAN_ON}` },
+    { address: "/", question: W5, words: "Not checked yet" },
+    { address: "/", question: W9, words: "Too little history to check yet" },
+    { address: "/?region=FR", question: W1, words: "Not checked: missing data" },
+    { address: "/?region=EU", question: W4, words: "Too little history to check yet" },
+  ]) {
+    await open(page, address);
+    const panel = await openPanel(page, question);
+    await expect(panel.getByText(words, { exact: true })).toBeVisible();
+    await expect(panel.getByRole("paragraph")).toHaveCount(1);
+  }
+});
+
+test("the panel opens with Enter and closes with Escape, not on hover, and the card keeps its height", async ({ page }) => {
+  await open(page);
+  await expect(card(page, W1).getByRole("img", { name: /^Productivity and Real pay per hour/ })).toBeVisible();
+  const button = infoButton(page, W1);
+  // Hidden included: an open sheet hides the page behind it from assistive technology.
+  const cardAnyway = page.getByRole("region", { name: W1, exact: true, includeHidden: true });
+  const before = (await cardAnyway.boundingBox())!.height;
+  await button.hover();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog", { name: W1, exact: true });
+  await expect(panel.getByText(W1_US_SENTENCE, { exact: true })).toBeVisible();
+  expect((await cardAnyway.boundingBox())!.height).toBe(before);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test("the panel is a small pop-over on a computer and a sheet from the bottom on a phone", async ({ page }, testInfo) => {
+  await open(page);
+  const panel = await openPanel(page, W1);
+  const screen = page.viewportSize()!;
+  if (testInfo.project.name === "phone") {
+    // The sheet slides up: wait until it rests on the bottom edge, full width.
+    await expect.poll(async () => {
+      const box = (await panel.boundingBox())!;
+      return [box.width, Math.round(box.y + box.height)];
+    }).toEqual([screen.width, screen.height]);
+  } else {
+    expect((await panel.boundingBox())!.width).toBeLessThan(screen.width / 2);
+  }
+});
+
+test("a Large view shows the status, opening date and sentence under its title, with the chips behind its i", async ({ page }) => {
+  await open(page, "/signals/w1");
+  const main = page.getByRole("main");
+  const status = main.getByText("Divergence detected · since Apr 2026", { exact: true });
+  const sentence = main.getByText(W1_US_SENTENCE, { exact: true });
+  await expect(status).toBeVisible();
+  await expectInOrder(page.getByRole("heading", { level: 1, name: W1 }), status, sentence, card(page, W1));
+  await expect(main.getByText("W1", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("Divergence", { exact: true })).toHaveCount(0);
+
+  const panel = await openPanel(page, W1);
+  await expect(panel.getByText("W1", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Divergence", { exact: true })).toBeVisible();
+  await expect(panel.getByText(W1_US_SENTENCE, { exact: true })).toBeVisible();
+});
+
+test("a Pattern's Large view has the same i, and the label of what was found looking back shows under the title", async ({ page }) => {
+  await open(page, "/signals/w6");
+  const panel = await openPanel(page, W6);
+  await expect(panel.getByText("W6", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Pattern", { exact: true })).toBeVisible();
+
+  await open(page, "/signals/w4?region=FR");
+  await expect(page.getByText(FOUND_ON_FIRST_RUN, { exact: true })).toBeVisible();
+});
