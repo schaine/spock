@@ -1,8 +1,8 @@
 // The Large view of one Watched relationship (issue #184): a full page at its own short address, /signals/w6,
 // opened by its card's Expand button. It starts from the Signals dashboard's Region and period and changes them
 // for this page only; its address keeps them.
-import { createFileRoute, Link, notFound, useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useId } from "react";
 import { Page } from "@/components/page";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { BackTo, TitleTrail } from "@/components/title-trail";
@@ -14,6 +14,7 @@ import {
   WorldwideChip,
 } from "@/components/watched-relationship-card";
 import { type SignalsChoices, signalsChoicesFrom } from "@/lib/dashboard-choices";
+import { useRememberedChoices } from "@/lib/use-remembered-choices";
 import { loadWatchedRelationshipStatuses, statusOf } from "@/lib/watched-relationship-statuses";
 import { hasLargeView, loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug } from "@/lib/watched-relationships";
 
@@ -77,10 +78,7 @@ function LargeView() {
 
 /** "← Signals / [question]", back to the Signals dashboard as the Visitor left it, or as it opens from a shared link. */
 function TrailFromSignals({ title }: { title: string }) {
-  const remembered = useRouterState({ select: (s) => s.location.state.signals });
-  // The server cannot see the history: the link reads it once in the browser, so both draw the same page first.
-  const [signals, setSignals] = useState<SignalsChoices>({});
-  useEffect(() => setSignals(remembered ?? {}), [remembered]);
+  const signals = useRememberedChoices("signals") ?? {};
   return (
     <TitleTrail
       title={title}

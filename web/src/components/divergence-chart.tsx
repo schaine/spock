@@ -37,7 +37,7 @@ const lineColour = (line: Line, colours: ReturnType<typeof tokens>) => (line ===
 
 /** The tags above the chart, the unit line and the chart: one fixed height, so every state of the card matches. */
 const AREA_HEIGHT = "h-76";
-/** The same on a Large view, shorter on a phone. */
+/** The same on a Large view, shorter on a phone: what its card (38 rem, 32 rem) has left under the header. */
 const LARGE_AREA_HEIGHT = "h-[31.5rem] max-md:h-[26.5rem]";
 
 /** A value as the y-axis writes it: "4.4%", "7,200", "112.5". */

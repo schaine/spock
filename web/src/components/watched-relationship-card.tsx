@@ -2,6 +2,7 @@
 // its question, its status and, for the Region chosen for the whole page, its chart (ADR 0009).
 // Its status is the same as in the Status grid, in words (issue #152). A Divergence draws its chart (#156), a
 // Pattern its count of Indicators pointing the worrying way (#157); until its chart arrives, W8 (#158) reads "Chart coming soon".
+// Its Large view (routes/signals.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
 import { ArrowsOutSimple, CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";

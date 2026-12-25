@@ -86,6 +86,16 @@ test("a Pattern opens with the keyboard, its status in words and its chart large
   await expect(page.getByText("Nothing detected · checked 4 Dec 2026")).toBeVisible();
 });
 
+test("a Divergence's chart is larger than on its card", async ({ page }) => {
+  await open(page);
+  const chart = card(page, W4).getByRole("img", { name: /^Under 25 and Everyone, US/ });
+  await expect(chart).toBeVisible();
+  const onCard = (await chart.boundingBox())!;
+  await open(page, "/signals/w4");
+  await expect(chart).toBeVisible();
+  await expect.poll(async () => (await chart.boundingBox())!.height).toBeGreaterThan(onCard.height + 80);
+});
+
 test("the Linked to Indicators list keeps the Large view's own Region and period", async ({ page }) => {
   await open(page, "/signals/w4?region=FR&period=30Y");
   await page.getByRole("button", { name: "Linked to 2 Indicators" }).click();
@@ -125,9 +135,9 @@ test("an unknown address, or W8's before its chart, is not found, as an unknown 
 
 test("on a 375 px phone, a Large view is no wider than the screen, its status right under its title", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const address of ["w2", "w4", "w7"]) {
+  for (const address of ["w1", "w2", "w4", "w7", "w9"]) {
     await open(page, `/signals/${address}`);
-    await expect(page.getByRole("region").getByRole("img", { name: /, US, / })).toBeVisible();
+    await expect(page.getByRole("region").getByRole("img", { name: /, (US|worldwide), / })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
   await open(page, "/signals/w4");
