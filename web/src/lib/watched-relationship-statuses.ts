@@ -7,7 +7,15 @@ import { visitorDatabase } from "@/lib/supabase";
 
 /** Exactly one status per Watched relationship and Region. Dates are ISO strings, so the page can carry them. */
 export type WatchedRelationshipStatus =
-  | { status: "open"; kind: "divergence" | "pattern"; openedPeriod: string }
+  | {
+      status: "open";
+      kind: "divergence" | "pattern";
+      openedPeriod: string;
+      /** The factual sentence the checks wrote (ADR 0007). */
+      sentence: string;
+      /** "Found on [date], from today's figures", for one found on the checks' first run. */
+      foundLabel: string | null;
+    }
   | { status: "nothing_detected"; checkedAt: string }
   | { status: "too_little_history" }
   | { status: "missing_data" }
@@ -70,6 +78,8 @@ interface OpeningRow {
   region_code: Region | null;
   compared_region_code?: Region | null;
   opened_period: string;
+  sentence: string;
+  label: string | null;
 }
 
 /**
@@ -123,6 +133,8 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
         status: "open",
         kind: row.kind,
         openedPeriod: row.opened_period,
+        sentence: row.sentence,
+        foundLabel: row.label,
       };
     }
   }
