@@ -10,7 +10,7 @@ import { Cta } from "@/components/ui/cta";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { Region } from "@/lib/indicator-data";
 import { useIsPhone } from "@/lib/use-is-phone";
-import { comparesRegions, isWorldwide, REGIONS_IN_SIGNALS_ORDER, SECTIONS, type WatchedRelationship } from "@/lib/watched-relationships";
+import { isWorldwide, REGIONS_IN_SIGNALS_ORDER, sameInEveryRegion, SECTIONS, type WatchedRelationship } from "@/lib/watched-relationships";
 import {
   checkedDay,
   shortStatusWords,
@@ -72,7 +72,7 @@ export function StatusGrid({
                   <span role="rowheader" className="text-label-1 max-md:col-span-3">
                     {relationship.question}
                   </span>
-                  {comparesRegions(relationship) || isWorldwide(relationship) ? (
+                  {sameInEveryRegion(relationship) ? (
                     <span role="cell" aria-colspan={3} className="col-span-3 min-w-0">
                       <WideStatusCell
                         label={isWorldwide(relationship) ? "Worldwide" : undefined}

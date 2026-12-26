@@ -67,7 +67,11 @@ export const relationshipSlug = (relationship: number) => `w${relationship}`;
 export const isWorldwide = ({ number }: Pick<WatchedRelationship, "number">) => number === 9;
 
 /** W8 compares the three Regions with each other, so its status and its chart cover all three whatever the Region (ADR 0009). */
-export const comparesRegions = ({ number }: Pick<WatchedRelationship, "number">) => number === 8;
+const comparesRegions = ({ number }: Pick<WatchedRelationship, "number">) => number === 8;
+
+/** Whether its status and its chart are the same whatever the Region chosen. */
+export const sameInEveryRegion = (relationship: Pick<WatchedRelationship, "number">) =>
+  isWorldwide(relationship) || comparesRegions(relationship);
 
 interface RelationshipRow {
   number: number;

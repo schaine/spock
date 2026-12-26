@@ -37,7 +37,7 @@ function LargeView() {
   const { region = "US", period = "10Y" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const titleId = useId();
-  const shown = statusesOf(statuses, relationship.number, region);
+  const relationshipStatuses = statusesOf(statuses, relationship.number, region);
   // Choices replace the address rather than add to the history, so the breadcrumb and the browser's Back both
   // return to the Signals dashboard; the dashboard it came from stays in the history's state.
   const choose = (change: SignalsChoices) =>
@@ -49,7 +49,7 @@ function LargeView() {
       heading={
         <div className="flex min-w-0 flex-col gap-3">
           <TrailFromSignals title={relationship.question} />
-          <FullStatus statuses={shown} />
+          <FullStatus statuses={relationshipStatuses} />
         </div>
       }
       actions={
@@ -76,7 +76,7 @@ function LargeView() {
           {relationship.kind === "divergence" && <LinkedIndicators relationship={relationship} region={region} period={period} />}
           <div className="ml-auto flex items-center gap-2">
             <WorldwideChip relationship={relationship} />
-            <WatchedRelationshipInfo relationship={relationship} statuses={shown} past={pastOf(statuses, relationship.number, region)} />
+            <WatchedRelationshipInfo relationship={relationship} statuses={relationshipStatuses} past={pastOf(statuses, relationship.number, region)} />
           </div>
         </header>
         <WatchedRelationshipChart relationship={relationship} region={region} period={period} large />

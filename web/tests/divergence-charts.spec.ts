@@ -76,6 +76,21 @@ test("W8's chart follows the period; MAX starts where all three Regions have fig
   await expect(w8.getByText("Productivity index, Q1 1995 = 100", { exact: true })).toBeVisible();
 });
 
+test("W8 keeps drawing the other Regions when one has no figures yet, and says which", async ({ page }) => {
+  // The test database has figures for all three, so France's are emptied on their way to the browser.
+  await page.route(/\/rest\/v1\/series\?/, async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    const france = rows.find((s: { indicator_number?: number; region_code?: string }) => s.indicator_number === 7 && s.region_code === "FR");
+    if (france) await page.route(new RegExp(`/values_shown\\?.*series_id=eq\\.${france.id}(&|$)`), (values) => values.fulfill({ json: [] }));
+    await route.fulfill({ response, json: rows });
+  });
+  await openSignals(page);
+  const w8 = card(page, "Is AI adoption showing up in productivity, and where first?");
+  await expect(w8.getByRole("img", { name: /^Productivity: US and EU, Dec 2016 to Dec 2026/ })).toBeVisible();
+  await expect(w8.getByRole("listitem")).toHaveText(["US +10.0% since Q1 2017", "EU 0.0% since Q1 2017", "No data for FR"]);
+});
+
 test("W5 in France draws monthly unemployment at the quarterly pace of job openings, averaging only complete quarters", async ({ page }) => {
   await openSignals(page, "/?region=FR");
   const w5 = card(page, "Are employers hiring less without laying off yet?");

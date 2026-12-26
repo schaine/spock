@@ -213,15 +213,20 @@ export async function loadDivergenceFigures(relationship: number, region: Region
       ),
       region,
     );
-  // Two Indicators are compared or nothing is; of the Regions compared (W8), one without data leaves the others.
-  const drawnSpecs = specs.filter((spec) => !spec.region || rowsOf(spec).length > 0);
-  const missing = specs.filter((spec) => !drawnSpecs.includes(spec)).map((spec) => spec.name(region));
-  const chosen = drawnSpecs.map(rowsOf);
-  if (chosen.length === 0 || chosen.some((rows) => rows.length === 0)) return null;
-
+  const found = specs.map((spec) => ({ spec, rows: rowsOf(spec) }));
+  // Two Indicators are compared or nothing is, so one without a Series ends it here.
+  if (found.some(({ spec, rows }) => !spec.region && rows.length === 0)) return null;
   // Each line's values, Series added up where it has several.
-  const raw = await Promise.all(chosen.map(async (rows) => addedUp(await Promise.all(rows.map((s) => loadValues(s.id, SINCE_ALWAYS))))));
-  if (raw.some((values) => values.size === 0)) return null;
+  const loaded = await Promise.all(
+    found.map(async (line) => ({ ...line, values: addedUp(await Promise.all(line.rows.map((s) => loadValues(s.id, SINCE_ALWAYS)))) })),
+  );
+  // Of the Regions compared (W8), one without a Series or without values yet leaves the others drawn.
+  const withData = loaded.filter(({ spec, values }) => !spec.region || values.size > 0);
+  const missing = loaded.filter((line) => !withData.includes(line)).map(({ spec }) => spec.name(region));
+  if (withData.length === 0 || withData.some(({ values }) => values.size === 0)) return null;
+  const drawnSpecs = withData.map(({ spec }) => spec);
+  const chosen = withData.map(({ rows }) => rows);
+  const raw = withData.map(({ values }) => values);
   const frequency = chosen.map((rows) => rows[0].frequency).reduce(slowerOf);
   const units = chosen.map((rows) => rows[0].unit);
   let scale = scaleOf(units);

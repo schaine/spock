@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { dataChoicesFor, signalsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Period, Region } from "@/lib/indicator-data";
 import { checkedDay, type PastOpening, pastDates, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
-import { comparesRegions, isWorldwide, relationshipSlug, type WatchedRelationship } from "@/lib/watched-relationships";
+import { isWorldwide, relationshipSlug, sameInEveryRegion, type WatchedRelationship } from "@/lib/watched-relationships";
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
 
@@ -149,7 +149,7 @@ export function WatchedRelationshipChart({
         relationship={relationship.number}
         question={relationship.question}
         region={region}
-        chartRegion={isWorldwide(relationship) || comparesRegions(relationship) ? null : region}
+        chartRegion={sameInEveryRegion(relationship) ? null : region}
         period={period}
         large={large}
       />
