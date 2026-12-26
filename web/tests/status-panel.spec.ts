@@ -150,7 +150,7 @@ test("the panel is a small pop-over on a computer and a sheet from the bottom on
 });
 
 test("a Large view shows the status, opening date and sentence under its title, with the chips behind its i", async ({ page }) => {
-  await open(page, "/signals/w1");
+  await open(page, "/insights/w1");
   const main = page.getByRole("main");
   const status = main.getByText("Divergence detected · since Apr 2026", { exact: true });
   const sentence = main.getByText(W1_US_SENTENCE, { exact: true });
@@ -166,12 +166,12 @@ test("a Large view shows the status, opening date and sentence under its title, 
 });
 
 test("a Pattern's Large view has the same i, and the label of what was found looking back shows under the title", async ({ page }) => {
-  await open(page, "/signals/w6");
+  await open(page, "/insights/w6");
   const panel = await openPanel(page, W6);
   await expect(panel.getByText("W6", { exact: true })).toBeVisible();
   await expect(panel.getByText("Pattern", { exact: true })).toBeVisible();
 
-  await open(page, "/signals/w4?region=FR");
+  await open(page, "/insights/w4?region=FR");
   await expect(page.getByText(FOUND_ON_FIRST_RUN, { exact: true })).toBeVisible();
 });
 
@@ -243,7 +243,7 @@ test("a Divergence between two Regions is in the Past list of both, and not of t
 });
 
 test("a Large view's panel ends with the same Past list, which follows its Region", async ({ page }) => {
-  await open(page, "/signals/w4");
+  await open(page, "/insights/w4");
   await expect(page.getByRole("main").getByText(W4_US_ENDED_2025_SENTENCE, { exact: true })).toHaveCount(0);
   await expect(past(await openPanel(page, W4))).toHaveCount(2);
   await page.keyboard.press("Escape");

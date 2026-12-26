@@ -14,6 +14,7 @@ import { Route as DataRouteImport } from './routes/data'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as DataIndicatorRouteImport } from './routes/data_.$indicator'
+import { Route as InsightsRelationshipRouteImport } from './routes/insights.$relationship'
 import { Route as SignalsRelationshipRouteImport } from './routes/signals.$relationship'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const DataIndicatorRoute = DataIndicatorRouteImport.update({
   path: '/data/$indicator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InsightsRelationshipRoute = InsightsRelationshipRouteImport.update({
+  id: '/insights/$relationship',
+  path: '/insights/$relationship',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignalsRelationshipRoute = SignalsRelationshipRouteImport.update({
   id: '/signals/$relationship',
   path: '/signals/$relationship',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
   '/data/$indicator': typeof DataIndicatorRoute
+  '/insights/$relationship': typeof InsightsRelationshipRoute
   '/signals/$relationship': typeof SignalsRelationshipRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
   '/data/$indicator': typeof DataIndicatorRoute
+  '/insights/$relationship': typeof InsightsRelationshipRoute
   '/signals/$relationship': typeof SignalsRelationshipRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/sources': typeof SourcesRoute
   '/terms': typeof TermsRoute
   '/data_/$indicator': typeof DataIndicatorRoute
+  '/insights/$relationship': typeof InsightsRelationshipRoute
   '/signals/$relationship': typeof SignalsRelationshipRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/terms'
     | '/data/$indicator'
+    | '/insights/$relationship'
     | '/signals/$relationship'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/terms'
     | '/data/$indicator'
+    | '/insights/$relationship'
     | '/signals/$relationship'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/terms'
     | '/data_/$indicator'
+    | '/insights/$relationship'
     | '/signals/$relationship'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   SourcesRoute: typeof SourcesRoute
   TermsRoute: typeof TermsRoute
   DataIndicatorRoute: typeof DataIndicatorRoute
+  InsightsRelationshipRoute: typeof InsightsRelationshipRoute
   SignalsRelationshipRoute: typeof SignalsRelationshipRoute
 }
 
@@ -145,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DataIndicatorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/insights/$relationship': {
+      id: '/insights/$relationship'
+      path: '/insights/$relationship'
+      fullPath: '/insights/$relationship'
+      preLoaderRoute: typeof InsightsRelationshipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signals/$relationship': {
       id: '/signals/$relationship'
       path: '/signals/$relationship'
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesRoute: SourcesRoute,
   TermsRoute: TermsRoute,
   DataIndicatorRoute: DataIndicatorRoute,
+  InsightsRelationshipRoute: InsightsRelationshipRoute,
   SignalsRelationshipRoute: SignalsRelationshipRoute,
 }
 export const routeTree = rootRouteImport

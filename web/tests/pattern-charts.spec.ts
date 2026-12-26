@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { TODAY } from "./test-database";
 
-// The Pattern charts of the Signals dashboard (issue #185): bars that count how many of the Pattern's Indicators
+// The Pattern charts of the Insights dashboard (issue #185): bars that count how many of the Pattern's Indicators
 // show an unusual rise or fall at once, against the number it needs. The Large view draws the same bars over a
 // grid, one row per Indicator (issue #186). The Unusual values counted are in test-database.ts.
 
@@ -187,7 +187,7 @@ test("the Large view draws the card's bars over a grid, with its caption and leg
     await open(page);
     await expect(chartOf(card(page, question))).toBeVisible();
     const onCard = await barWords(chartOf(card(page, question)), outOf);
-    await open(page, `/signals/${address}`);
+    await open(page, `/insights/${address}`);
     const pattern = card(page, question);
     await expect(chartOf(pattern)).toBeVisible();
     expect(await barWords(chartOf(pattern), outOf)).toEqual(onCard);
@@ -207,14 +207,14 @@ test("the Large view draws the card's bars over a grid, with its caption and leg
 
 test("a cell is black where its Indicator counts, grey where it does not, hatched with too little history, empty with no release", async ({ page }) => {
   // From Q4 2016 to Q4 2026, 41 quarters.
-  await open(page, "/signals/w6");
+  await open(page, "/insights/w6");
   const w6 = card(page, W6);
   await expect(chartOf(w6)).toBeVisible();
   // The saving rate starts in January 2014, so it is judged from 2019; it counts in January 2019, and since August 2026.
   expect((await cellsOf(w6, "Saving rate", 41)).words).toBe("9 hatched, 1 black, 29 grey, 2 black");
   await expect(w6.getByText("No data for US", { exact: true })).toHaveCount(2);
 
-  await open(page, "/signals/w7");
+  await open(page, "/insights/w7");
   const w7 = card(page, W7);
   await expect(chartOf(w7)).toBeVisible();
   // Lending standards still count in Q4 2026, before that quarter's release, as in the bar above.
@@ -223,13 +223,13 @@ test("a cell is black where its Indicator counts, grey where it does not, hatche
   await expect(w7.getByText("No data for US", { exact: true })).toHaveCount(3);
 
   // Software developers are counted once a year: each release fills its four quarters.
-  await open(page, "/signals/w2");
+  await open(page, "/insights/w2");
   const w2 = card(page, W2);
   await expect(chartOf(w2)).toBeVisible();
   expect((await cellsOf(w2, "AI-exposed occupations", 41)).words).toBe("29 hatched, 4 black, 4 hatched, 4 empty");
 
   // Its first year has too little history too, and nothing comes before it.
-  await open(page, "/signals/w6?period=30Y");
+  await open(page, "/insights/w6?period=30Y");
   await expect(chartOf(w6)).toBeVisible();
   expect((await cellsOf(w6, "Saving rate", 31)).words).toBe("18 empty, 5 hatched, 1 black, 6 grey, 1 black");
 });
@@ -242,7 +242,7 @@ test("the grid's columns stand under the bars, for every period", async ({ page 
     // From the first change over a year, in 2015.
     { period: "MAX", columns: 12 },
   ]) {
-    await open(page, `/signals/w6?period=${period}`);
+    await open(page, `/insights/w6?period=${period}`);
     const w6 = card(page, W6);
     await expect(chartOf(w6)).toBeVisible();
     const bars = (await barsOf(chartOf(w6), 4)).map((bar) => bar.middle);
@@ -258,7 +258,7 @@ test("the grid's columns stand under the bars, for every period", async ({ page 
 });
 
 test("by the arrow keys, each cell says its Indicator, its period, what it shows, for how many months and its value", async ({ page }) => {
-  await open(page, "/signals/w6");
+  await open(page, "/insights/w6");
   await follow(page, chartOf(card(page, W6)), 0);
   await expect(tooltip(page, "Q4 2026 · 2 of 4 show an unusual rise or fall")).toBeVisible();
   // Down goes from the bar to the cells under it; Indicators with no data are passed over.
@@ -279,7 +279,7 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   await page.keyboard.press("Escape");
 
   // Judged on its level, and still counting before the quarter's release: the value says its own period.
-  await open(page, "/signals/w7");
+  await open(page, "/insights/w7");
   await follow(page, chartOf(card(page, W7)), 0);
   await page.keyboard.press("ArrowDown");
   await expect(tooltip(page, "Lending standards")).toHaveText("Lending standards · Q4 2026: unusually tight, 3 of 3 months. 40.0% · Q3 2026");
@@ -288,7 +288,7 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   await expect(tooltip(page, "Lending standards")).toHaveText("Lending standards · Q2 2026: not unusually tight. 5.0%");
 
   // A yearly figure, in one of its quarters.
-  await open(page, "/signals/w2");
+  await open(page, "/insights/w2");
   await follow(page, chartOf(card(page, W2)), 10);
   await page.keyboard.press("ArrowDown");
   await expect(tooltip(page, "AI-exposed occupations")).toHaveText(
@@ -296,14 +296,14 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   );
 
   // One column per month.
-  await open(page, "/signals/w6?period=5Y");
+  await open(page, "/insights/w6?period=5Y");
   await follow(page, chartOf(card(page, W6)), 2);
   await page.keyboard.press("ArrowDown");
   await expect(tooltip(page, "Saving rate")).toHaveText("Saving rate · Oct 2026: unusual rise, 1 of 1 month. 0.0 points over a year");
 });
 
 test("a cell's tooltip opens by pointer; on a phone a tap pins it, and a tap elsewhere closes it", async ({ page, isMobile }) => {
-  await open(page, "/signals/w7");
+  await open(page, "/insights/w7");
   const w7 = card(page, W7);
   const chart = chartOf(w7);
   await expect(chart).toBeVisible();
@@ -343,19 +343,19 @@ test("a cell's tooltip opens by pointer; on a phone a tap pins it, and a tap els
 });
 
 test("an Indicator's name in the grid opens its card on the Data dashboard, with the same Region and period", async ({ page }) => {
-  await open(page, "/signals/w7?region=FR&period=5Y");
+  await open(page, "/insights/w7?region=FR&period=5Y");
   await card(page, W7).getByRole("link", { name: "Household arrears", exact: true }).click();
   await expect(card(page, "Household loan arrears")).toBeInViewport();
   for (const [group, choice] of [["Region", "FR"], ["Period", "5Y"]]) {
     await expect(page.getByRole("radiogroup", { name: group }).getByRole("radio", { checked: true })).toHaveText(choice);
   }
-  // The Region is named even when it is the Signals dashboard's default; 10Y is both dashboards' default.
-  await open(page, "/signals/w2");
+  // The Region is named even when it is the Insights dashboard's default; 10Y is both dashboards' default.
+  await open(page, "/insights/w2");
   await expect(card(page, W2).getByRole("link", { name: "Hyperscaler spending (worldwide)" })).toHaveAttribute("href", /^\/data\?region=US#/);
 });
 
 test("a row the Region lacks says so", async ({ page }) => {
-  await open(page, "/signals/w7?region=FR");
+  await open(page, "/insights/w7?region=FR");
   const w7 = card(page, W7);
   await expect(chartOf(w7)).toBeVisible();
   // The test database has French figures for business failures only.
@@ -366,7 +366,7 @@ test("a row the Region lacks says so", async ({ page }) => {
 test("on a 375 px phone, each name is above its row and a cell's tooltip fits the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   for (const address of ["w2", "w6", "w7"]) {
-    await open(page, `/signals/${address}?period=5Y`);
+    await open(page, `/insights/${address}?period=5Y`);
     const pattern = page.getByRole("region");
     await expect(chartOf(pattern)).toBeVisible();
     for (const name of await pattern.getByRole("list", { name: "Indicators" }).getByRole("listitem").all()) {
@@ -375,7 +375,7 @@ test("on a 375 px phone, each name is above its row and a cell's tooltip fits th
       expect(box.height).toBeGreaterThanOrEqual(24);
     }
   }
-  await open(page, "/signals/w6");
+  await open(page, "/insights/w6");
   await follow(page, chartOf(card(page, W6)), 0);
   await page.keyboard.press("ArrowDown");
   const latest = tooltip(page, "Saving rate");
@@ -403,8 +403,8 @@ test("a screen reader gets the count now and each Indicator's latest release, in
   await expect(latestReleases(card(page, W2))).toContainText("Data-centre building: no data for EU.");
 });
 
-test("nothing on the Signals dashboard or a Large view is called worrying", async ({ page }) => {
-  for (const address of ["/", "/signals/w2", "/signals/w6", "/signals/w7"]) {
+test("nothing on the Insights dashboard or a Large view is called worrying", async ({ page }) => {
+  for (const address of ["/", "/insights/w2", "/insights/w6", "/insights/w7"]) {
     await open(page, address);
     await expect(latestReleases(page.locator("body")).first()).toBeAttached();
     await expect(page.getByText(/worrying/i)).toHaveCount(0);

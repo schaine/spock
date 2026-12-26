@@ -85,7 +85,7 @@ function DataDashboard() {
 }
 
 /**
- * A link from the Signals dashboard (#151) names one Indicator in its fragment, "#job-openings": open
+ * A link from the Insights dashboard (#151) names one Indicator in its fragment, "#job-openings": open
  * the tab of its Core family, even if the address names another, then bring its card into view. The browser keeps the
  * fragment to itself, so the server renders the page without it and this runs once in the browser.
  * An Indicator with no card here (unknown, or no data yet) leaves the page as it opened.

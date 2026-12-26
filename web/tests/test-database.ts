@@ -386,7 +386,7 @@ const OPENINGS: {
   { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2020-07-01", ended: "2021-04-01", sentence: W8_US_FR_ENDED_SENTENCE },
 ];
 
-/** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
+/** An open Unusual value on the US unemployment rate, which the Insights dashboard never shows (ADR 0009). */
 const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
 
 /**
