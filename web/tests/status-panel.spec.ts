@@ -9,6 +9,7 @@ import {
   W4_US_ENDED_2020_SENTENCE,
   W4_US_ENDED_2025_SENTENCE,
   W6_FR_SENTENCE,
+  W6_US_ENDED_SENTENCE,
   W6_US_SENTENCE,
   W8_US_FR_ENDED_SENTENCE,
 } from "./test-database";
@@ -203,6 +204,13 @@ test("the Past list follows the Region, and never holds an Open one", async ({ p
   await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "US", exact: true }).click();
   await expect(past(await openPanel(page, W4))).toHaveCount(2);
+});
+
+test("an ended Pattern is in the Past list, under the one that is Open", async ({ page }) => {
+  await open(page);
+  const panel = await openPanel(page, W6);
+  await expect(panel.getByText(W6_US_SENTENCE, { exact: true })).toHaveCount(1);
+  await expect(past(panel)).toHaveText([`Feb 2022 to Jan 2023${W6_US_ENDED_SENTENCE}`]);
 });
 
 test("one no longer met after a Revision is in the Past list with its mark, though it never ended", async ({ page }) => {
