@@ -6,6 +6,12 @@ import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 import { REGIONS_IN_SIGNALS_ORDER } from "@/lib/watched-relationships";
 
+/** How many of a Pattern's Indicators point the same way, out of those the Region has (GLOSSARY.md). */
+export interface Breadth {
+  pointing: number;
+  outOf: number;
+}
+
 /** What the checks say of a Watched relationship in a Region, or of a pair of Regions for W8. Dates are ISO strings, so the page can carry them. */
 export type WatchedRelationshipStatus =
   | {
@@ -13,6 +19,8 @@ export type WatchedRelationshipStatus =
       kind: "divergence" | "pattern";
       /** The two Regions compared, for W8 only. */
       pair: [Region, Region] | null;
+      /** The latest one, for a Pattern only. It shows in the Status grid and nowhere else (ADR 0007). */
+      breadth: Breadth | null;
       openedPeriod: string;
       /** The factual sentence the checks wrote (ADR 0007). */
       sentence: string;
@@ -88,9 +96,15 @@ export function statusWords(status: WatchedRelationshipStatus): { words: string;
   }
 }
 
+/** A Breadth in words, for a Visitor who cannot see its level: "3 of 4 Indicators". */
+export const breadthWords = ({ pointing, outOf }: Breadth) => `${pointing} of ${outOf} Indicators`;
+
 /** A status in the few characters a phone's cell has room for. */
 export function shortStatusWords(status: WatchedRelationshipStatus): string {
-  if (status.status === "open") return status.kind === "divergence" ? "Divergence" : "Pattern";
+  if (status.status === "open") {
+    if (status.kind === "divergence") return "Divergence";
+    return status.breadth ? `Pattern ${status.breadth.pointing}/${status.breadth.outOf}` : "Pattern";
+  }
   return status.status === "nothing_detected" ? "—" : "n/a";
 }
 
@@ -126,6 +140,15 @@ interface OpeningRow {
   no_longer_met_mark: string | null;
   sentence: string;
   label: string | null;
+  /** A Pattern's Breadth on each period it changed, in no set order; none for a Divergence. */
+  breadths: { period: string; pointing: number; out_of: number }[];
+}
+
+/** The Breadth of the latest period it changed, or null when none is recorded. */
+function latestBreadth(breadths: OpeningRow["breadths"]): Breadth | null {
+  if (breadths.length === 0) return null;
+  const latest = breadths.reduce((a, b) => (b.period > a.period ? b : a));
+  return { pointing: latest.pointing, outOf: latest.out_of };
 }
 
 /**
@@ -145,7 +168,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       .overrideTypes<CheckStatusRow[], { merge: false }>(),
     db
       .from("openings")
-      .select("*")
+      .select("*, breadths(period, pointing, out_of)")
       .in("kind", ["divergence", "pattern"])
       .order("opened_period", { ascending: false })
       .overrideTypes<OpeningRow[], { merge: false }>(),
@@ -192,6 +215,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       status: "open",
       kind: row.kind,
       pair,
+      breadth: latestBreadth(row.breadths),
       openedPeriod: row.opened_period,
       sentence: row.sentence,
       foundLabel: row.label,

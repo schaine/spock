@@ -2,6 +2,7 @@
 // ADR 0009, issue #152): for each Watched relationship and each Region, whether a Divergence or a Pattern is Open,
 // and if not, why. The three Regions always show, whatever Region the charts below show.
 // W8, which compares Regions in pairs, and W9, worldwide, have one cell across the three columns (#158).
+// An Open Pattern shows its latest Breadth as a level, here and nowhere else (#155).
 // What is Open carries a marker in its kind's colour (#153); the words always name the kind, so colour is never the only clue.
 import { ArrowDown } from "@phosphor-icons/react";
 import { Fragment, useId, useState } from "react";
@@ -12,6 +13,8 @@ import type { Region } from "@/lib/indicator-data";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { isWorldwide, REGIONS_IN_SIGNALS_ORDER, sameInEveryRegion, SECTIONS, type WatchedRelationship } from "@/lib/watched-relationships";
 import {
+  type Breadth,
+  breadthWords,
   checkedDay,
   shortStatusWords,
   statusesOf,
@@ -135,10 +138,12 @@ const inkOf = (status: WatchedRelationshipStatus) => (status.status === "open" ?
 /** One cell: the full words on a computer, short words on a phone; its name is always the full words. */
 function StatusCell({ status, onClick }: { status: WatchedRelationshipStatus; onClick: () => void }) {
   const { words, since } = statusWords(status);
+  const breadth = breadthOf(status);
+  const name = breadth ? `${words}, ${breadthWords(breadth)},` : words;
   return (
     <button
       type="button"
-      aria-label={since ? `${words} ${since}` : words}
+      aria-label={since ? `${name} ${since}` : name}
       onClick={onClick}
       className={`${CELL_BUTTON} ${inkOf(status)}`}
     >
@@ -194,14 +199,32 @@ function KindMarker({ status }: { status: WatchedRelationshipStatus }) {
   return <span aria-hidden="true" className={`mr-1.5 inline-block size-2.5 max-md:mr-1 max-md:size-2 ${KIND_MARK[status.kind]}`} />;
 }
 
+const breadthOf = (status: WatchedRelationshipStatus) => (status.status === "open" ? status.breadth : null);
+
+/** One part per Indicator the Region has, filled for each that points the same way: filled against outlined, so it reads without colour. */
+function BreadthLevel({ breadth }: { breadth: Breadth }) {
+  return (
+    <span role="img" aria-label={breadthWords(breadth)} className="my-1 flex gap-0.5">
+      {Array.from({ length: breadth.outOf }, (_, i) => (
+        <span
+          key={i}
+          className={`h-2 w-4 rounded-full border ${i < breadth.pointing ? "border-foreground bg-foreground" : "border-muted-foreground"}`}
+        />
+      ))}
+    </span>
+  );
+}
+
 function FullWords({ status }: { status: WatchedRelationshipStatus }) {
   const { words, since } = statusWords(status);
+  const breadth = breadthOf(status);
   return (
     <>
       <span className={status.status === "open" ? "font-medium" : undefined}>
         <KindMarker status={status} />
         {words}
       </span>
+      {breadth && <BreadthLevel breadth={breadth} />}
       {since && <span className="text-muted-foreground"> {since}</span>}
     </>
   );

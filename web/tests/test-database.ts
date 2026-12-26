@@ -381,9 +381,20 @@ const OPENINGS: {
   { kind: "pattern", number: 6, region: "US", opened: "2026-08-01", ended: null, sentence: W6_US_SENTENCE },
   { kind: "pattern", number: 6, region: "US", opened: "2022-02-01", ended: "2023-01-01", sentence: W6_US_ENDED_SENTENCE },
   { kind: "pattern", number: 6, region: "FR", opened: "2026-07-01", ended: null, sentence: W6_FR_SENTENCE, noLongerMetOn: "2026-12-05" },
+  { kind: "pattern", number: 7, region: "FR", opened: "2026-06-01", ended: null },
   { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2026-04-01", ended: null, sentence: W8_US_FR_SENTENCE },
   { kind: "divergence", number: 8, region: "US", comparedRegion: "EU", opened: "2026-01-01", ended: null, sentence: W8_US_EU_SENTENCE },
   { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2020-07-01", ended: "2021-04-01", sentence: W8_US_FR_ENDED_SENTENCE },
+];
+
+/**
+ * The Breadth of the Open Patterns, on each period it changed (#155): W6 in the United States has had one only; W7 in
+ * France rose. The latest is not written last, since the order of the rows says nothing of their periods.
+ */
+const BREADTHS = [
+  { number: 6, region: "US", period: "2026-08-01", pointing: 2, outOf: 4 },
+  { number: 7, region: "FR", period: "2026-09-01", pointing: 4, outOf: 5 },
+  { number: 7, region: "FR", period: "2026-06-01", pointing: 3, outOf: 5 },
 ];
 
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
@@ -543,6 +554,12 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         watched_relationship_number: number,
       })),
     )}`;
+    for (const { number, region, period, pointing, outOf } of BREADTHS) {
+      await sql`insert into public.breadths (opening_id, period, pointing, out_of, found_on)
+        select id, ${period}, ${pointing}, ${outOf}, '2026-12-04' from public.openings
+        where kind = 'pattern' and watched_relationship_number = ${number} and region_code = ${region}
+          and ended_period is null and no_longer_met_on is null`;
+    }
     await sql`insert into public.openings ${sql({
       ...opening("unusual_value", OPEN_UNUSUAL_VALUE.region, OPEN_UNUSUAL_VALUE.opened, null),
       indicator_number: OPEN_UNUSUAL_VALUE.indicator,
