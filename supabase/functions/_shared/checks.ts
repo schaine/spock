@@ -1271,8 +1271,11 @@ function patternSentence(
 
 /**
  * Records the Breadth of tonight's Patterns that is not recorded yet, by the
- * period it changed; one recorded before stays (ADR 0005). None for a
- * Pattern no longer met.
+ * period it changed; one recorded before stays (ADR 0005). When the latest
+ * recorded for an open Pattern is not tonight's, after a Revision or once an
+ * Indicator starts or stops being judged, tonight's is added for the same
+ * period, so that the one found last for the latest period is always right.
+ * None for a Pattern no longer met.
  */
 async function recordBreadths(
   db: SupabaseClient,
@@ -1282,23 +1285,29 @@ async function recordBreadths(
 ): Promise<void> {
   if (found.length === 0) return;
   const { data, error } = await ofSubject(
-    db.from("openings").select("id, opened_period, breadths(period)"),
+    db.from("openings").select("id, opened_period, breadths(period, pointing, out_of, found_on)"),
     subject,
   ).is("no_longer_met_on", null);
   if (error) throw error;
-  const recorded = data as { id: number; opened_period: string; breadths: { period: string }[] }[];
+  type RecordedBreadth = { period: string; pointing: number; out_of: number; found_on: string };
+  const recorded = data as { id: number; opened_period: string; breadths: RecordedBreadth[] }[];
   const added = found.flatMap((pattern) => {
     const opening = recorded.find((o) => o.opened_period === pattern.found.openedPeriod);
     if (!opening) return [];
-    return pattern.breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period)).map((b) => ({
-      opening_id: opening.id,
-      period: b.period,
-      pointing: b.pointing,
-      out_of: b.outOf,
-      found_on: foundOn,
-    }));
+    const missing = pattern.breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period))
+      .map((b) => ({ period: b.period, pointing: b.pointing, out_of: b.outOf, found_on: foundOn }));
+    const latest = [...opening.breadths, ...missing]
+      .sort((a, b) => a.period.localeCompare(b.period) || a.found_on.localeCompare(b.found_on)).at(-1)!;
+    const now = pattern.breadths.at(-1)!;
+    const outOfDate = pattern.found.endedPeriod === null &&
+      (latest.pointing !== now.pointing || latest.out_of !== now.outOf);
+    const corrected = outOfDate
+      ? [{ period: latest.period, pointing: now.pointing, out_of: now.outOf, found_on: foundOn }]
+      : [];
+    return [...missing, ...corrected].map((b) => ({ opening_id: opening.id, ...b }));
   });
   if (added.length === 0) return;
-  const { error: insertError } = await db.from("breadths").insert(added);
-  if (insertError) throw insertError;
+  // A second run the same day replaces the first's: one Breadth a day for a period.
+  const { error: addError } = await db.from("breadths").upsert(added, { onConflict: "opening_id,period,found_on" });
+  if (addError) throw addError;
 }

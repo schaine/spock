@@ -190,7 +190,7 @@ test("on a computer, an Open Pattern shows its latest Breadth as a level, filled
   const households = cell(page, W6, "US").getByRole("img", { name: "2 of 4 Indicators", exact: true });
   await expect(households).toBeVisible();
   expect(await filledParts(households)).toEqual([true, true, false, false]);
-  // It was 3 of 5 when the Pattern opened.
+  // It was 3 of 5 when the Pattern opened, then found at 5 of 5 before a Revision.
   const financial = cell(page, W7, "FR").getByRole("img", { name: "4 of 5 Indicators", exact: true });
   await expect(financial).toBeVisible();
   expect(await filledParts(financial)).toEqual([true, true, true, true, false]);

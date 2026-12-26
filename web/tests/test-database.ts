@@ -389,12 +389,14 @@ const OPENINGS: {
 
 /**
  * The Breadth of the Open Patterns, on each period it changed (#155): W6 in the United States has had one only; W7 in
- * France rose. The latest is not written last, since the order of the rows says nothing of their periods.
+ * France rose, and its latest was corrected after a Revision. The latest is not written last, since the order of the
+ * rows says nothing of their dates.
  */
 const BREADTHS = [
-  { number: 6, region: "US", period: "2026-08-01", pointing: 2, outOf: 4 },
-  { number: 7, region: "FR", period: "2026-09-01", pointing: 4, outOf: 5 },
-  { number: 7, region: "FR", period: "2026-06-01", pointing: 3, outOf: 5 },
+  { number: 6, region: "US", period: "2026-08-01", pointing: 2, outOf: 4, foundOn: "2026-12-04" },
+  { number: 7, region: "FR", period: "2026-09-01", pointing: 4, outOf: 5, foundOn: "2026-12-04" },
+  { number: 7, region: "FR", period: "2026-09-01", pointing: 5, outOf: 5, foundOn: "2026-12-03" },
+  { number: 7, region: "FR", period: "2026-06-01", pointing: 3, outOf: 5, foundOn: "2026-12-04" },
 ];
 
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
@@ -554,9 +556,9 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         watched_relationship_number: number,
       })),
     )}`;
-    for (const { number, region, period, pointing, outOf } of BREADTHS) {
+    for (const { number, region, period, pointing, outOf, foundOn } of BREADTHS) {
       await sql`insert into public.breadths (opening_id, period, pointing, out_of, found_on)
-        select id, ${period}, ${pointing}, ${outOf}, '2026-12-04' from public.openings
+        select id, ${period}, ${pointing}, ${outOf}, ${foundOn} from public.openings
         where kind = 'pattern' and watched_relationship_number = ${number} and region_code = ${region}
           and ended_period is null and no_longer_met_on is null`;
     }

@@ -71,7 +71,7 @@ Deno.test("W7 opens in the United States when 3 of its 5 Indicators point the wo
   }]);
 });
 
-/** The Breadth of a Pattern's opening, as a Visitor reads it, oldest first. */
+/** The Breadth of a Pattern's opening, as a Visitor reads it, oldest first, then by the day found. */
 async function breadths(relationship: number, region: string, openedPeriod: string) {
   const { data, error } = await visitor.from("openings")
     .select("breadths(period, pointing, out_of, found_on)")
@@ -79,7 +79,7 @@ async function breadths(relationship: number, region: string, openedPeriod: stri
     .eq("opened_period", openedPeriod).single();
   if (error) throw error;
   return (data.breadths as { period: string; pointing: number; out_of: number; found_on: string }[]).sort((a, b) =>
-    a.period.localeCompare(b.period)
+    a.period.localeCompare(b.period) || a.found_on.localeCompare(b.found_on)
   );
 }
 
@@ -108,6 +108,75 @@ Deno.test("each change of a Pattern's Breadth while open is recorded with its da
     found_on: "2026-12-10",
   });
   assertEquals(error?.code, "42501");
+});
+
+/** FRED's saved full history of a Series up to a month, as FRED gave it then, but for the values given here. */
+async function throughMonth(code: string, last: string, changed: Record<string, string> = {}): Promise<SavedAnswer> {
+  const file = new URL(`./saved_answers/fred/${FRED_FULL_HISTORIES[code]}`, import.meta.url);
+  const answer = JSON.parse(await Deno.readTextFile(file)) as { observations: { date: string; value: string }[] };
+  const observations = answer.observations.filter((o) => o.date <= last)
+    .map((o) => ({ ...o, value: changed[o.date] ?? o.value }));
+  return { body: JSON.stringify({ ...answer, observations }) };
+}
+
+/** Real disposable income at less than two thirds of what it was: an unusual fall. */
+const INCOME_FALLS = { "2020-05-01": "10000", "2020-06-01": "10000" };
+
+/** W6 in the United States while Open in the summer of 2020: the saving rate up and consumption down since April. */
+async function summerOf2020(income: Record<string, string> | "not published" = {}) {
+  return {
+    fred: {
+      PSAVERT: await throughMonth("PSAVERT", "2020-06-01"),
+      PCEC96: await throughMonth("PCEC96", "2020-06-01"),
+      ...(income !== "not published" && { DSPIC96: await throughMonth("DSPIC96", "2020-06-01", income) }),
+    },
+  };
+}
+
+Deno.test("an Indicator that starts to be checked without pointing the same way raises an Open Pattern's Breadth out of", async () => {
+  await resetCollectedData();
+  await runNightAt("2020-08-01T21:30:00Z", await summerOf2020("not published"));
+  const twoOfTwo = { period: "2020-04-01", pointing: 2, out_of: 2, found_on: "2020-08-01" };
+  assertEquals(await breadths(6, "US", "2020-04-01"), [twoOfTwo]);
+
+  await runNightAt("2020-08-02T21:30:00Z", await summerOf2020());
+  const twoOfThree = { period: "2020-04-01", pointing: 2, out_of: 3, found_on: "2020-08-02" };
+  assertEquals(await breadths(6, "US", "2020-04-01"), [twoOfTwo, twoOfThree]);
+
+  // A quiet night adds nothing.
+  await runNightAt("2020-08-03T21:30:00Z", await summerOf2020());
+  assertEquals(await breadths(6, "US", "2020-04-01"), [twoOfTwo, twoOfThree]);
+});
+
+Deno.test("a Revision that cancels a change of an Open Pattern's Breadth is recorded, and the cancelled one is kept", async () => {
+  await resetCollectedData();
+  await runNightAt("2020-08-01T21:30:00Z", await summerOf2020(INCOME_FALLS));
+  const before = [
+    { period: "2020-04-01", pointing: 2, out_of: 3, found_on: "2020-08-01" },
+    { period: "2020-06-01", pointing: 3, out_of: 3, found_on: "2020-08-01" },
+  ];
+  assertEquals(await breadths(6, "US", "2020-04-01"), before);
+
+  await runNightAt("2020-08-02T21:30:00Z", await summerOf2020());
+  const cancelled = { period: "2020-06-01", pointing: 2, out_of: 3, found_on: "2020-08-02" };
+  assertEquals(await breadths(6, "US", "2020-04-01"), [...before, cancelled]);
+});
+
+Deno.test("two runs the same day keep one Breadth for a period, the later run's", async () => {
+  await resetCollectedData();
+  await runNightAt("2020-08-01T21:30:00Z", await summerOf2020());
+  const before = await breadths(6, "US", "2020-04-01");
+  await runNightAt("2020-08-02T21:30:00Z", {
+    fred: { PSAVERT: { status: 503 }, PCEC96: { status: 503 }, DSPIC96: { status: 503 } },
+  });
+  assertEquals(await breadths(6, "US", "2020-04-01"), before);
+
+  // The 05:30 retry after the failed night, then the night of the same day.
+  await runNightAt("2020-08-03T03:30:00Z", await summerOf2020(INCOME_FALLS));
+  const found = { period: "2020-06-01", out_of: 3, found_on: "2020-08-03" };
+  assertEquals(await breadths(6, "US", "2020-04-01"), [...before, { ...found, pointing: 3 }]);
+  await runNightAt("2020-08-03T21:30:00Z", await summerOf2020());
+  assertEquals(await breadths(6, "US", "2020-04-01"), [...before, { ...found, pointing: 2 }]);
 });
 
 Deno.test("W6 opens on 2 of its 4 Indicators, each period written as its slowest Unusual value gives it: France", async () => {

@@ -140,14 +140,15 @@ interface OpeningRow {
   no_longer_met_mark: string | null;
   sentence: string;
   label: string | null;
-  /** A Pattern's Breadth on each period it changed, in no set order; none for a Divergence. */
-  breadths: { period: string; pointing: number; out_of: number }[];
+  /** A Pattern's Breadth on each period it changed, with any corrected later, in no set order; none for a Divergence. */
+  breadths: { period: string; pointing: number; out_of: number; found_on: string }[];
 }
 
-/** The Breadth of the latest period it changed, or null when none is recorded. */
+/** The Breadth of the latest period it changed, as the checks last found it, or null when none is recorded. */
 function latestBreadth(breadths: OpeningRow["breadths"]): Breadth | null {
   if (breadths.length === 0) return null;
-  const latest = breadths.reduce((a, b) => (b.period > a.period ? b : a));
+  // ISO dates, so they compare as text.
+  const latest = breadths.reduce((a, b) => (b.period + b.found_on > a.period + a.found_on ? b : a));
   return { pointing: latest.pointing, outOf: latest.out_of };
 }
 
@@ -168,7 +169,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       .overrideTypes<CheckStatusRow[], { merge: false }>(),
     db
       .from("openings")
-      .select("*, breadths(period, pointing, out_of)")
+      .select("*, breadths(period, pointing, out_of, found_on)")
       .in("kind", ["divergence", "pattern"])
       .order("opened_period", { ascending: false })
       .overrideTypes<OpeningRow[], { merge: false }>(),
