@@ -1,5 +1,6 @@
 // What a Divergence card of the Signals dashboard draws (issue #156): its two Indicators in the Region chosen
 // for the page, as two lines with the gap between them shaded (Owner, 2026-12-12; docs/research/divergence-charts.md).
+// W8 draws one Indicator in the three Regions the same way (#158).
 // Read as any Visitor (ADR 0002).
 import { FREQUENCIES, type Frequency, formatValue } from "@/lib/format";
 import { type LinePoint, loadValues, type Period, periodStart, type Region, withGaps, YEARS_IN } from "@/lib/indicator-data";
@@ -15,9 +16,16 @@ interface SeriesRow {
   frequency: Frequency;
 }
 
+/** How a line is drawn: two Indicators black then grey; Regions as everywhere, US black, FR grey, EU dashed. */
+export type LineStroke = "black" | "grey" | "dashed";
+
 /** One line of a Divergence chart: its short name on the chart, and the Series it draws in a Region. */
 interface LineSpec {
   indicator: number;
+  /** Black for the first line and grey for the second, unless said. */
+  stroke?: LineStroke;
+  /** The Region it draws whatever the Region chosen (W8). */
+  region?: Region;
   name: (region: Region) => string;
   /**
    * The Series the line draws among its Indicator's Series in the Region (or worldwide). Several are added up,
@@ -29,12 +37,11 @@ interface LineSpec {
 const total = (rows: SeriesRow[]) => rows.filter((s) => s.name === null).slice(0, 1);
 const named = (words: string) => (rows: SeriesRow[]) => rows.filter((s) => s.name?.startsWith(words)).slice(0, 1);
 const always = (name: string) => () => name;
+/** W8's lines: one Indicator, productivity, in one Region each. */
+const productivityIn = (region: Region, stroke: LineStroke): LineSpec => ({ indicator: 7, stroke, region, name: always(region), series: total });
 
-/**
- * The two lines of each Divergence, headline Indicator first, as ADR 0007 compares them. W8 compares Regions
- * with each other and has its own ticket (#158).
- */
-const DIVERGENCE_LINES: Record<number, [LineSpec, LineSpec]> = {
+/** The lines of each Divergence, headline Indicator first, as ADR 0007 compares them; for W8, the three Regions. */
+const DIVERGENCE_LINES: Record<number, LineSpec[]> = {
   1: [
     { indicator: 7, name: always("Productivity"), series: total },
     { indicator: 8, name: always("Real pay per hour"), series: total },
@@ -61,6 +68,8 @@ const DIVERGENCE_LINES: Record<number, [LineSpec, LineSpec]> = {
       series: (rows, region) => (region === "EU" ? total(rows) : named("number of unemployed people")(rows)),
     },
   ],
+  // Regions compared with each other: the same chart whatever the Region chosen (ADR 0009).
+  8: [productivityIn("US", "black"), productivityIn("FR", "grey"), productivityIn("EU", "dashed")],
   // Worldwide figures: the same chart whatever the Region (ADR 0009).
   9: [
     { indicator: 20, name: always("Hyperscaler spending"), series: named("all seven companies") },
@@ -68,10 +77,10 @@ const DIVERGENCE_LINES: Record<number, [LineSpec, LineSpec]> = {
   ],
 };
 
-/** Whether this Watched relationship's card draws a Divergence chart. */
-export const drawsDivergence = (relationship: number) => relationship in DIVERGENCE_LINES;
+/** What every line measures, where the lines are named by their Region (W8), so the chart says it once. */
+const MEASURED: Record<number, string> = { 8: "Productivity" };
 
-/** How the two lines share one scale. */
+/** How the lines share one scale. */
 export type DivergenceScale =
   /** Both rates, as they are. */
   | "percent"
@@ -79,11 +88,12 @@ export type DivergenceScale =
   | "thousand"
   /** The same, in millions, where a line reaches a million: "25,000" thousand would be hard to read. */
   | "million"
-  /** Rebased to 100 at the first date both share. */
+  /** Rebased to 100 at the first date they share. */
   | "index";
 
 export interface DivergenceLine {
   name: string;
+  stroke: LineStroke;
   /** The line as the chart draws it: real values, in thousands or millions for counts, or Rebased. */
   points: LinePoint[];
   /** The latest value, real, in the unit the chart writes it (percent, thousands or millions), or Rebased. */
@@ -93,22 +103,26 @@ export interface DivergenceLine {
 }
 
 export interface DivergenceFigures {
-  /** The frequency both lines are drawn at: the slower of the two (ADR 0007). */
+  /** What every line measures, when the lines are named by their Region; otherwise null, each line names its own. */
+  measured: string | null;
+  /** The frequency the lines are drawn at: the slowest of theirs (ADR 0007). */
   frequency: Frequency;
   start: Date;
   end: Date;
   scale: DivergenceScale;
-  /** The date both lines are Rebased to 100 at, when the scale is an index. */
+  /** The date the lines are Rebased to 100 at, when the scale is an index. */
   rebasedAt: Date | null;
+  /** The Regions compared that have no data (W8). */
+  missing: string[];
   /** Headline Indicator first. */
-  lines: [DivergenceLine, DivergenceLine];
-  /** The dates where both lines have a value, with both, so the gap between them can be shaded. */
-  gap: { date: Date; headline: number | null; second: number | null }[];
+  lines: DivergenceLine[];
+  /** For each pair of lines, the dates where both have a value, with both, so the gap between them can be shaded. */
+  gaps: { date: Date; one: number | null; other: number | null }[][];
 }
 
 const MONTHS_IN: Partial<Record<Frequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
 
-/** Every value a Series has: its whole history, so MAX can start where both lines do. */
+/** Every value a Series has: its whole history, so MAX can start where every line does. */
 const SINCE_ALWAYS = new Date(Date.UTC(1800, 0, 1));
 
 /** Several Series added up, only on the periods where every one has a value, so the total never jumps. */
@@ -151,16 +165,16 @@ function peoplePerUnit(unit: string): number | null {
 }
 
 /**
- * Shown as they are when both lines are rates, or both counts of people; otherwise Rebased, since an index or
+ * Shown as they are when all lines are rates, or all counts of people; otherwise Rebased, since an index or
  * money only says how far it moved (Owner, 2026-12-12).
  */
-function scaleOf(units: [string, string]): DivergenceScale {
+function scaleOf(units: string[]): DivergenceScale {
   if (units.every((u) => u === "percent")) return "percent";
   if (units.every((u) => peoplePerUnit(u) !== null)) return "thousand";
   return "index";
 }
 
-/** The first day shown: 10Y on 12 Dec 2026 starts on 1 Dec 2016; MAX where both lines have values. */
+/** The first day shown: 10Y on 12 Dec 2026 starts on 1 Dec 2016; MAX where every line has values. */
 function startOf(period: Period, today: Date, firsts: Date[]): Date {
   if (period !== "MAX") return periodStart(today, YEARS_IN[period]);
   return new Date(Math.max(...firsts.map((d) => d.getTime())));
@@ -176,8 +190,8 @@ const pointsOf = (values: Map<number, number>, frequency: Frequency) =>
 const slowerOf = (a: Frequency, b: Frequency) => (FREQUENCIES.indexOf(a) >= FREQUENCIES.indexOf(b) ? a : b);
 
 /**
- * The Divergence chart of a Watched relationship in a Region, over a period; null when the Region lacks one of
- * its two lines, so the card says "No data for FR".
+ * The Divergence chart of a Watched relationship in a Region, over a period; null when one of its lines has no
+ * data, so the card says "No data for FR".
  */
 export async function loadDivergenceFigures(relationship: number, region: Region, period: Period): Promise<DivergenceFigures | null> {
   const specs = DIVERGENCE_LINES[relationship];
@@ -188,23 +202,28 @@ export async function loadDivergenceFigures(relationship: number, region: Region
     .select("id, indicator_number, region_code, name, unit, decimals, frequency")
     .in("indicator_number", specs.map((s) => s.indicator))
     .eq("status", "active")
-    .or(`region_code.eq.${region},region_code.is.null`)
+    .or(`region_code.in.(${[...new Set(specs.map((s) => s.region ?? region))].join(",")}),region_code.is.null`)
     .order("id")
     .overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
-  const chosen = specs.map((spec) =>
+  const rowsOf = (spec: LineSpec) =>
     spec.series(
-      series.data.filter((s) => s.indicator_number === spec.indicator),
+      series.data.filter(
+        (s) => s.indicator_number === spec.indicator && (s.region_code === null || s.region_code === (spec.region ?? region)),
+      ),
       region,
-    ),
-  );
-  if (chosen.some((rows) => rows.length === 0)) return null;
+    );
+  // Two Indicators are compared or nothing is; of the Regions compared (W8), one without data leaves the others.
+  const drawnSpecs = specs.filter((spec) => !spec.region || rowsOf(spec).length > 0);
+  const missing = specs.filter((spec) => !drawnSpecs.includes(spec)).map((spec) => spec.name(region));
+  const chosen = drawnSpecs.map(rowsOf);
+  if (chosen.length === 0 || chosen.some((rows) => rows.length === 0)) return null;
 
   // Each line's values, Series added up where it has several.
   const raw = await Promise.all(chosen.map(async (rows) => addedUp(await Promise.all(rows.map((s) => loadValues(s.id, SINCE_ALWAYS))))));
   if (raw.some((values) => values.size === 0)) return null;
-  const frequency = slowerOf(chosen[0][0].frequency, chosen[1][0].frequency);
-  const units: [string, string] = [chosen[0][0].unit, chosen[1][0].unit];
+  const frequency = chosen.map((rows) => rows[0].frequency).reduce(slowerOf);
+  const units = chosen.map((rows) => rows[0].unit);
   let scale = scaleOf(units);
   const onFrequency = raw.map((values, i) => averagedTo(values, chosen[i][0].frequency, frequency));
   // A line with no complete period yet has nothing to draw.
@@ -217,8 +236,8 @@ export async function loadDivergenceFigures(relationship: number, region: Region
     scale = "million";
   }
 
-  // Rebased at the first date both lines share in the period; counts drawn in thousands or millions.
-  const shared = [...shown[0].keys()].filter((time) => shown[1].has(time)).sort((a, b) => a - b);
+  // Rebased at the first date the lines share in the period; counts drawn in thousands or millions.
+  const shared = [...shown[0].keys()].filter((time) => shown.every((values) => values.has(time))).sort((a, b) => a - b);
   const rebasedAt = scale === "index" && shared.length > 0 ? new Date(shared[0]) : null;
   const drawn = shown.map((values, i) => {
     const base = rebasedAt ? values.get(rebasedAt.getTime()) : undefined;
@@ -231,22 +250,26 @@ export async function loadDivergenceFigures(relationship: number, region: Region
     const last = times.at(-1);
     const decimals = frequency === chosen[i][0].frequency ? chosen[i][0].decimals : chosen[i][0].decimals + 1;
     return {
-      name: specs[i].name(region),
+      name: drawnSpecs[i].name(region),
+      stroke: drawnSpecs[i].stroke ?? (i === 0 ? "black" : "grey"),
       points: pointsOf(new Map(times.map((time) => [time, drawn[i](values.get(time) ?? Number.NaN)])), frequency),
       latest: last === undefined ? null : { period: new Date(last), value: drawn[i](values.get(last) ?? Number.NaN) },
       realAt: new Map(times.map((time) => [time, formatValue(values.get(time) ?? Number.NaN, units[i], decimals)])),
     };
-  }) as [DivergenceLine, DivergenceLine];
-
-  const allTimes = [...new Set([...shown[0].keys(), ...shown[1].keys()])].sort((a, b) => a - b);
-  const gap = pointsOf(new Map(allTimes.map((time) => [time, 0])), frequency).map(({ date }) => {
-    const time = date.getTime();
-    const both = shown[0].has(time) && shown[1].has(time);
-    return {
-      date,
-      headline: both ? drawn[0](shown[0].get(time) ?? Number.NaN) : null,
-      second: both ? drawn[1](shown[1].get(time) ?? Number.NaN) : null,
-    };
   });
-  return { frequency, start, end: today, scale, rebasedAt, lines, gap };
+
+  const gapBetween = (i: number, j: number) => {
+    const allTimes = [...new Set([...shown[i].keys(), ...shown[j].keys()])].sort((a, b) => a - b);
+    return pointsOf(new Map(allTimes.map((time) => [time, 0])), frequency).map(({ date }) => {
+      const time = date.getTime();
+      const both = shown[i].has(time) && shown[j].has(time);
+      return {
+        date,
+        one: both ? drawn[i](shown[i].get(time) ?? Number.NaN) : null,
+        other: both ? drawn[j](shown[j].get(time) ?? Number.NaN) : null,
+      };
+    });
+  };
+  const gaps = shown.flatMap((_, i) => shown.slice(i + 1).map((_, k) => gapBetween(i, i + 1 + k)));
+  return { measured: MEASURED[relationship] ?? null, frequency, start, end: today, scale, rebasedAt, missing, lines, gaps };
 }

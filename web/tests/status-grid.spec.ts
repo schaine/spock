@@ -25,6 +25,7 @@ const W1 = "Are workers getting their share of AI's gains?";
 const W4 = "Are young people hit first?";
 const W5 = "Are employers hiring less without laying off yet?";
 const W6 = "Are households getting worried and cutting back?";
+const W8 = "Is AI adoption showing up in productivity, and where first?";
 const W9 = "Is the AI boom paying for itself?";
 
 /** Every status the test database's findings give, cell by cell, in full words. */
@@ -39,9 +40,6 @@ const EXPECTED = [
   { question: W6, region: "US", words: "Pattern detected since Aug 2026" },
   { question: W6, region: "FR", words: "Nothing detected" },
   { question: W6, region: "EU", words: "Not checked yet" },
-  // Worldwide figures count for every Region.
-  { question: W9, region: "US", words: "Too little history to check yet" },
-  { question: W9, region: "EU", words: "Too little history to check yet" },
 ] as const;
 
 test("the Status grid sits under the title, with the day the checks last ran, its columns and its rows by section", async ({ page }) => {
@@ -50,7 +48,7 @@ test("the Status grid sits under the title, with the day the checks last ran, it
   await expect(page.getByText(`Checked ${CHECKS_RAN_ON}`, { exact: true })).toBeVisible();
   await expect(statusGrid(page).getByRole("columnheader")).toHaveText(["US", "FR", "EU"]);
   await expect(statusGrid(page).getByRole("rowheader")).toHaveText([
-    "Is AI adoption showing up in productivity, and where first?",
+    W8,
     W9,
     "Is AI investment replacing the jobs it targets?",
     "Is the tech industry growing without hiring?",
@@ -75,6 +73,62 @@ test("each cell shows exactly one status, and an ended Divergence no longer show
     await expect(cell(page, W4, "FR").getByText("Divergence detected", { exact: true })).toBeVisible();
     await expect(cell(page, W4, "FR").getByText("since Mar 2026", { exact: true })).toBeVisible();
     await expect(cell(page, W4, "US").getByText("Nothing detected", { exact: true })).toBeVisible();
+  }
+});
+
+/** The one cell of W8's or W9's row, across the three columns. */
+const wideCell = (page: Page, question: string) =>
+  statusGrid(page)
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader", { name: question, exact: true }) })
+    .getByRole("cell");
+
+test("W8's row is one cell across the columns, naming each pair of Regions with an Open Divergence", async ({ page }) => {
+  await openSignals(page);
+  await expect(wideCell(page, W8)).toHaveCount(1);
+  await expect(wideCell(page, W8)).toHaveAttribute("aria-colspan", "3");
+  // The full words on a phone too, since the cell has room for them.
+  const first = wideCell(page, W8).getByText("Divergence detected · US against FR · since Apr 2026", { exact: true });
+  const second = wideCell(page, W8).getByText("Divergence detected · US against EU · since Jan 2026", { exact: true });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const [above, below] = [(await first.boundingBox())!, (await second.boundingBox())!];
+  expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+  await expect(wideCell(page, W8).getByRole("button")).toHaveAccessibleName(
+    "Divergence detected · US against FR · since Apr 2026, Divergence detected · US against EU · since Jan 2026",
+  );
+});
+
+test("W9's row is one cell across the columns, labelled Worldwide, with one status", async ({ page }) => {
+  await openSignals(page);
+  await expect(wideCell(page, W9)).toHaveCount(1);
+  await expect(wideCell(page, W9)).toHaveAttribute("aria-colspan", "3");
+  await expect(wideCell(page, W9).getByText("Worldwide · Too little history to check yet", { exact: true })).toBeVisible();
+  await expect(wideCell(page, W9).getByRole("button")).toHaveAccessibleName("Worldwide · Too little history to check yet");
+});
+
+test("tapping a wide cell brings its card into view and leaves the Region alone", async ({ page }) => {
+  for (const question of [W8, W9]) {
+    await openSignals(page, "/?region=FR");
+    await wideCell(page, question).getByRole("button").click();
+    await expect(card(page, question).getByRole("heading", { name: question })).toBeInViewport();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL("/?region=FR");
+    await expect(page.getByRole("radiogroup", { name: "Region" }).getByRole("radio", { checked: true })).toHaveText("FR");
+  }
+});
+
+test("on a 375 px phone, the wide cells fill the row and stay inside it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openSignals(page);
+  const left = (await cell(page, W4, "US").boundingBox())!;
+  const right = (await cell(page, W4, "EU").boundingBox())!;
+  for (const question of [W8, W9]) {
+    const wide = (await wideCell(page, question).boundingBox())!;
+    expect(wide.x).toBeCloseTo(left.x, 0);
+    expect(wide.x + wide.width).toBeCloseTo(right.x + right.width, 0);
+    const button = wideCell(page, question).getByRole("button");
+    expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
 

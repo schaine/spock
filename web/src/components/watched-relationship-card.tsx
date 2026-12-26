@@ -1,7 +1,7 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
 // its question and, for the Region chosen for the whole page, its chart (ADR 0009). Its id, its kind, its status,
-// the same as in the Status grid, and its Past list are behind its "i" (issues #153 and #154), so the card stays calm. A Divergence draws its chart (#156), a
-// Pattern the bars that count its Indicators (#185); until its chart arrives, W8 (#158) reads "Chart coming soon".
+// the same as in the Status grid, and its Past list are behind its "i" (issues #153 and #154), so the card stays calm.
+// A Divergence draws its lines (#156), across the three Regions for W8 (#158); a Pattern the bars that count its Indicators (#185).
 // Its Large view (routes/signals.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
 import { ArrowsOutSimple, CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
@@ -14,15 +14,11 @@ import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { dataChoicesFor, signalsChoicesFrom } from "@/lib/dashboard-choices";
-import { drawsDivergence } from "@/lib/divergence-figures";
 import type { Period, Region } from "@/lib/indicator-data";
 import { checkedDay, type PastOpening, pastDates, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
-import { hasLargeView, relationshipSlug, type WatchedRelationship } from "@/lib/watched-relationships";
+import { comparesRegions, isWorldwide, relationshipSlug, type WatchedRelationship } from "@/lib/watched-relationships";
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
-
-/** W9 uses worldwide figures only: the same chart whatever the Region (ADR 0009). */
-const WORLDWIDE = new Set([9]);
 
 const CHIP = "inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-[15px] font-medium text-foreground";
 
@@ -30,14 +26,14 @@ export function WatchedRelationshipCard({
   relationship,
   region,
   period,
-  status,
+  statuses,
   past,
 }: {
   relationship: WatchedRelationship;
   region: Region;
   period: Period;
-  /** Its status in the chosen Region. */
-  status: WatchedRelationshipStatus;
+  /** Its status in the chosen Region; for W8, one for each pair of Regions Open. */
+  statuses: WatchedRelationshipStatus[];
   /** Its Divergences or Patterns no longer Open in the chosen Region, newest first. */
   past: PastOpening[];
 }) {
@@ -50,8 +46,8 @@ export function WatchedRelationshipCard({
             {relationship.question}
           </h3>
           <div className="flex shrink-0 items-center gap-1">
-            <WatchedRelationshipInfo relationship={relationship} status={status} past={past} />
-            {hasLargeView(relationship) && <ExpandLink relationship={relationship} region={region} period={period} />}
+            <WatchedRelationshipInfo relationship={relationship} statuses={statuses} past={past} />
+            <ExpandLink relationship={relationship} region={region} period={period} />
           </div>
         </div>
         {/* As tall as W9's chip, so a card without one lines up with its neighbour. */}
@@ -68,11 +64,11 @@ export function WatchedRelationshipCard({
 /** Its "i" panel, on its card and on its Large view: its id and kind, its status in full, then its Past list. */
 export function WatchedRelationshipInfo({
   relationship,
-  status,
+  statuses,
   past,
 }: {
   relationship: WatchedRelationship;
-  status: WatchedRelationshipStatus;
+  statuses: WatchedRelationshipStatus[];
   past: PastOpening[];
 }) {
   return (
@@ -81,7 +77,7 @@ export function WatchedRelationshipInfo({
         <span className={CHIP}>W{relationship.number}</span>
         <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
       </div>
-      <FullStatus status={status} />
+      <FullStatus statuses={statuses} />
       <PastList past={past} />
     </InfoPanel>
   );
@@ -129,7 +125,7 @@ function ExpandLink({ relationship, region, period }: { relationship: WatchedRel
 
 /** "Worldwide" on W9, since it explains why the Region choice does not change its chart. */
 export function WorldwideChip({ relationship }: { relationship: WatchedRelationship }) {
-  return WORLDWIDE.has(relationship.number) ? <span className={CHIP}>Worldwide</span> : null;
+  return isWorldwide(relationship) ? <span className={CHIP}>Worldwide</span> : null;
 }
 
 /**
@@ -147,20 +143,19 @@ export function WatchedRelationshipChart({
   period: Period;
   large?: boolean;
 }) {
-  const hasData = relationship.regionsWithData.includes(region);
-  if (drawsDivergence(relationship.number)) {
+  if (relationship.kind === "divergence") {
     return (
       <DivergenceFiguresView
         relationship={relationship.number}
         question={relationship.question}
         region={region}
-        chartRegion={WORLDWIDE.has(relationship.number) ? null : region}
+        chartRegion={isWorldwide(relationship) || comparesRegions(relationship) ? null : region}
         period={period}
         large={large}
       />
     );
   }
-  if (relationship.kind === "pattern" && hasData) {
+  if (relationship.regionsWithData.includes(region)) {
     return (
       <PatternFiguresView
         relationship={relationship.number}
@@ -174,17 +169,28 @@ export function WatchedRelationshipChart({
   }
   return (
     <div className="mt-auto flex items-center justify-center rounded-md text-center" style={{ height: CHART_HEIGHT }}>
-      <p className="text-label-1 text-muted-foreground">{hasData ? "Chart coming soon" : `No data for ${region}`}</p>
+      <p className="text-label-1 text-muted-foreground">No data for {region}</p>
+    </div>
+  );
+}
+
+/** A Watched relationship's status in full: exactly one, or for W8 one for each pair of Regions with an Open Divergence. */
+export function FullStatus({ statuses }: { statuses: WatchedRelationshipStatus[] }) {
+  return (
+    <div className="flex flex-col gap-5">
+      {statuses.map((status) => (
+        <OneFullStatus key={statusWords(status).pair ?? "only"} status={status} />
+      ))}
     </div>
   );
 }
 
 /**
- * A Watched relationship's status in full, always exactly one: for an Open Divergence or Pattern, its opening date,
+ * One status in full: for an Open Divergence or Pattern, its opening date,
  * its factual sentence and, when it was found looking back, when; otherwise one quiet line.
  */
-export function FullStatus({ status }: { status: WatchedRelationshipStatus }) {
-  const { words, since } = statusWords(status);
+function OneFullStatus({ status }: { status: WatchedRelationshipStatus }) {
+  const { words, pair, since } = statusWords(status);
   if (status.status !== "open") {
     return (
       <p className="text-label-2 text-muted-foreground">
@@ -195,7 +201,7 @@ export function FullStatus({ status }: { status: WatchedRelationshipStatus }) {
   return (
     <div className="flex max-w-2xl flex-col gap-2">
       <p className="text-label-2">
-        {words} <span className="text-muted-foreground">· {since}</span>
+        {pair ? `${words} · ${pair}` : words} <span className="text-muted-foreground">· {since}</span>
       </p>
       <p className="text-label-1 leading-[1.3]">{status.sentence}</p>
       {status.foundLabel && <p className="text-label-2 text-muted-foreground">{status.foundLabel}</p>}

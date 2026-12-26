@@ -2,7 +2,6 @@
 // read as any Visitor (ADR 0002) from the reference data the checks share
 // (supabase/migrations/20261212120000_watched_relationships.sql).
 import { slugOf } from "@/lib/breakdowns";
-import { drawsDivergence } from "@/lib/divergence-figures";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
@@ -64,9 +63,11 @@ export interface WatchedRelationship {
 /** Its short name in an address, "w6": its Large view's, and its card's place on the Signals dashboard. */
 export const relationshipSlug = (relationship: number) => `w${relationship}`;
 
-/** Whether it has a Large view: once it has a chart. W8 gets both together (#158). */
-export const hasLargeView = ({ number, kind }: Pick<WatchedRelationship, "number" | "kind">) =>
-  kind === "pattern" || drawsDivergence(number);
+/** W9 uses worldwide figures only, so its status and its chart are the same whatever the Region (ADR 0009). */
+export const isWorldwide = ({ number }: Pick<WatchedRelationship, "number">) => number === 9;
+
+/** W8 compares the three Regions with each other, so its status and its chart cover all three whatever the Region (ADR 0009). */
+export const comparesRegions = ({ number }: Pick<WatchedRelationship, "number">) => number === 8;
 
 interface RelationshipRow {
   number: number;

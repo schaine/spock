@@ -16,15 +16,15 @@ import {
 } from "@/components/watched-relationship-card";
 import { type SignalsChoices, signalsChoicesFrom } from "@/lib/dashboard-choices";
 import { useRememberedChoices } from "@/lib/use-remembered-choices";
-import { loadWatchedRelationshipStatuses, pastOf, statusOf } from "@/lib/watched-relationship-statuses";
-import { hasLargeView, loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug } from "@/lib/watched-relationships";
+import { loadWatchedRelationshipStatuses, pastOf, statusesOf } from "@/lib/watched-relationship-statuses";
+import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug } from "@/lib/watched-relationships";
 
 export const Route = createFileRoute("/signals/$relationship")({
   validateSearch: signalsChoicesFrom,
   loader: async ({ params }) => {
     const [relationships, statuses] = await Promise.all([loadWatchedRelationships(), loadWatchedRelationshipStatuses()]);
     const relationship = relationships.find((r) => relationshipSlug(r.number) === params.relationship);
-    if (!relationship || !hasLargeView(relationship)) throw notFound();
+    if (!relationship) throw notFound();
     return { relationship, statuses };
   },
   staleTime: Number.POSITIVE_INFINITY,
@@ -37,7 +37,7 @@ function LargeView() {
   const { region = "US", period = "10Y" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const titleId = useId();
-  const status = statusOf(statuses, relationship.number, region);
+  const shown = statusesOf(statuses, relationship.number, region);
   // Choices replace the address rather than add to the history, so the breadcrumb and the browser's Back both
   // return to the Signals dashboard; the dashboard it came from stays in the history's state.
   const choose = (change: SignalsChoices) =>
@@ -49,7 +49,7 @@ function LargeView() {
       heading={
         <div className="flex min-w-0 flex-col gap-3">
           <TrailFromSignals title={relationship.question} />
-          <FullStatus status={status} />
+          <FullStatus statuses={shown} />
         </div>
       }
       actions={
@@ -76,7 +76,7 @@ function LargeView() {
           {relationship.kind === "divergence" && <LinkedIndicators relationship={relationship} region={region} period={period} />}
           <div className="ml-auto flex items-center gap-2">
             <WorldwideChip relationship={relationship} />
-            <WatchedRelationshipInfo relationship={relationship} status={status} past={pastOf(statuses, relationship.number, region)} />
+            <WatchedRelationshipInfo relationship={relationship} statuses={shown} past={pastOf(statuses, relationship.number, region)} />
           </div>
         </header>
         <WatchedRelationshipChart relationship={relationship} region={region} period={period} large />

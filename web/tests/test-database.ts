@@ -80,6 +80,9 @@ function flatValues(first: string, last: string, monthsApart: number, value: num
 /** The first quarter of labour productivity per hour in each Region: the EU's comes last. */
 const PRODUCTIVITY_STARTS = { US: "1947-01-01", FR: "1980-01-01", EU: "1995-01-01" };
 
+/** Labour productivity in the United States, Q3 2026: 10% above every quarter before it, as France and the EU stay flat. */
+const PRODUCTIVITY_LATEST_US = 127.82;
+
 /**
  * Other Series with saved values, found by their Publisher's code and options (ids differ between databases).
  * - The number of unemployed people in the United States: a supporting Series, never shown (spec #71, story 52).
@@ -157,7 +160,7 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
   },
   { code: "PCEC96", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 16_990.1) },
   { code: "PCECC96", options: {}, values: flatValues("2014-01-01", "2026-07-01", 3, 16_960.654) },
-  { code: "OPHNFB", options: {}, values: flatValues(PRODUCTIVITY_STARTS.US, "2026-07-01", 3, 116.2) },
+  { code: "OPHNFB", options: {}, values: endingOn(flatValues(PRODUCTIVITY_STARTS.US, "2026-07-01", 3, 116.2), PRODUCTIVITY_LATEST_US) },
   {
     code: "namq_10_lp_ulc",
     options: { geo: "FR", unit: "I20", s_adj: "SCA", na_item: "RLPR_HW" },
@@ -297,7 +300,14 @@ export const CHECKS_RAN_ON = "4 Dec 2026";
  * Known findings of the checks (issue #152), by Watched relationship and Region; a null Region is worldwide.
  * Each subject has a check status, except those meant to read "Not checked yet".
  */
-const CHECK_STATUSES: { kind: "divergence" | "pattern"; number: number; region: string | null; status: string }[] = [
+const CHECK_STATUSES: {
+  kind: "divergence" | "pattern";
+  number: number;
+  region: string | null;
+  /** W8 only: the Region compared with `region`. */
+  comparedRegion?: string;
+  status: string;
+}[] = [
   { kind: "divergence", number: 1, region: "US", status: "checked" },
   { kind: "divergence", number: 1, region: "FR", status: "missing_data" },
   { kind: "divergence", number: 1, region: "EU", status: "missing_data" },
@@ -306,6 +316,10 @@ const CHECK_STATUSES: { kind: "divergence" | "pattern"; number: number; region: 
   { kind: "divergence", number: 4, region: "EU", status: "too_little_history" },
   { kind: "pattern", number: 6, region: "US", status: "checked" },
   { kind: "pattern", number: 6, region: "FR", status: "checked" },
+  // W8 compares each pair of Regions.
+  { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", status: "checked" },
+  { kind: "divergence", number: 8, region: "US", comparedRegion: "EU", status: "checked" },
+  { kind: "divergence", number: 8, region: "FR", comparedRegion: "EU", status: "checked" },
   // W9 uses worldwide figures only.
   { kind: "divergence", number: 9, region: null, status: "too_little_history" },
 ];
@@ -324,6 +338,10 @@ export const W4_US_ENDED_2025_SENTENCE =
 export const W4_US_ENDED_2020_SENTENCE =
   "Youth unemployment rate minus unemployment rate, United States: up 6.1 points over the year to May 2020, for the second month in a row. A bigger rise than in 95% of the past since 1948. The largest since 1948. Ended in December 2020, after two releases back in its Usual range.";
 
+export const W8_US_FR_SENTENCE =
+  "Productivity, United States against France: up 3.6% over the year to 2026 Q2, for the second quarter in a row. A bigger rise than in 95% of the past since 1980. The largest since 2020 Q3.";
+export const W8_US_EU_SENTENCE =
+  "Productivity, United States against European Union: up 4.1% over the year to 2026 Q1, for the second quarter in a row. A bigger rise than in 95% of the past since 1995. The largest since 2020 Q3.";
 export const W8_US_FR_ENDED_SENTENCE =
   "Productivity, United States against France: up 3.4% over the year to 2020 Q3, for the second quarter in a row. A bigger rise than in 95% of the past since 1980. The largest since 1980. Ended in 2021 Q2, after two releases back in its Usual range.";
 /** What W6 in France said when it opened: one no longer met keeps its sentence, with a mark beside it. */
@@ -341,7 +359,8 @@ export const FOUND_ON_FIRST_RUN = "Found on 4 December 2026, from today's figure
  * since Mar 2026 and ended in the United States in Dec 2020 and Jun 2025, W6 open in the United States since Aug 2026, and ended there in Jan 2023. W6 in
  * France opened in Jul 2026 but is no longer met after a Revision: it stays on record and is not open (ADR 0007).
  * W4 in France and its first one in the United States were found on the first run of the checks, so they carry
- * that label. W8's ended between a pair of Regions, the United States and France.
+ * that label. W8's are between pairs of Regions: open between the United States and France since Apr 2026 and the
+ * United States and the EU since Jan 2026, and one ended between the United States and France.
  */
 const OPENINGS: {
   kind: "unusual_value" | "divergence" | "pattern";
@@ -362,6 +381,8 @@ const OPENINGS: {
   { kind: "pattern", number: 6, region: "US", opened: "2026-08-01", ended: null, sentence: W6_US_SENTENCE },
   { kind: "pattern", number: 6, region: "US", opened: "2022-02-01", ended: "2023-01-01", sentence: W6_US_ENDED_SENTENCE },
   { kind: "pattern", number: 6, region: "FR", opened: "2026-07-01", ended: null, sentence: W6_FR_SENTENCE, noLongerMetOn: "2026-12-05" },
+  { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2026-04-01", ended: null, sentence: W8_US_FR_SENTENCE },
+  { kind: "divergence", number: 8, region: "US", comparedRegion: "EU", opened: "2026-01-01", ended: null, sentence: W8_US_EU_SENTENCE },
   { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2020-07-01", ended: "2021-04-01", sentence: W8_US_FR_ENDED_SENTENCE },
 ];
 
@@ -473,11 +494,12 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     // The Publisher tests empty these tables before each of theirs, so nothing needs putting back.
     await sql`truncate public.breadths, public.openings, public.check_status restart identity`;
     await sql`insert into public.check_status ${sql([
-      ...CHECK_STATUSES.map(({ kind, number, region, status }) => ({
+      ...CHECK_STATUSES.map(({ kind, number, region, comparedRegion, status }) => ({
         kind,
         indicator_number: null,
         watched_relationship_number: number,
         region_code: region,
+        compared_region_code: comparedRegion ?? null,
         status,
         checked_at: CHECKS_RAN_AT,
       })),
@@ -486,6 +508,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         indicator_number: OPEN_UNUSUAL_VALUE.indicator,
         watched_relationship_number: null,
         region_code: OPEN_UNUSUAL_VALUE.region,
+        compared_region_code: null,
         status: "checked",
         checked_at: CHECKS_RAN_AT,
       },

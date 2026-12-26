@@ -26,7 +26,7 @@ test("W1 Rebases productivity and real pay to 100 at the first quarter both have
   await expect(w1.getByRole("img", { name: /^Productivity and Real pay per hour, US, Dec 1996 to Dec 2026/ })).toBeVisible();
   await expect(w1.getByText("Index, Q1 2014 = 100")).toBeVisible();
   await expect(w1.getByRole("listitem")).toHaveText([
-    "Productivity 0.0% since Q1 2014",
+    "Productivity +10.0% since Q1 2014",
     "Real pay per hour +12.4% since Q1 2014",
   ]);
 });
@@ -51,6 +51,29 @@ test("W9 draws worldwide figures, with a Worldwide tag, the same chart whatever 
       "AI model revenue +500.0% since Q1 2025",
     ]);
   }
+});
+
+test("W8 draws the productivity of the three Regions, Rebased together, whatever the Region chosen", async ({ page }) => {
+  for (const region of ["US", "FR", "EU"]) {
+    await openSignals(page, region === "US" ? "/" : `/?region=${region}`);
+    const w8 = card(page, "Is AI adoption showing up in productivity, and where first?");
+    await expect(w8.getByRole("img", { name: /^Productivity: US, FR and EU, Dec 2016 to Dec 2026/ })).toBeVisible();
+    // What is compared is written on the chart, since its tags only name the Regions.
+    await expect(w8.getByText("Productivity index, Q1 2017 = 100", { exact: true })).toBeVisible();
+    await expect(w8.getByRole("listitem")).toHaveText(["US +10.0% since Q1 2017", "FR 0.0% since Q1 2017", "EU 0.0% since Q1 2017"]);
+    // Each Region keeps the line it has on the Data dashboard.
+    for (const line of ["Solid black line", "Solid grey line", "Dashed black line"]) {
+      await expect(w8.getByRole("img", { name: line })).toBeVisible();
+    }
+  }
+});
+
+test("W8's chart follows the period; MAX starts where all three Regions have figures", async ({ page }) => {
+  await openSignals(page, "/?period=MAX");
+  const w8 = card(page, "Is AI adoption showing up in productivity, and where first?");
+  // The EU's productivity comes last, in Q1 1995.
+  await expect(w8.getByRole("img", { name: /^Productivity: US, FR and EU, Jan 1995 to Dec 2026/ })).toBeVisible();
+  await expect(w8.getByText("Productivity index, Q1 1995 = 100", { exact: true })).toBeVisible();
 });
 
 test("W5 in France draws monthly unemployment at the quarterly pace of job openings, averaging only complete quarters", async ({ page }) => {

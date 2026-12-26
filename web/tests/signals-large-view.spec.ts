@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { TODAY } from "./test-database";
+import { TODAY, W8_US_EU_SENTENCE, W8_US_FR_SENTENCE } from "./test-database";
 
 // The Large view of one Watched relationship (issue #184): its own page and address, opened by its card's
 // Expand button, with its own Region and period, its status under the title and its chart, larger.
@@ -60,11 +60,31 @@ test("a shared address opens the same Region, period, status and chart; its link
   await expect(page).toHaveURL("/");
 });
 
-test("every card with a chart has an Expand button; W8 has none until its chart arrives", async ({ page }) => {
+test("every card has an Expand button", async ({ page }) => {
   await open(page);
   await expect(card(page, W8)).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Expand / })).toHaveCount(8);
-  await expect(card(page, W8).getByRole("link", { name: /^Expand / })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Expand / })).toHaveCount(9);
+});
+
+test("W8's Expand button opens its Large view: every pair Open, and a larger chart that does not follow the Region", async ({ page }) => {
+  await open(page);
+  const chart = card(page, W8).getByRole("img", { name: /^Productivity: US, FR and EU, Dec 2016 to Dec 2026/ });
+  await expect(chart).toBeVisible();
+  let onCard = 0;
+  await expect.poll(async () => (onCard = await heightOf(chart))).toBeGreaterThan(0);
+  await card(page, W8).getByRole("link", { name: `Expand ${W8}` }).click();
+
+  await expect(page).toHaveURL("/signals/w8");
+  await expect(chart).toBeVisible();
+  await expect.poll(() => heightOf(chart)).toBeGreaterThan(onCard + 80);
+  await page.getByRole("radio", { name: "EU" }).click();
+  await expect(page).toHaveURL("/signals/w8?region=EU");
+  await expect(chart).toBeVisible();
+  // Its status is about pairs of Regions, so it does not follow the Region either.
+  await expect(page.getByText("Divergence detected · US against FR · since Apr 2026", { exact: true })).toBeVisible();
+  await expect(page.getByText(W8_US_FR_SENTENCE, { exact: true })).toBeVisible();
+  await expect(page.getByText("Divergence detected · US against EU · since Jan 2026", { exact: true })).toBeVisible();
+  await expect(page.getByText(W8_US_EU_SENTENCE, { exact: true })).toBeVisible();
 });
 
 test("a Pattern opens with the keyboard, its status in words and its chart larger than on its card", async ({ page }) => {
@@ -127,11 +147,11 @@ test("a Region with no data says so, in a page of the same height", async ({ pag
   expect((await card(page, W1).boundingBox())!.height).toBe(before.height);
 });
 
-test("an unknown address, or W8's before its chart, is not found, as an unknown Indicator's is", async ({ page }) => {
+test("an unknown address is not found, as an unknown Indicator's is", async ({ page }) => {
   await page.clock.setFixedTime(TODAY);
   const unknownIndicator = await page.goto("/data/no-such-indicator");
   const words = await page.getByRole("paragraph").first().innerText();
-  for (const address of ["/signals/w99", "/signals/w8", "/signals/w06"]) {
+  for (const address of ["/signals/w99", "/signals/w06"]) {
     const response = await page.goto(address);
     expect(response!.status()).toBe(unknownIndicator!.status());
     await expect(page.getByRole("paragraph").first()).toHaveText(words);
@@ -141,9 +161,9 @@ test("an unknown address, or W8's before its chart, is not found, as an unknown 
 
 test("on a 375 px phone, a Large view is no wider than the screen, its status right under its title", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const address of ["w1", "w2", "w4", "w7", "w9"]) {
+  for (const address of ["w1", "w2", "w4", "w7", "w8", "w9"]) {
     await open(page, `/signals/${address}`);
-    await expect(page.getByRole("region").getByRole("img", { name: /, (US|worldwide), / })).toBeVisible();
+    await expect(page.getByRole("region").getByRole("img", { name: /, (US|worldwide), |^Productivity: US, FR and EU, / })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
   await open(page, "/signals/w4");

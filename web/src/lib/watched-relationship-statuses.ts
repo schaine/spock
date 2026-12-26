@@ -4,12 +4,15 @@
 import { formatDay, formatPeriod } from "@/lib/format";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
+import { REGIONS_IN_SIGNALS_ORDER } from "@/lib/watched-relationships";
 
-/** Exactly one status per Watched relationship and Region. Dates are ISO strings, so the page can carry them. */
+/** What the checks say of a Watched relationship in a Region, or of a pair of Regions for W8. Dates are ISO strings, so the page can carry them. */
 export type WatchedRelationshipStatus =
   | {
       status: "open";
       kind: "divergence" | "pattern";
+      /** The two Regions compared, for W8 only. */
+      pair: [Region, Region] | null;
       openedPeriod: string;
       /** The factual sentence the checks wrote (ADR 0007). */
       sentence: string;
@@ -39,15 +42,19 @@ export interface WatchedRelationshipStatuses {
   /** When the checks last ran, or null before their first run. */
   checksRanAt: string | null;
   /** Keyed by `statusKey`; a missing key reads "Not checked yet". */
-  byRelationshipAndRegion: Record<string, WatchedRelationshipStatus>;
+  byRelationshipAndRegion: Record<string, WatchedRelationshipStatus[]>;
   /** Newest first, keyed by `statusKey`; a missing key has none. */
   pastByRelationshipAndRegion: Record<string, PastOpening[]>;
 }
 
 const statusKey = (relationship: number, region: Region) => `${relationship}-${region}`;
 
-export function statusOf(statuses: WatchedRelationshipStatuses, relationship: number, region: Region): WatchedRelationshipStatus {
-  return statuses.byRelationshipAndRegion[statusKey(relationship, region)] ?? { status: "not_checked_yet" };
+/**
+ * The status of a Watched relationship in a Region: always exactly one, except for W8, which has one for each pair
+ * of Regions with an Open Divergence. W8's and W9's are the same whatever the Region.
+ */
+export function statusesOf(statuses: WatchedRelationshipStatuses, relationship: number, region: Region): WatchedRelationshipStatus[] {
+  return statuses.byRelationshipAndRegion[statusKey(relationship, region)] ?? [{ status: "not_checked_yet" }];
 }
 
 /** The Divergences or Patterns of a Watched relationship that are no longer Open in a Region, newest first. */
@@ -61,12 +68,13 @@ export function pastDates({ openedPeriod, endedPeriod }: PastOpening): string {
   return endedPeriod === null ? `Opened ${opened}` : `${opened} to ${formatPeriod(new Date(endedPeriod), "monthly")}`;
 }
 
-/** A status in full words: "Divergence detected", with "since Apr 2026" apart for an Open one. */
-export function statusWords(status: WatchedRelationshipStatus): { words: string; since?: string } {
+/** A status in full words: "Divergence detected", with "US against FR" (W8) and "since Apr 2026" apart for an Open one. */
+export function statusWords(status: WatchedRelationshipStatus): { words: string; pair?: string; since?: string } {
   switch (status.status) {
     case "open":
       return {
         words: status.kind === "divergence" ? "Divergence detected" : "Pattern detected",
+        pair: status.pair?.join(" against "),
         since: `since ${formatPeriod(new Date(status.openedPeriod), "monthly")}`,
       };
     case "nothing_detected":
@@ -88,6 +96,13 @@ export function shortStatusWords(status: WatchedRelationshipStatus): string {
 
 /** The day a moment fell on in Paris, where the checks run: "4 Dec 2026". */
 export const checkedDay = (moment: string) => formatDay(new Date(moment));
+
+/** Pairs of Regions in the order of the columns: US against FR, US against EU, FR against EU. */
+function pairOrder(status: WatchedRelationshipStatus): number {
+  if (status.status !== "open" || !status.pair) return 0;
+  const [first, second] = status.pair.map((region) => REGIONS_IN_SIGNALS_ORDER.indexOf(region));
+  return first * REGIONS_IN_SIGNALS_ORDER.length + second;
+}
 
 interface CheckStatusRow {
   kind: "unusual_value" | "divergence" | "pattern";
@@ -115,8 +130,9 @@ interface OpeningRow {
 
 /**
  * The status of each Watched relationship in each Region, and its past Divergences or Patterns. An Open one wins
- * over the check status; one that is no longer Open goes to the past instead. A worldwide row (no Region) counts for every Region, and a row
- * of a pair of Regions (W8) for both, until W8 gets its own cell across the Regions (#158).
+ * over the check status; one that is no longer Open goes to the past instead. A worldwide row (no Region) counts for
+ * every Region. So does the status of a pair of Regions (W8), which is about the comparison, not the Region chosen
+ * (ADR 0009); a pair's past Divergences count for its two Regions only (#154).
  */
 export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelationshipStatuses> {
   const db = visitorDatabase();
@@ -137,32 +153,31 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
   if (checks.error) throw checks.error;
   if (openings.error) throw openings.error;
 
-  const byRelationshipAndRegion: Record<string, WatchedRelationshipStatus> = {};
-  const regionsOf = (row: Pick<CheckStatusRow, "region_code" | "compared_region_code">) =>
-    row.region_code === null
-      ? REGIONS
-      : !row.compared_region_code
-        ? [row.region_code]
-        : [row.region_code, row.compared_region_code];
-  // Of a Region's pairs, the one checked furthest wins: written last.
+  const byRelationshipAndRegion: Record<string, WatchedRelationshipStatus[]> = {};
+  const pairOf = (row: Pick<CheckStatusRow, "region_code" | "compared_region_code">): [Region, Region] | null =>
+    row.region_code && row.compared_region_code ? [row.region_code, row.compared_region_code] : null;
+  const regionsWithStatus = (row: Pick<CheckStatusRow, "region_code" | "compared_region_code">) =>
+    row.region_code === null || pairOf(row) ? REGIONS : [row.region_code];
+  // Of the pairs of Regions, the one checked furthest wins: written last.
   const rank = { missing_data: 0, too_little_history: 1, checked: 2 };
   for (const row of [...checks.data].sort((a, b) => rank[a.status] - rank[b.status])) {
     if (row.kind === "unusual_value" || row.watched_relationship_number === null) continue;
     const status: WatchedRelationshipStatus =
       row.status === "checked" ? { status: "nothing_detected", checkedAt: row.checked_at } : { status: row.status };
-    for (const region of regionsOf(row)) {
-      byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = status;
+    for (const region of regionsWithStatus(row)) {
+      byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = [status];
     }
   }
   const pastByRelationshipAndRegion: Record<string, PastOpening[]> = {};
-  // Newest first, so that of two Open at once the oldest is written last: the one open the longest gives the "since" date.
+  // Newest first, so that of two Open at once on the same subject the oldest is written last: the one open the
+  // longest gives the "since" date. Pairs of Regions are separate subjects, kept side by side.
   for (const row of openings.data) {
     // One a Revision or a change to the checks no longer opens stays on record, but is not Open (ADR 0007).
     const isOpen = row.ended_period === null && row.no_longer_met_on === null;
-    for (const region of regionsOf(row)) {
-      const key = statusKey(row.watched_relationship_number, region);
-      if (!isOpen) {
-        (pastByRelationshipAndRegion[key] ??= []).push({
+    const pair = pairOf(row);
+    if (!isOpen) {
+      for (const region of pair ?? regionsWithStatus(row)) {
+        (pastByRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] ??= []).push({
           id: row.id,
           openedPeriod: row.opened_period,
           endedPeriod: row.ended_period,
@@ -170,15 +185,23 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
           foundLabel: row.label,
           noLongerMetMark: row.no_longer_met_mark,
         });
-        continue;
       }
-      byRelationshipAndRegion[key] = {
-        status: "open",
-        kind: row.kind,
-        openedPeriod: row.opened_period,
-        sentence: row.sentence,
-        foundLabel: row.label,
-      };
+      continue;
+    }
+    const open: WatchedRelationshipStatus = {
+      status: "open",
+      kind: row.kind,
+      pair,
+      openedPeriod: row.opened_period,
+      sentence: row.sentence,
+      foundLabel: row.label,
+    };
+    for (const region of regionsWithStatus(row)) {
+      const key = statusKey(row.watched_relationship_number, region);
+      const otherPairs = (byRelationshipAndRegion[key] ?? []).filter(
+        (s) => s.status === "open" && s.pair?.join() !== pair?.join(),
+      );
+      byRelationshipAndRegion[key] = [...otherPairs, open].sort((a, b) => pairOrder(a) - pairOrder(b));
     }
   }
 
