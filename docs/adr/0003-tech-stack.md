@@ -100,3 +100,5 @@ request #102). Approved by the Owner on 2026-12-06.
 - Pre-building the public pages once a day: rejected as an extra step that can break.
 
 Note of 2026-12-06: a "Flag" is now called an **Unusual value** (`GLOSSARY.md`, ADR 0007). This record keeps the word used at the time.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

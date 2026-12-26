@@ -10,3 +10,5 @@ Approved by the Owner, `schaine`, on 2026-11-18, during the first grill (issue #
 - Only the Owner has an account. Visitor accounts, a paywall and a newsletter are out of scope until decided otherwise.
 
 Note of 2026-12-06: a "Flag" is now called an **Unusual value** (`GLOSSARY.md`, ADR 0007). This record keeps the word used at the time.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

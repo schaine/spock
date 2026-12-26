@@ -2,7 +2,7 @@
 
 Spock is a macroeconomic intelligence platform. It follows official indicators for the United States, France and the European Union and arranges them so that early signs of AI-driven disruption show up without noise. Its character is **analytical rigour with quiet confidence**: hard numbers from official sources, never alarming, always precise.
 
-Two public screens: the **Signals dashboard** (main; nine Watched relationships in four sections) and the **Data dashboard** (secondary; 26 Indicators by family). One private screen lets the Owner write Insights.
+Two public screens: the **Insights dashboard** (main; nine Watched relationships in four sections) and the **Data dashboard** (secondary; 26 Indicators by family). One private screen lets the Owner write Notes.
 
 ## Building Spock with this system (Claude Code)
 
@@ -20,13 +20,13 @@ The previews in this system are plain HTML renderings for reference. Build the r
 
 - **Factual, not alarming.** An Unusual value, a Divergence or a Pattern is stated in one factual sentence, never an interpretation: what moved, by how much, over what period, compared with what. "Youth unemployment in France rose [X.X] points in 3 months while the overall rate held at [X.X]%." Not "Warning: young workers hit hard".
 - **Questions as titles.** Each Watched relationship is a plain-language question: "Are workers getting their share of AI's gains?" Sections too: "Is AI arriving?", "Is AI replacing work?", "Who gets the gains?", "Are households and firms paying the price?"
-- **Glossary words, exactly, capitalised:** Indicator, Unusual value, Divergence, Pattern, Watched relationship, Insight, Owner, Visitor, Signals dashboard, Data dashboard, Region.
+- **Glossary words, exactly, capitalised:** Indicator, Unusual value, Divergence, Pattern, Watched relationship, Note, Owner, Visitor, Insights dashboard, Data dashboard, Region.
 - **Frequencies:** Monthly · Quarterly · Yearly, capitalised, separated by middle dots, in `label-2`.
 - **Sources live on the Sources page,** not under charts: cards carry no "Source", "Computed by Spock" or "Data coverage" line (spec #71, grill decision). The Sources page says where each Series comes from, which values Spock computes, and what coverage is missing.
 - **Missing data is labelled, not hidden:** "No data for FR" on the card; the reason on the Sources page.
 - **FRED attribution** sits at the top of the Sources page, with a link to FRED's terms of use and to Spock's Terms page: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." No page has a footer or a FRED line at the bottom (Owner, 2026-12-01).
 - **Other Publishers' required credits** sit in their Indicator's section of the Sources page, word for word, with links to the Publisher's page and terms: the New York Fed's credit and disclaimer in "Consumer confidence and unemployment fears" (issue #31).
-- Interpretation belongs only in an Insight, written by the Owner.
+- Interpretation belongs only in a Note, written by the Owner.
 
 ## Visual foundations
 
@@ -42,7 +42,7 @@ Three **kind colours** mark the kind of a detection: one for Unusual value, one 
 
 **Space and layout.** 8-point grid on Tailwind's 4 px unit. Cards sit 16–24 px apart on the page background in a 12-column fluid grid (24 px gutters, 48 px side margins, content up to 1440 px); they span 4, 6 or 12 columns. Under 1024 px 6-column cards go full width; on the Data dashboard, under 1280 px, so the Region tiles keep room for their one-line descriptions (Owner, 2026-12-14); under 768 px margins drop to 24 px. Sections are 64 px apart and open with a Section header on a `hairline` rule. Pages keep 128 px free at the bottom for the floating dock.
 
-**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Signals, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard, on the line of the "Data" title, at the right (under the title on a phone; Owner, 2026-12-06). On the Signals dashboard they sit the same way on the line of the "Over time" heading, under the Status grid, so they do not seem to filter it (ADR 0009).
+**Navigation.** A floating pill dock at the bottom centre (see Navigation dock), not a top bar. It holds the pages (Insights, Data, Sources), never the period: Region and period sit side by side at the top of the Data dashboard, on the line of the "Data" title, at the right (under the title on a phone; Owner, 2026-12-06). On the Insights dashboard they sit the same way on the line of the "Over time" heading, under the Status grid, so they do not seem to filter it (ADR 0009).
 
 **Controls.** Every button is the **cta** component: 32 px, `radius-button`, four types, pressed shrinks to 90%. Switches between two to four options are Segmented controls (the five Core family tabs too, scrolling sideways on a phone); filters are chips. Inputs are 40 px, white, `radius-md`. Focus ring 2 px `ring` (tertiary-ink), offset 2 px (inside the option in a track that scrolls).
 
@@ -50,7 +50,7 @@ Three **kind colours** mark the kind of a detection: one for Unusual value, one 
 
 ## Iconography
 
-Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); bold 20 px in the navigation dock (`Pulse` Signals, `Table` Data, `BookOpenText` Sources, `Notepad` Insights). No emoji, no warning icons, and the detection banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size. The navigation dock does not carry it.
+Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); bold 20 px in the navigation dock (`Lightbulb` Insights, `Table` Data, `BookOpenText` Sources, `Notepad` Notes). No emoji, no warning icons, and the detection banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size. The navigation dock does not carry it.
 
 ## Components
 
@@ -72,8 +72,8 @@ Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phos
 | Breakdown dropdown (see Chart card, Large view) | `Select` | Navigation |
 | Breadcrumbs (see Chart card, Large view) | `Breadcrumb` | Navigation |
 | cta | `Button` | Actions |
-| Insight composer | `Card` + `Textarea` | Insight |
-| Insight card | `Card` | Insight |
+| Note composer | `Card` + `Textarea` | Note |
+| Note card | `Card` | Note |
 | Login form | `Form` + `Input` + `Button` | Forms and feedback |
 | Empty state | custom | Forms and feedback |
 | Loading skeleton | `Skeleton` | Forms and feedback |
