@@ -16,7 +16,7 @@ import {
 } from "@/components/watched-relationship-card";
 import { type SignalsChoices, signalsChoicesFrom } from "@/lib/dashboard-choices";
 import { useRememberedChoices } from "@/lib/use-remembered-choices";
-import { loadWatchedRelationshipStatuses, statusOf } from "@/lib/watched-relationship-statuses";
+import { loadWatchedRelationshipStatuses, pastOf, statusOf } from "@/lib/watched-relationship-statuses";
 import { hasLargeView, loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug } from "@/lib/watched-relationships";
 
 export const Route = createFileRoute("/signals/$relationship")({
@@ -76,7 +76,7 @@ function LargeView() {
           {relationship.kind === "divergence" && <LinkedIndicators relationship={relationship} region={region} period={period} />}
           <div className="ml-auto flex items-center gap-2">
             <WorldwideChip relationship={relationship} />
-            <WatchedRelationshipInfo relationship={relationship} status={status} />
+            <WatchedRelationshipInfo relationship={relationship} status={status} past={pastOf(statuses, relationship.number, region)} />
           </div>
         </header>
         <WatchedRelationshipChart relationship={relationship} region={region} period={period} large />

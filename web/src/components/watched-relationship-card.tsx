@@ -1,6 +1,6 @@
 // One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
-// its question and, for the Region chosen for the whole page, its chart (ADR 0009). Its id, its kind and its status,
-// the same as in the Status grid, are behind its "i" (issue #153), so the card stays calm. A Divergence draws its chart (#156), a
+// its question and, for the Region chosen for the whole page, its chart (ADR 0009). Its id, its kind, its status,
+// the same as in the Status grid, and its Past list are behind its "i" (issues #153 and #154), so the card stays calm. A Divergence draws its chart (#156), a
 // Pattern the bars that count its Indicators (#185); until its chart arrives, W8 (#158) reads "Chart coming soon".
 // Its Large view (routes/signals.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
 import { ArrowsOutSimple, CaretDown } from "@phosphor-icons/react";
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { dataChoicesFor, signalsChoicesFrom } from "@/lib/dashboard-choices";
 import { drawsDivergence } from "@/lib/divergence-figures";
 import type { Period, Region } from "@/lib/indicator-data";
-import { checkedDay, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
+import { checkedDay, type PastOpening, pastDates, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
 import { hasLargeView, relationshipSlug, type WatchedRelationship } from "@/lib/watched-relationships";
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
@@ -31,12 +31,15 @@ export function WatchedRelationshipCard({
   region,
   period,
   status,
+  past,
 }: {
   relationship: WatchedRelationship;
   region: Region;
   period: Period;
   /** Its status in the chosen Region. */
   status: WatchedRelationshipStatus;
+  /** Its Divergences or Patterns no longer Open in the chosen Region, newest first. */
+  past: PastOpening[];
 }) {
   const titleId = useId();
   return (
@@ -47,7 +50,7 @@ export function WatchedRelationshipCard({
             {relationship.question}
           </h3>
           <div className="flex shrink-0 items-center gap-1">
-            <WatchedRelationshipInfo relationship={relationship} status={status} />
+            <WatchedRelationshipInfo relationship={relationship} status={status} past={past} />
             {hasLargeView(relationship) && <ExpandLink relationship={relationship} region={region} period={period} />}
           </div>
         </div>
@@ -62,8 +65,16 @@ export function WatchedRelationshipCard({
   );
 }
 
-/** Its "i" panel, on its card and on its Large view: its id and kind, then its status in full. */
-export function WatchedRelationshipInfo({ relationship, status }: { relationship: WatchedRelationship; status: WatchedRelationshipStatus }) {
+/** Its "i" panel, on its card and on its Large view: its id and kind, its status in full, then its Past list. */
+export function WatchedRelationshipInfo({
+  relationship,
+  status,
+  past,
+}: {
+  relationship: WatchedRelationship;
+  status: WatchedRelationshipStatus;
+  past: PastOpening[];
+}) {
   return (
     <InfoPanel title={relationship.question}>
       <div className="flex items-center gap-2">
@@ -71,7 +82,31 @@ export function WatchedRelationshipInfo({ relationship, status }: { relationship
         <span className={CHIP}>{KIND_LABEL[relationship.kind]}</span>
       </div>
       <FullStatus status={status} />
+      <PastList past={past} />
     </InfoPanel>
+  );
+}
+
+/** Every Divergence or Pattern that is no longer Open, newest first, so the record stays public (issue #154). */
+function PastList({ past }: { past: PastOpening[] }) {
+  const headingId = useId();
+  return (
+    <div className="flex flex-col gap-4 border-t border-dashed border-border pt-4">
+      <h5 id={headingId} className="text-label-1">
+        Past
+      </h5>
+      {past.length === 0 && <p className="text-label-2 text-muted-foreground">Nothing has ended yet.</p>}
+      <ul aria-labelledby={headingId} className="flex flex-col gap-5 empty:hidden">
+        {past.map((opening) => (
+          <li key={opening.id} className="flex flex-col gap-2">
+            <p className="text-label-2 text-muted-foreground">{pastDates(opening)}</p>
+            <p className="text-label-1 leading-[1.3]">{opening.sentence}</p>
+            {opening.noLongerMetMark && <p className="text-label-2">{opening.noLongerMetMark}</p>}
+            {opening.foundLabel && <p className="text-label-2 text-muted-foreground">{opening.foundLabel}</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

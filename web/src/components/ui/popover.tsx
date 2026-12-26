@@ -27,7 +27,8 @@ function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={16}
         className={cn(
-          "z-50 w-88 origin-(--radix-popover-content-transform-origin) rounded-md bg-card p-5 text-foreground shadow-overlay outline-hidden",
+          // A long panel, such as a Watched relationship's Past list, scrolls inside the screen.
+          "z-50 max-h-(--radix-popover-content-available-height) w-88 overflow-y-auto origin-(--radix-popover-content-transform-origin) rounded-md bg-card p-5 text-foreground shadow-overlay outline-hidden",
           "transition-[opacity,scale] duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none",
           className,
         )}

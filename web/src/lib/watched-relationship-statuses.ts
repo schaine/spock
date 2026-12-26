@@ -21,17 +21,44 @@ export type WatchedRelationshipStatus =
   | { status: "missing_data" }
   | { status: "not_checked_yet" };
 
+/** A Divergence or Pattern that is no longer Open, which stays on record (ADR 0007). */
+export interface PastOpening {
+  id: number;
+  openedPeriod: string;
+  /** Null for one that was marked before it ended. */
+  endedPeriod: string | null;
+  /** The factual sentence the checks wrote, ending with why it ended. */
+  sentence: string;
+  /** "Found on [date], from today's figures", for one found on the checks' first run. */
+  foundLabel: string | null;
+  /** "No longer met after the Revision of [date]", or after a change to the checks. */
+  noLongerMetMark: string | null;
+}
+
 export interface WatchedRelationshipStatuses {
   /** When the checks last ran, or null before their first run. */
   checksRanAt: string | null;
   /** Keyed by `statusKey`; a missing key reads "Not checked yet". */
   byRelationshipAndRegion: Record<string, WatchedRelationshipStatus>;
+  /** Newest first, keyed by `statusKey`; a missing key has none. */
+  pastByRelationshipAndRegion: Record<string, PastOpening[]>;
 }
 
 const statusKey = (relationship: number, region: Region) => `${relationship}-${region}`;
 
 export function statusOf(statuses: WatchedRelationshipStatuses, relationship: number, region: Region): WatchedRelationshipStatus {
   return statuses.byRelationshipAndRegion[statusKey(relationship, region)] ?? { status: "not_checked_yet" };
+}
+
+/** The Divergences or Patterns of a Watched relationship that are no longer Open in a Region, newest first. */
+export function pastOf(statuses: WatchedRelationshipStatuses, relationship: number, region: Region): PastOpening[] {
+  return statuses.pastByRelationshipAndRegion[statusKey(relationship, region)] ?? [];
+}
+
+/** When a past one opened and ended: "Jan 2025 to Jun 2025", or "Opened Jan 2025" for one that never ended. */
+export function pastDates({ openedPeriod, endedPeriod }: PastOpening): string {
+  const opened = formatPeriod(new Date(openedPeriod), "monthly");
+  return endedPeriod === null ? `Opened ${opened}` : `${opened} to ${formatPeriod(new Date(endedPeriod), "monthly")}`;
 }
 
 /** A status in full words: "Divergence detected", with "since Apr 2026" apart for an Open one. */
@@ -73,18 +100,22 @@ interface CheckStatusRow {
 }
 
 interface OpeningRow {
+  id: number;
   kind: "divergence" | "pattern";
   watched_relationship_number: number;
   region_code: Region | null;
   compared_region_code?: Region | null;
   opened_period: string;
+  ended_period: string | null;
+  no_longer_met_on: string | null;
+  no_longer_met_mark: string | null;
   sentence: string;
   label: string | null;
 }
 
 /**
- * The status of each Watched relationship in each Region. An Open Divergence or Pattern wins over the check
- * status; one that has ended no longer counts. A worldwide row (no Region) counts for every Region, and a row
+ * The status of each Watched relationship in each Region, and its past Divergences or Patterns. An Open one wins
+ * over the check status; one that is no longer Open goes to the past instead. A worldwide row (no Region) counts for every Region, and a row
  * of a pair of Regions (W8) for both, until W8 gets its own cell across the Regions (#158).
  */
 export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelationshipStatuses> {
@@ -100,10 +131,7 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       .from("openings")
       .select("*")
       .in("kind", ["divergence", "pattern"])
-      .is("ended_period", null)
-      // One a Revision or a change to the checks no longer opens stays on record, but is not open (ADR 0007).
-      .is("no_longer_met_on", null)
-      .order("opened_period")
+      .order("opened_period", { ascending: false })
       .overrideTypes<OpeningRow[], { merge: false }>(),
   ]);
   if (checks.error) throw checks.error;
@@ -126,10 +154,25 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
       byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = status;
     }
   }
+  const pastByRelationshipAndRegion: Record<string, PastOpening[]> = {};
   // Newest first, so that of two Open at once the oldest is written last: the one open the longest gives the "since" date.
-  for (const row of [...openings.data].reverse()) {
+  for (const row of openings.data) {
+    // One a Revision or a change to the checks no longer opens stays on record, but is not Open (ADR 0007).
+    const isOpen = row.ended_period === null && row.no_longer_met_on === null;
     for (const region of regionsOf(row)) {
-      byRelationshipAndRegion[statusKey(row.watched_relationship_number, region)] = {
+      const key = statusKey(row.watched_relationship_number, region);
+      if (!isOpen) {
+        (pastByRelationshipAndRegion[key] ??= []).push({
+          id: row.id,
+          openedPeriod: row.opened_period,
+          endedPeriod: row.ended_period,
+          sentence: row.sentence,
+          foundLabel: row.label,
+          noLongerMetMark: row.no_longer_met_mark,
+        });
+        continue;
+      }
+      byRelationshipAndRegion[key] = {
         status: "open",
         kind: row.kind,
         openedPeriod: row.opened_period,
@@ -143,5 +186,5 @@ export async function loadWatchedRelationshipStatuses(): Promise<WatchedRelation
     (latest, row) => (latest === null || new Date(row.checked_at) > new Date(latest) ? row.checked_at : latest),
     null,
   );
-  return { checksRanAt: lastRun, byRelationshipAndRegion };
+  return { checksRanAt: lastRun, byRelationshipAndRegion, pastByRelationshipAndRegion };
 }

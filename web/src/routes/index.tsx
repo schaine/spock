@@ -7,7 +7,7 @@ import { Cta } from "@/components/ui/cta";
 import { WatchedRelationshipCard } from "@/components/watched-relationship-card";
 import { signalsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Region } from "@/lib/indicator-data";
-import { loadWatchedRelationshipStatuses, statusOf } from "@/lib/watched-relationship-statuses";
+import { loadWatchedRelationshipStatuses, pastOf, statusOf } from "@/lib/watched-relationship-statuses";
 import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug, SECTIONS } from "@/lib/watched-relationships";
 
 // The Signals dashboard, Spock's home page (spec #149, issue #151).
@@ -34,9 +34,13 @@ export const Route = createFileRoute("/")({
 function SignalsDashboard() {
   const loaded = Route.useLoaderData();
   const { region = "US", period = "10Y" } = Route.useSearch();
-  // Each Watched relationship with its status in the Region chosen for the charts.
+  // Each Watched relationship with its status and its past in the Region chosen for the charts.
   const cards = loaded
-    ? loaded.relationships.map((relationship) => ({ relationship, status: statusOf(loaded.statuses, relationship.number, region) }))
+    ? loaded.relationships.map((relationship) => ({
+        relationship,
+        status: statusOf(loaded.statuses, relationship.number, region),
+        past: pastOf(loaded.statuses, relationship.number, region),
+      }))
     : [];
   const navigate = Route.useNavigate();
   const router = useRouter();
@@ -78,7 +82,7 @@ function SignalsDashboard() {
             <div className="grid grid-cols-12 gap-6 max-md:gap-4">
               {cards
                 .filter(({ relationship }) => relationship.section === section.number)
-                .map(({ relationship, status }) => (
+                .map(({ relationship, status, past }) => (
                   // W1, the headline relationship, spans the full width; the others share a row, but not under 1024 px.
                   // Its top stays clear of the pinned Over time row when a Status grid cell brings it into view.
                   <div
@@ -91,6 +95,7 @@ function SignalsDashboard() {
                       region={region}
                       period={period}
                       status={status}
+                      past={past}
                     />
                   </div>
                 ))}
