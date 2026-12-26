@@ -1,12 +1,12 @@
-// The Watched relationships the Signals dashboard shows (spec #149, issue #151),
+// The Watched relationships the Insights dashboard shows (spec #149, issue #151),
 // read as any Visitor (ADR 0002) from the reference data the checks share
 // (supabase/migrations/20261212120000_watched_relationships.sql).
 import { slugOf } from "@/lib/breakdowns";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
-/** The Regions as the Signals dashboard lists them: no All regions (ADR 0009). */
-export const REGIONS_IN_SIGNALS_ORDER: readonly Region[] = ["US", "FR", "EU"];
+/** The Regions as the Insights dashboard lists them: no All regions (ADR 0009). */
+export const REGIONS_IN_INSIGHTS_ORDER: readonly Region[] = ["US", "FR", "EU"];
 
 /**
  * The four sections, in the order of an AI shock, from early signs to late consequences. Their questions
@@ -60,7 +60,7 @@ export interface WatchedRelationship {
   regionsWithData: Region[];
 }
 
-/** Its short name in an address, "w6": its Large view's, and its card's place on the Signals dashboard. */
+/** Its short name in an address, "w6": its Large view's, and its card's place on the Insights dashboard. */
 export const relationshipSlug = (relationship: number) => `w${relationship}`;
 
 /** W9 uses worldwide figures only, so its status and its chart are the same whatever the Region (ADR 0009). */

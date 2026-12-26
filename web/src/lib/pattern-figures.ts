@@ -1,4 +1,4 @@
-// What a Pattern's chart draws on the Signals dashboard (issue #185): column by column, how many of its Indicators
+// What a Pattern's chart draws on the Insights dashboard (issue #185): column by column, how many of its Indicators
 // show an unusual rise or fall at once, against the number the Pattern needs; and on the Large view, a grid that says
 // which ones, on the same columns (issue #186; Owner, 2026-12-25; design-system/data-visualisation.md, "Pattern chart").
 // What counts is the checks' own rule (ADR 0007; supabase/functions/_shared/checks.ts, runPatternChecks): the
@@ -261,7 +261,7 @@ function spansOf(member: MemberRow, series: SeriesRow, openings: OpeningRow[], s
     .sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
-/** What an Indicator shows while it counts; never "Unusual value", which the Signals dashboard does not name (ADR 0009). */
+/** What an Indicator shows while it counts; never "Unusual value", which the Insights dashboard does not name (ADR 0009). */
 function unusualWords({ worrying_direction: direction, worrying_words: words, indicators }: MemberRow): string {
   if (indicators.judged_on === "change") return direction === "up" ? "unusual rise" : "unusual fall";
   if (words === "tighter") return "unusually tight";

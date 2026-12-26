@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { TODAY } from "./test-database";
 
-// The Signals dashboard, Spock's home page (issue #151, spec #149): its title,
+// The Insights dashboard, Spock's home page (issue #151, spec #149): its title,
 // the "Over time" Region and period choices, and its four sections of
 // Watched relationship cards. The Divergence charts (divergence-charts.spec.ts), the Status grid
 // (status-grid.spec.ts) and the cards' statuses (status-panel.spec.ts) have their own tests.
 
-async function openSignals(page: Page, address = "/") {
+async function openInsights(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
   await page.goto(address);
 }
@@ -14,17 +14,18 @@ async function openSignals(page: Page, address = "/") {
 const checked = (page: Page, choice: "Region" | "Period") =>
   page.getByRole("radiogroup", { name: choice }).getByRole("radio", { checked: true });
 
-test("Spock opens on the Signals dashboard, the dock's Signals entry being current", async ({ page }) => {
-  await openSignals(page);
+test("Spock opens on the Insights dashboard, the dock's Insights entry being current", async ({ page }) => {
+  await openInsights(page);
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Signals");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Insights");
+  await expect(page).toHaveTitle("Insights · Spock");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: "Signals" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Insights" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Data" })).not.toHaveAttribute("aria-current");
 });
 
 test("the Over time choices open on US and 10Y, with no All regions, and the address keeps FR and 30Y", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   const overTime = page.getByRole("heading", { level: 2, name: "Over time" });
   await expect(overTime).toBeVisible();
   await expect(checked(page, "Region")).toHaveText("US");
@@ -45,8 +46,8 @@ test("the Over time choices open on US and 10Y, with no All regions, and the add
   await expect(page).toHaveURL("/");
 });
 
-test("an address naming All regions opens the Signals dashboard on US", async ({ page }) => {
-  await openSignals(page, "/?region=All%20regions&period=5Y");
+test("an address naming All regions opens the Insights dashboard on US", async ({ page }) => {
+  await openInsights(page, "/?region=All%20regions&period=5Y");
   await expect(checked(page, "Region")).toHaveText("US");
   await expect(checked(page, "Period")).toHaveText("5Y");
 });
@@ -94,7 +95,7 @@ const ALL_CARDS = SECTIONS.flatMap((s) => s.cards);
 const card = (page: Page, question: string) => page.getByRole("region", { name: question, exact: true });
 
 test("the four sections show their number, question and summary in order, with their cards", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "What's open now?",
     "Over time",
@@ -125,7 +126,7 @@ const PATTERN_CHARTS = [
 ];
 
 test("every card shows its chart, or No data for US", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   for (const question of ALL_CARDS) {
     const relationship = card(page, question);
     if (DIVERGENCE_CHARTS.includes(question)) {
@@ -146,7 +147,7 @@ test("every card shows its chart, or No data for US", async ({ page }) => {
 });
 
 test("a card's Linked to Indicators list names its Indicators, each opening its Data dashboard card with the same Region and period", async ({ page }) => {
-  await openSignals(page, "/?region=FR&period=30Y");
+  await openInsights(page, "/?region=FR&period=30Y");
   const youth = card(page, "Are young people hit first?");
   await youth.getByRole("button", { name: "Linked to 2 Indicators" }).click();
   const list = page.getByRole("menu");
@@ -163,7 +164,7 @@ test("a card's Linked to Indicators list names its Indicators, each opening its 
 });
 
 test("on US and 10Y, a linked Indicator opens the Data dashboard on US, its tab chosen from the Indicator", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   const counts = {
     "Are workers getting their share of AI's gains?": 4,
     "Is AI investment replacing the jobs it targets?": 6,
@@ -196,7 +197,7 @@ test("on US and 10Y, a linked Indicator opens the Data dashboard on US, its tab 
 
 test("a card whose Region has no data says so, keeping its place and height", async ({ page }) => {
   // The test database has real pay per hour in the United States only, so W1 has no data for France.
-  await openSignals(page);
+  await openInsights(page);
   const w1 = card(page, "Are workers getting their share of AI's gains?");
   const chart = w1.getByRole("img", { name: /^Productivity and Real pay per hour/ });
   await expect(chart).toBeVisible();
@@ -214,17 +215,17 @@ test("a card whose Region has no data says so, keeping its place and height", as
 });
 
 test("the Over time row stays at the top of the screen while the sections scroll", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await card(page, "Is the financial system turning against firms and households?").scrollIntoViewIfNeeded();
   await expect(page.getByRole("heading", { level: 2, name: "Over time" })).toBeInViewport();
   await expect(page.getByRole("radiogroup", { name: "Region" })).toBeInViewport();
   await expect(page.getByRole("radiogroup", { name: "Period" })).toBeInViewport();
-  await expect(page.getByRole("heading", { level: 1, name: "Signals" })).not.toBeInViewport();
+  await expect(page.getByRole("heading", { level: 1, name: "Insights" })).not.toBeInViewport();
 });
 
 test("on a 375 px phone, nothing on the page is wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openSignals(page);
+  await openInsights(page);
   await expect(card(page, "Are young people hit first?")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);

@@ -1,4 +1,4 @@
-// A Pattern's chart on the Signals dashboard (issue #185): one bar per month, quarter or year, how many of the
+// A Pattern's chart on the Insights dashboard (issue #185): one bar per month, quarter or year, how many of the
 // Pattern's Indicators show an unusual rise or fall at once, against the number it needs. The Large view adds, under
 // the bars, a grid that says which Indicators make each of them (issue #186; Owner, 2026-12-25;
 // design-system/data-visualisation.md, "Pattern chart"). It is the same whatever the card's status.

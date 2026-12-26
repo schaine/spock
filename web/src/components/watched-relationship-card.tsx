@@ -1,8 +1,8 @@
-// One Watched relationship's card on the Signals dashboard (design-system/components/WatchedRelationshipPanel):
+// One Watched relationship's card on the Insights dashboard (design-system/components/WatchedRelationshipPanel):
 // its question and, for the Region chosen for the whole page, its chart (ADR 0009). Its id, its kind, its status,
 // the same as in the Status grid, and its Past list are behind its "i" (issues #153 and #154), so the card stays calm.
 // A Divergence draws its lines (#156), across the three Regions for W8 (#158); a Pattern the bars that count its Indicators (#185).
-// Its Large view (routes/signals.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
+// Its Large view (routes/insights.$relationship.tsx) is made of the same parts, so both always say the same thing (#184).
 import { ArrowsOutSimple, CaretDown } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
@@ -13,7 +13,7 @@ import { InfoPanel } from "@/components/info-panel";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { dataChoicesFor, signalsChoicesFrom } from "@/lib/dashboard-choices";
+import { dataChoicesFor, insightsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Period, Region } from "@/lib/indicator-data";
 import { checkedDay, type PastOpening, pastDates, statusWords, type WatchedRelationshipStatus } from "@/lib/watched-relationship-statuses";
 import { isWorldwide, relationshipSlug, sameInEveryRegion, type WatchedRelationship } from "@/lib/watched-relationships";
@@ -108,13 +108,13 @@ function PastList({ past }: { past: PastOpening[] }) {
 
 /** Its Large view, starting from the page's Region and period; the history remembers them, so the link back returns to them. */
 function ExpandLink({ relationship, region, period }: { relationship: WatchedRelationship; region: Region; period: Period }) {
-  const choices = signalsChoicesFrom({ region, period });
+  const choices = insightsChoicesFrom({ region, period });
   return (
     <Link
-      to="/signals/$relationship"
+      to="/insights/$relationship"
       params={{ relationship: relationshipSlug(relationship.number) }}
       search={choices}
-      state={{ signals: choices }}
+      state={{ insights: choices }}
       aria-label={`Expand ${relationship.question}`}
       className={ICON_BUTTON}
     >

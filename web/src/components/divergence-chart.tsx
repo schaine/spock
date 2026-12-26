@@ -1,4 +1,4 @@
-// A Divergence card's chart on the Signals dashboard (issue #156): its two Indicators as two lines, headline black
+// A Divergence card's chart on the Insights dashboard (issue #156): its two Indicators as two lines, headline black
 // and second grey, the gap between them shaded, over the Historical episodes (Owner, 2026-12-12;
 // design-system/data-visualisation.md, "Divergence chart"); for W8, one Indicator in the three Regions (#158). It never changes with the card's status: a Detection
 // banner sits above it, never on it.

@@ -1,4 +1,4 @@
-// The Status grid at the top of the Signals dashboard, "What's open now?" (design-system/components/StatusGrid,
+// The Status grid at the top of the Insights dashboard, "What's open now?" (design-system/components/StatusGrid,
 // ADR 0009, issue #152): for each Watched relationship and each Region, whether a Divergence or a Pattern is Open,
 // and if not, why. The three Regions always show, whatever Region the charts below show.
 // W8, which compares Regions in pairs, and W9, worldwide, have one cell across the three columns (#158).
@@ -10,7 +10,7 @@ import { Cta } from "@/components/ui/cta";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { Region } from "@/lib/indicator-data";
 import { useIsPhone } from "@/lib/use-is-phone";
-import { isWorldwide, REGIONS_IN_SIGNALS_ORDER, sameInEveryRegion, SECTIONS, type WatchedRelationship } from "@/lib/watched-relationships";
+import { isWorldwide, REGIONS_IN_INSIGHTS_ORDER, sameInEveryRegion, SECTIONS, type WatchedRelationship } from "@/lib/watched-relationships";
 import {
   checkedDay,
   shortStatusWords,
@@ -51,7 +51,7 @@ export function StatusGrid({
         <div role="rowgroup">
           <div role="row" className={`${ROW} pb-2`}>
             <span aria-hidden="true" className="max-md:hidden" />
-            {REGIONS_IN_SIGNALS_ORDER.map((region) => (
+            {REGIONS_IN_INSIGHTS_ORDER.map((region) => (
               <span key={region} role="columnheader" className="px-3 text-label-2 text-muted-foreground max-md:px-1">
                 {region}
               </span>
@@ -82,7 +82,7 @@ export function StatusGrid({
                       />
                     </span>
                   ) : (
-                    REGIONS_IN_SIGNALS_ORDER.map((region) => (
+                    REGIONS_IN_INSIGHTS_ORDER.map((region) => (
                       <span key={region} role="cell" className="min-w-0">
                         <StatusCell
                           status={statusIn(statuses, relationship, region)}

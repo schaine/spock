@@ -5,17 +5,17 @@ import { SectionHeader } from "@/components/section-header";
 import { StatusGrid } from "@/components/status-grid";
 import { Cta } from "@/components/ui/cta";
 import { WatchedRelationshipCard } from "@/components/watched-relationship-card";
-import { signalsChoicesFrom } from "@/lib/dashboard-choices";
+import { insightsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Region } from "@/lib/indicator-data";
 import { loadWatchedRelationshipStatuses, pastOf, statusesOf } from "@/lib/watched-relationship-statuses";
-import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug, SECTIONS } from "@/lib/watched-relationships";
+import { loadWatchedRelationships, REGIONS_IN_INSIGHTS_ORDER, relationshipSlug, SECTIONS } from "@/lib/watched-relationships";
 
-// The Signals dashboard, Spock's home page (spec #149, issue #151).
+// The Insights dashboard, Spock's home page (spec #149, issue #151).
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Signals · Spock" }] }),
+  head: () => ({ meta: [{ title: "Insights · Spock" }] }),
   // The Region and period live in the address, so a shared link opens what the Visitor saw;
   // the defaults (US, 10Y) are left out of it.
-  validateSearch: signalsChoicesFrom,
+  validateSearch: insightsChoicesFrom,
   // The Watched relationships change only with a migration, and what the checks found only once a night:
   // both are read once per visit, not on every choice. When they cannot be read, the page keeps its title,
   // choices and sections, and says so calmly in place of the grid and the cards (null); the reason goes to the
@@ -28,10 +28,10 @@ export const Route = createFileRoute("/")({
         return null;
       }),
   staleTime: Number.POSITIVE_INFINITY,
-  component: SignalsDashboard,
+  component: InsightsDashboard,
 });
 
-function SignalsDashboard() {
+function InsightsDashboard() {
   const loaded = Route.useLoaderData();
   const { region = "US", period = "10Y" } = Route.useSearch();
   // Each Watched relationship with its status and its past in the Region chosen for the charts.
@@ -56,7 +56,7 @@ function SignalsDashboard() {
     document.getElementById(relationshipSlug(relationship))?.scrollIntoView({ block: "start" });
   };
   return (
-    <Page title="Signals">
+    <Page title="Insights">
       {loaded && <StatusGrid relationships={loaded.relationships} statuses={loaded.statuses} onChoose={choose} />}
       {/* Under the Status grid and above the charts, so the choices clearly change the charts only (ADR 0009).
           The row stays at the top of the screen while the charts scroll. */}
@@ -65,7 +65,7 @@ function SignalsDashboard() {
         <RegionAndPeriod
           region={region}
           period={period}
-          regionChoices={REGIONS_IN_SIGNALS_ORDER}
+          regionChoices={REGIONS_IN_INSIGHTS_ORDER}
           defaultRegion="US"
           onChange={(change) => navigate({ search: (previous) => ({ ...previous, ...change }) })}
         />

@@ -1,4 +1,4 @@
-// What a Divergence card of the Signals dashboard draws (issue #156): its two Indicators in the Region chosen
+// What a Divergence card of the Insights dashboard draws (issue #156): its two Indicators in the Region chosen
 // for the page, as two lines with the gap between them shaded (Owner, 2026-12-12; docs/research/divergence-charts.md).
 // W8 draws one Indicator in the three Regions the same way (#158).
 // Read as any Visitor (ADR 0002).
