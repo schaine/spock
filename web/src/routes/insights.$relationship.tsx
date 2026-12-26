@@ -87,12 +87,12 @@ function LargeView() {
 
 /** "← Insights / [question]", back to the Insights dashboard as the Visitor left it, or as it opens from a shared link. */
 function TrailFromInsights({ title }: { title: string }) {
-  const insights = useRememberedChoices("insights") ?? {};
+  const choices = useRememberedChoices("insights") ?? {};
   return (
     <TitleTrail
       title={title}
       back={
-        <Link to="/" search={insights}>
+        <Link to="/" search={choices}>
           <BackTo>Insights</BackTo>
         </Link>
       }

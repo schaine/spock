@@ -40,7 +40,7 @@ export function dashboardChoicesFrom(search: Record<string, unknown>): Dashboard
   return { ...(isCoreFamily(search.tab) && { tab: search.tab }), ...regionAndPeriodFrom(search) };
 }
 
-// A Large view remembers, in the browser's history, the Dashboard it was opened from (Data or Insights), so its
+// A Large view remembers, in the browser's history, the Dashboard it was opened from (the Data or the Insights dashboard), so its
 // link back returns to it as the Visitor left it (spec #71, story 45). Not in the address: a
 // shared link carries the Large view's own choices only.
 declare module "@tanstack/react-router" {
