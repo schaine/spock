@@ -318,19 +318,35 @@ export const W4_FR_SENTENCE =
 export const W6_US_SENTENCE =
   "Households' fears, saving, spending and income, United States: 2 of 4 Indicators pointing the same way in August 2026. Pointing the same way: household saving rate, up; real household consumption, down. Not pointing that way: consumer confidence and unemployment fears; real household disposable income.";
 
+/** The sentences of the ended Divergences below, each ending with why it ended, as the checks word it (ADR 0007). */
+export const W4_US_ENDED_2025_SENTENCE =
+  "Youth unemployment rate minus unemployment rate, United States: up 2.4 points over the year to January 2025, for the second month in a row. A bigger rise than in 95% of the past since 1948. The largest since April 2021. Ended in June 2025, after two releases back in its Usual range.";
+export const W4_US_ENDED_2020_SENTENCE =
+  "Youth unemployment rate minus unemployment rate, United States: up 6.1 points over the year to May 2020, for the second month in a row. A bigger rise than in 95% of the past since 1948. The largest since 1948. Ended in December 2020, after two releases back in its Usual range.";
+
+export const W8_US_FR_ENDED_SENTENCE =
+  "Productivity, United States against France: up 3.4% over the year to 2020 Q3, for the second quarter in a row. A bigger rise than in 95% of the past since 1980. The largest since 1980. Ended in 2021 Q2, after two releases back in its Usual range.";
+/** What W6 in France said when it opened: one no longer met keeps its sentence, with a mark beside it. */
+export const W6_FR_SENTENCE =
+  "Households' fears, saving, spending and income, France: 2 of 4 Indicators pointing the same way in July 2026. Pointing the same way: household saving rate, up; real household consumption, down. Not pointing that way: consumer confidence and unemployment fears; real household disposable income.";
+export const NO_LONGER_MET = "No longer met after the Revision of 5 December 2026";
+
 /** The label of what the first run of the checks found, as the checks write it. */
 export const FOUND_ON_FIRST_RUN = "Found on 4 December 2026, from today's figures";
 
 /**
  * Divergences and Patterns, open or ended: W1 open in the United States since Apr 2026, W4 open in France
- * since Mar 2026 and ended in the United States in Jun 2025, W6 open in the United States since Aug 2026. W6 in
+ * since Mar 2026 and ended in the United States in Dec 2020 and Jun 2025, W6 open in the United States since Aug 2026. W6 in
  * France opened in Jul 2026 but is no longer met after a Revision: it stays on record and is not open (ADR 0007).
- * W4 in France was found on the first run of the checks, so it carries that label.
+ * W4 in France and its first one in the United States were found on the first run of the checks, so they carry
+ * that label. W8's ended between a pair of Regions, the United States and France.
  */
 const OPENINGS: {
   kind: "unusual_value" | "divergence" | "pattern";
   number: number;
   region: string;
+  /** W8 only: the Region compared with `region`. */
+  comparedRegion?: string;
   opened: string;
   ended: string | null;
   noLongerMetOn?: string;
@@ -339,9 +355,11 @@ const OPENINGS: {
 }[] = [
   { kind: "divergence", number: 1, region: "US", opened: "2026-04-01", ended: null, sentence: W1_US_SENTENCE },
   { kind: "divergence", number: 4, region: "FR", opened: "2026-03-01", ended: null, sentence: W4_FR_SENTENCE, foundOnFirstRun: true },
-  { kind: "divergence", number: 4, region: "US", opened: "2025-01-01", ended: "2025-06-01" },
+  { kind: "divergence", number: 4, region: "US", opened: "2020-05-01", ended: "2020-12-01", sentence: W4_US_ENDED_2020_SENTENCE, foundOnFirstRun: true },
+  { kind: "divergence", number: 4, region: "US", opened: "2025-01-01", ended: "2025-06-01", sentence: W4_US_ENDED_2025_SENTENCE },
   { kind: "pattern", number: 6, region: "US", opened: "2026-08-01", ended: null, sentence: W6_US_SENTENCE },
-  { kind: "pattern", number: 6, region: "FR", opened: "2026-07-01", ended: null, noLongerMetOn: "2026-12-05" },
+  { kind: "pattern", number: 6, region: "FR", opened: "2026-07-01", ended: null, sentence: W6_FR_SENTENCE, noLongerMetOn: "2026-12-05" },
+  { kind: "divergence", number: 8, region: "US", comparedRegion: "FR", opened: "2020-07-01", ended: "2021-04-01", sentence: W8_US_FR_ENDED_SENTENCE },
 ];
 
 /** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
@@ -486,13 +504,14 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
       no_longer_met_mark: null as string | null,
     });
     await sql`insert into public.openings ${sql(
-      OPENINGS.map(({ kind, number, region, opened, ended, noLongerMetOn, sentence, foundOnFirstRun }) => ({
+      OPENINGS.map(({ kind, number, region, comparedRegion, opened, ended, noLongerMetOn, sentence, foundOnFirstRun }) => ({
         ...opening(kind, region, opened, ended),
+        compared_region_code: comparedRegion ?? null,
         ...(sentence && { sentence }),
         ...(foundOnFirstRun && { found_on_first_run: true, label: FOUND_ON_FIRST_RUN }),
         ...(noLongerMetOn && {
           no_longer_met_on: noLongerMetOn,
-          no_longer_met_mark: "No longer met after the Revision of 5 December 2026",
+          no_longer_met_mark: NO_LONGER_MET,
         }),
         indicator_number: null,
         watched_relationship_number: number,
@@ -509,7 +528,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         direction,
         ...(noLongerMetOn && {
           no_longer_met_on: noLongerMetOn,
-          no_longer_met_mark: "No longer met after the Revision of 5 December 2026",
+          no_longer_met_mark: NO_LONGER_MET,
         }),
         indicator_number: indicator,
         watched_relationship_number: null,

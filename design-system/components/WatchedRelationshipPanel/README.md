@@ -6,7 +6,7 @@ The card for one Watched relationship on the Signals dashboard: its question and
 
 ## Anatomy
 
-Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a Pattern's bars (#185) and the "i" (#153) are built; its Past list is not yet (#154).
+Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a Pattern's bars (#185), the "i" (#153) and its Past list (#154) are built.
 
 - **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, in 32 px round hit areas.
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
@@ -14,7 +14,7 @@ Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a 
 - **"i" panel**, opened by a click, a tap or the keyboard, never by hover (a `Popover` on a computer, a `Sheet` from the bottom on a phone, as on the Chart card). In this order:
   1. the chips: id (`W1`) and kind (Divergence or Pattern);
   2. the status, always exactly one and without its kind's marker, which belongs to the Status grid: "Divergence detected" or "Pattern detected", with its opening date, its full factual sentence (ADR 0007) and, where it applies, "Found on [date], from today's figures"; or "Nothing detected · checked [date]", "Too little history to check yet", "Not checked: missing data" or "Not checked yet";
-  3. the **Past** list: each ended Divergence or Pattern of this Watched relationship in the chosen Region, newest first, with its opening and end dates and its sentence; one marked "No longer met after the Revision of [date]" is no longer Open (ADR 0007), so its mark shows here.
+  3. the **Past** list: each ended Divergence or Pattern of this Watched relationship in the chosen Region, newest first, with its opening and end dates and its sentence; one marked "No longer met after the Revision of [date]" is no longer Open (ADR 0007), so its mark shows here, and its dates read "Opened Jul 2026" when it never ended. One found on the checks' first run keeps its "Found on [date], from today's figures" (ADR 0007). W8's, between two Regions, show for both. With none: "Nothing has ended yet." A dashed `hairline` rule separates the list from the status; a panel taller than the room it has scrolls inside.
 - **Chart:** one per card. A Divergence is drawn as a **Divergence chart** and a Pattern as the bars of a **Pattern chart** (`data-visualisation.md`).
 - No Region switch and no Measure switch: the Region and period are chosen once for the page, under "Over time" (ADR 0009). W8 always shows the three Regions.
 - A Region with no data for the Watched relationship: the card keeps its place and height and says "No data for FR".
