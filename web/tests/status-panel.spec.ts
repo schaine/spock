@@ -11,7 +11,9 @@ import {
   W6_FR_SENTENCE,
   W6_US_ENDED_SENTENCE,
   W6_US_SENTENCE,
+  W8_US_EU_SENTENCE,
   W8_US_FR_ENDED_SENTENCE,
+  W8_US_FR_SENTENCE,
 } from "./test-database";
 
 // The "i" panel of each Watched relationship card (issue #153, ADR 0007 and ADR 0009 as amended on 2026-12-25):
@@ -216,6 +218,19 @@ test("an ended Pattern is in the Past list, under the one that is Open", async (
 test("one no longer met after a Revision is in the Past list with its mark, though it never ended", async ({ page }) => {
   await open(page, "/?region=FR");
   await expect(past(await openPanel(page, W6))).toHaveText([`Opened Jul 2026${W6_FR_SENTENCE}${NO_LONGER_MET}`]);
+});
+
+test("W8's panel says every pair of Regions Open, whatever the Region, as the Status grid does", async ({ page }) => {
+  for (const address of ["/", "/?region=EU"]) {
+    await open(page, address);
+    const panel = await openPanel(page, W8);
+    await expectInOrder(
+      panel.getByText("Divergence detected · US against FR · since Apr 2026", { exact: true }),
+      panel.getByText(W8_US_FR_SENTENCE, { exact: true }),
+      panel.getByText("Divergence detected · US against EU · since Jan 2026", { exact: true }),
+      panel.getByText(W8_US_EU_SENTENCE, { exact: true }),
+    );
+  }
 });
 
 test("a Divergence between two Regions is in the Past list of both, and not of the third", async ({ page }) => {

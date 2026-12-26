@@ -7,7 +7,7 @@ import { Cta } from "@/components/ui/cta";
 import { WatchedRelationshipCard } from "@/components/watched-relationship-card";
 import { signalsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Region } from "@/lib/indicator-data";
-import { loadWatchedRelationshipStatuses, pastOf, statusOf } from "@/lib/watched-relationship-statuses";
+import { loadWatchedRelationshipStatuses, pastOf, statusesOf } from "@/lib/watched-relationship-statuses";
 import { loadWatchedRelationships, REGIONS_IN_SIGNALS_ORDER, relationshipSlug, SECTIONS } from "@/lib/watched-relationships";
 
 // The Signals dashboard, Spock's home page (spec #149, issue #151).
@@ -38,18 +38,21 @@ function SignalsDashboard() {
   const cards = loaded
     ? loaded.relationships.map((relationship) => ({
         relationship,
-        status: statusOf(loaded.statuses, relationship.number, region),
+        statuses: statusesOf(loaded.statuses, relationship.number, region),
         past: pastOf(loaded.statuses, relationship.number, region),
       }))
     : [];
   const navigate = Route.useNavigate();
   const router = useRouter();
   // A cell of the Status grid chooses its Region for the charts, kept in the address, then brings its card into view.
-  const choose = async (relationship: number, chosen: Region) => {
-    await navigate({
-      search: (previous) => ({ ...previous, region: chosen === "US" ? undefined : chosen }),
-      resetScroll: false,
-    });
+  // W8's and W9's cell covers every Region, so it leaves the Region alone (null).
+  const choose = async (relationship: number, chosen: Region | null) => {
+    if (chosen) {
+      await navigate({
+        search: (previous) => ({ ...previous, region: chosen === "US" ? undefined : chosen }),
+        resetScroll: false,
+      });
+    }
     document.getElementById(relationshipSlug(relationship))?.scrollIntoView({ block: "start" });
   };
   return (
@@ -82,7 +85,7 @@ function SignalsDashboard() {
             <div className="grid grid-cols-12 gap-6 max-md:gap-4">
               {cards
                 .filter(({ relationship }) => relationship.section === section.number)
-                .map(({ relationship, status, past }) => (
+                .map(({ relationship, statuses, past }) => (
                   // W1, the headline relationship, spans the full width; the others share a row, but not under 1024 px.
                   // Its top stays clear of the pinned Over time row when a Status grid cell brings it into view.
                   <div
@@ -94,7 +97,7 @@ function SignalsDashboard() {
                       relationship={relationship}
                       region={region}
                       period={period}
-                      status={status}
+                      statuses={statuses}
                       past={past}
                     />
                   </div>

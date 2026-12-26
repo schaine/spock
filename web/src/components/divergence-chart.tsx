@@ -1,6 +1,6 @@
 // A Divergence card's chart on the Signals dashboard (issue #156): its two Indicators as two lines, headline black
 // and second grey, the gap between them shaded, over the Historical episodes (Owner, 2026-12-12;
-// design-system/data-visualisation.md, "Divergence chart"). It never changes with the card's status: a Detection
+// design-system/data-visualisation.md, "Divergence chart"); for W8, one Indicator in the three Regions (#158). It never changes with the card's status: a Detection
 // banner sits above it, never on it.
 import { type ChartPoint, crosshair, defineChart, dot, lineY, rect, ruleY, text, areaY } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
@@ -23,17 +23,17 @@ import {
 } from "@/components/indicator-chart";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type DivergenceFigures, type DivergenceScale, loadDivergenceFigures } from "@/lib/divergence-figures";
+import { type DivergenceFigures, type DivergenceScale, type LineStroke, loadDivergenceFigures } from "@/lib/divergence-figures";
 import { formatNumber, formatPeriod } from "@/lib/format";
 import { episodesBetween } from "@/lib/historical-episodes";
 import type { Period, Region } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
 
-/** The two lines: headline Indicator black, the second grey, both solid 2 px (data-visualisation.md, Series). */
-const LINES = ["headline", "second"] as const;
-type Line = (typeof LINES)[number];
-const LINE_SAMPLE: Record<Line, string> = { headline: "Solid black line", second: "Solid grey line" };
-const lineColour = (line: Line, colours: ReturnType<typeof tokens>) => (line === "headline" ? colours.black : colours.grey);
+/** The lines' strokes (data-visualisation.md, Series). Each is used once per chart, so it also identifies its line. */
+const LINE_SAMPLE: Record<LineStroke, string> = { black: "Solid black line", grey: "Solid grey line", dashed: "Dashed black line" };
+const lineColour = (stroke: LineStroke, colours: ReturnType<typeof tokens>) => (stroke === "grey" ? colours.grey : colours.black);
+const lineShape = (stroke: LineStroke) =>
+  stroke === "dashed" ? { strokeWidth: 1.5, strokeDasharray: "5 4" } : { strokeWidth: 2 };
 
 /** The tags above the chart, the unit line and the chart: one fixed height, so every state of the card matches. */
 const AREA_HEIGHT = "h-76";
@@ -65,14 +65,17 @@ function latestWords(value: number, scale: DivergenceScale) {
 
 /** The unit written once, at the top of the y-axis; none for rates, whose ticks carry "%". */
 function axisWords(figures: DivergenceFigures) {
-  if (figures.rebasedAt) return `Index, ${formatPeriod(figures.rebasedAt, figures.frequency)} = 100`;
+  if (figures.rebasedAt) {
+    return `${figures.measured ? `${figures.measured} index` : "Index"}, ${formatPeriod(figures.rebasedAt, figures.frequency)} = 100`;
+  }
   if (figures.scale === "thousand") return "Thousand";
   return figures.scale === "million" ? "Million" : null;
 }
 
 /**
  * The chart of a Divergence card, loaded on its own so "Reload data" reloads it only; or why there is none.
- * `region` is null for worldwide figures (W9), the same whatever the Region chosen.
+ * `chartRegion` is null for a chart that is the same whatever the Region chosen: worldwide figures (W9), or the
+ * three Regions compared (W8).
  */
 export function DivergenceFiguresView({
   relationship,
@@ -86,7 +89,7 @@ export function DivergenceFiguresView({
   question: string;
   /** The Region chosen for the page. */
   region: Region;
-  /** The Region whose figures the chart draws, or null for worldwide figures. */
+  /** The Region whose figures the chart draws, or null when the chart does not follow the Region chosen. */
   chartRegion: Region | null;
   period: Period;
   /** Drawn larger, on its Large view. */
@@ -95,7 +98,7 @@ export function DivergenceFiguresView({
   const area = large ? LARGE_AREA_HEIGHT : AREA_HEIGHT;
   const figures = useQuery({
     queryKey: ["divergence", relationship, chartRegion, period],
-    // Worldwide figures are read with any Region: only worldwide Series are chosen.
+    // Without one, any Region does: only worldwide Series, or each line's own Region, are chosen.
     queryFn: () => loadDivergenceFigures(relationship, chartRegion ?? "US", period),
     retry: 1,
   });
@@ -139,33 +142,35 @@ export function DivergenceFiguresView({
     <div className={cn("mt-auto flex min-w-0 flex-col gap-3", area)}>
       {/* The tags are the chart's legend and carry each line's latest value, so the tooltip is never essential. */}
       <ul className="flex flex-wrap gap-2">
-        {LINES.map((line, i) => {
-          const { name, latest } = data.lines[i];
-          return (
-            // On a narrow card a long tag breaks between its name and its value, never inside either.
-            <li
-              key={line}
-              className="inline-flex min-h-7 w-fit flex-wrap items-center gap-x-1.5 rounded-[14px] bg-chip px-3 py-1 text-[15px] leading-5 font-medium text-foreground"
-            >
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <LineSample line={line} />
-                {name}
-              </span>
-              {/* Read between the name and the value; the gap draws it on screen. */}
-              {latest && " "}
-              {latest && (
-                <span className="whitespace-nowrap">
-                  <span className="font-semibold">{latestWords(latest.value, data.scale)}</span>
-                  <span className="text-muted-foreground">
-                    {data.rebasedAt
-                      ? ` since ${formatPeriod(data.rebasedAt, data.frequency)}`
-                      : ` · ${formatPeriod(latest.period, data.frequency)}`}
-                  </span>
+        {data.lines.map(({ name, stroke, latest }) => (
+          // On a narrow card a long tag breaks between its name and its value, never inside either.
+          <li
+            key={stroke}
+            className="inline-flex min-h-7 w-fit flex-wrap items-center gap-x-1.5 rounded-[14px] bg-chip px-3 py-1 text-[15px] leading-5 font-medium text-foreground"
+          >
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <LineSample stroke={stroke} />
+              {name}
+            </span>
+            {/* Read between the name and the value; the gap draws it on screen. */}
+            {latest && " "}
+            {latest && (
+              <span className="whitespace-nowrap">
+                <span className="font-semibold">{latestWords(latest.value, data.scale)}</span>
+                <span className="text-muted-foreground">
+                  {data.rebasedAt
+                    ? ` since ${formatPeriod(data.rebasedAt, data.frequency)}`
+                    : ` · ${formatPeriod(latest.period, data.frequency)}`}
                 </span>
-              )}
-            </li>
-          );
-        })}
+              </span>
+            )}
+          </li>
+        ))}
+        {data.missing.map((name) => (
+          <li key={name} className="inline-flex min-h-7 items-center text-label-2 text-muted-foreground">
+            No data for {name}
+          </li>
+        ))}
       </ul>
       <div className="flex min-h-0 flex-1 flex-col gap-1">
         {unit && <span className="text-label-2 text-muted-foreground">{unit}</span>}
@@ -175,31 +180,31 @@ export function DivergenceFiguresView({
   );
 }
 
-function LineSample({ line }: { line: Line }) {
+function LineSample({ stroke }: { stroke: LineStroke }) {
   return (
-    <svg role="img" aria-label={LINE_SAMPLE[line]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
+    <svg role="img" aria-label={LINE_SAMPLE[stroke]} width="16" height="10" viewBox="0 0 16 10" className="shrink-0">
       <line
         x1="0"
         y1="5"
         x2="16"
         y2="5"
-        stroke={line === "headline" ? "var(--color-series-us)" : "var(--color-grey)"}
-        strokeWidth={2}
+        stroke={stroke === "grey" ? "var(--color-grey)" : "var(--color-series-us)"}
+        {...lineShape(stroke)}
       />
     </svg>
   );
 }
 
 interface Row {
-  line: Line;
+  line: LineStroke;
   date: Date;
   value: number | null;
 }
 
 function DivergenceChart({ question, figures, place }: { question: string; figures: DivergenceFigures; place: string }) {
-  const { start, end, lines, gap, scale, rebasedAt, frequency } = figures;
+  const { measured, start, end, lines, gaps, scale, rebasedAt, frequency } = figures;
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
-  // The chart takes the room the tags leave it, so two tags wrapping on a narrow card never push it out of the card.
+  // The chart takes the room the tags leave it, so tags wrapping on a narrow card never push it out of the card.
   const frame = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(CHART_HEIGHT);
   useLayoutEffect(() => {
@@ -218,10 +223,9 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
     const [low, high] = values.length
       ? scaleLinear().domain([Math.min(...values), Math.max(...values)]).nice(5).domain()
       : [0, 1];
-    const withLatest = LINES.flatMap((line, i) => {
-      const latest = lines[i].latest;
-      return latest ? [{ line, period: latest.period, value: latest.value, name: lines[i].name }] : [];
-    });
+    const withLatest = lines.flatMap(({ stroke, latest, name }) =>
+      latest ? [{ line: stroke, period: latest.period, value: latest.value, name }] : [],
+    );
     // Each line named at its end, in its colour, where the chart is wide enough (rule 6).
     const endLabels = (width: number) => {
       if (width < END_LABELS_MIN_WIDTH) return [];
@@ -246,7 +250,6 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
         ),
       ];
     };
-    const rowsOf = (line: Line, i: number): Row[] => lines[i].points.map((p) => ({ line, date: p.date, value: p.value }));
 
     return defineChart({
       focus: "group-x",
@@ -257,12 +260,12 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
           title: points[0] ? formatPeriod(points[0].xValue as Date, frequency) : "",
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
-            const i = LINES.indexOf(row.line);
-            if (row.value === null || i < 0) return [];
-            const real = lines[i].realAt.get(row.date.getTime());
+            const line = lines.find((l) => l.stroke === row.line);
+            if (row.value === null || !line) return [];
+            const real = line.realAt.get(row.date.getTime());
             // A Rebased line shows its value on the chart and its real figure (ADR 0008).
             const value = rebasedAt && real ? `${onAxis(row.value, scale, 1)} · ${real}` : (real ?? onAxis(row.value, scale, decimals));
-            return [{ label: lines[i].name, value }];
+            return [{ label: line.name, value }];
           }),
         }),
       },
@@ -283,27 +286,30 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
               fill: colours.muted,
             }),
           ),
-          // The gap between the two lines, the light cyan wash (data-visualisation.md, rule 3).
-          decorative(
-            areaY(gap, {
-              id: "gap",
-              x: "date",
-              y1: "second",
-              y2: "headline",
-              fill: colours.gapWash,
-              fillOpacity: 1,
-            }),
+          // The gap between the lines, the light cyan wash (data-visualisation.md, "Divergence chart"). With three lines
+          // the gaps of the three pairs cover every place between the highest and the lowest exactly twice, so each is half as strong.
+          ...gaps.map((gap, i) =>
+            decorative(
+              areaY(gap, {
+                id: `gap-${i}`,
+                x: "date",
+                y1: "other",
+                y2: "one",
+                fill: colours.gapWash,
+                fillOpacity: 1 / (lines.length - 1),
+              }),
+            ),
           ),
           ...(rebasedAt ? [decorative(ruleY([100], { stroke: colours.grey, strokeWidth: 1, strokeDasharray: "3 3" }))] : []),
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
-          ...LINES.map((line, i) =>
-            lineY(rowsOf(line, i), {
-              id: `line-${line}`,
+          ...lines.map(({ stroke, points }) =>
+            lineY(points.map((p): Row => ({ line: stroke, date: p.date, value: p.value })), {
+              id: `line-${stroke}`,
               x: "date",
               y: "value",
               z: "line",
-              stroke: lineColour(line, colours),
-              strokeWidth: 2,
+              stroke: lineColour(stroke, colours),
+              ...lineShape(stroke),
             }),
           ),
           // The latest point: a 4 px dot in the line's colour.
@@ -334,8 +340,9 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
         },
       }),
     });
-  }, [lines, gap, scale, rebasedAt, frequency, start, end, episodes, decimals, height]);
+  }, [lines, gaps, scale, rebasedAt, frequency, start, end, episodes, decimals, height]);
 
+  const names = new Intl.ListFormat("en-GB").format(lines.map((l) => l.name));
   const episodeNames = episodes.map((e) => e.name);
   return (
     <div ref={frame} className="relative min-h-0 min-w-0 flex-1">
@@ -344,7 +351,7 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
       height={height}
       style={TOOLTIP_STYLE}
       className="min-w-0 font-ui text-label-2 text-muted-foreground"
-      ariaLabel={`${lines[0].name} and ${lines[1].name}, ${place}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+      ariaLabel={`${measured ? `${measured}: ${names}` : `${names}, ${place}`}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
       ariaDescription={[`${question}`, episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : ""].join(" ").trim()}
     />
     </div>

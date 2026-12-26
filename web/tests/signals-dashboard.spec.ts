@@ -108,13 +108,14 @@ test("the four sections show their number, question and summary in order, with t
   }
 });
 
-/** The Divergence cards that draw their chart (issue #156); W8's (#158) comes later. */
+/** The Divergence cards (issues #156 and #158). */
 const DIVERGENCE_CHARTS = [
   "Are workers getting their share of AI's gains?",
   "Is the tech industry growing without hiring?",
   "Are young people hit first?",
   "Are employers hiring less without laying off yet?",
   "Is the AI boom paying for itself?",
+  "Is AI adoption showing up in productivity, and where first?",
 ];
 
 const PATTERN_CHARTS = [
@@ -123,20 +124,18 @@ const PATTERN_CHARTS = [
   "Is the financial system turning against firms and households?",
 ];
 
-test("every card shows its chart, No data for US, or Chart coming soon until its chart arrives", async ({ page }) => {
+test("every card shows its chart, or No data for US", async ({ page }) => {
   await openSignals(page);
   for (const question of ALL_CARDS) {
     const relationship = card(page, question);
     if (DIVERGENCE_CHARTS.includes(question)) {
       // The test database has no output of the information industry, so W3 has no data.
-      await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
-      await expect(relationship.getByText(/^No data for US$/).or(relationship.getByRole("img", { name: /^.+ and .+, (US|worldwide), / }))).toHaveCount(1);
-    } else if (PATTERN_CHARTS.includes(question)) {
-      // A Pattern draws its bars as soon as the Region has one of its Indicators (issue #185).
-      await expect(relationship.getByText(/^Chart coming soon$/)).toHaveCount(0);
-      await expect(relationship.getByRole("img", { name: /, US, / })).toHaveCount(1);
+      const chart = relationship.getByRole("img", { name: /^.+ and .+, (US|worldwide), |^Productivity: US, FR and EU, / });
+      await expect(relationship.getByText(/^No data for US$/).or(chart)).toHaveCount(1);
     } else {
-      await expect(relationship.getByText(/^(Chart coming soon|No data for US)$/)).toHaveCount(1);
+      expect(PATTERN_CHARTS).toContain(question);
+      // A Pattern draws its bars as soon as the Region has one of its Indicators (issue #185).
+      await expect(relationship.getByRole("img", { name: /, US, / })).toHaveCount(1);
     }
   }
   // W1 spans the full width; the others share a row with their neighbour.
