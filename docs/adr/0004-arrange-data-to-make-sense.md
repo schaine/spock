@@ -9,3 +9,5 @@ Approved by the Owner, `schaine`, on 2026-11-19, while reviewing the starter lis
 - Both Dashboards are public, as ADR 0002 says for the Dashboard.
 - A new Indicator should earn its place by feeding at least one Watched relationship, or have a clear reason to stand alone on the Data dashboard.
 - How the Signals dashboard groups its Watched relationships is left to the screen design. The starter-indicators research note proposes four sections that follow an AI shock through the economy.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

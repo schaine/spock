@@ -1,6 +1,6 @@
 # Status grid
 
-The grid at the top of the Signals dashboard, titled "What's open now?": for each Watched relationship and each Region, whether a Divergence or a Pattern is Open, and if not, why (`GLOSSARY.md`, ADR 0009).
+The grid at the top of the Insights dashboard, titled "What's open now?": for each Watched relationship and each Region, whether a Divergence or a Pattern is Open, and if not, why (`GLOSSARY.md`, ADR 0009).
 
 **Base:** custom, in a Card (`rounded-lg bg-card shadow-card p-7`), 12 columns. Under the title (`font-display text-heading-2`), "Checked [date]" in `text-label-2 text-muted-foreground`: the date the checks last ran, not the date of the latest figure.
 

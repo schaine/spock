@@ -1,6 +1,6 @@
 # Watched relationship panel
 
-The card for one Watched relationship on the Signals dashboard: its question and one Divergence or Pattern chart for the Region chosen for the whole page (ADR 0009).
+The card for one Watched relationship on the Insights dashboard: its question and one Divergence or Pattern chart for the Region chosen for the whole page (ADR 0009).
 
 **Base:** shadcn `Card`, `rounded-lg bg-card shadow-card` (no border class: the shadow carries a faint outline), `p-7 flex flex-col gap-5`. 12 columns when featured (W1), 6 otherwise.
 
@@ -22,10 +22,10 @@ Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a 
 
 ## Large view
 
-The Expand button opens one Watched relationship on its own page, with its own address (`/signals/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, and a Pattern's with its grid (#186); its card is as tall as an Indicator's, and taller where a Pattern has many Indicators. On W8's, as on its card, changing the Region changes neither the chart nor the status (#158).
+The Expand button opens one Watched relationship on its own page, with its own address (`/insights/w6`), as an Indicator's Large view does (Chart card). Built in #184, with the card's own chart drawn larger, and a Pattern's with its grid (#186); its card is as tall as an Indicator's, and taller where a Pattern has many Indicators. On W8's, as on its card, changing the Region changes neither the chart nor the status (#158).
 
 - It opens with the Region and period of the dashboard. Both can be changed there, for this page only, and are kept in the address.
-- The title is a breadcrumb trail, "← Signals / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.
+- The title is a breadcrumb trail, "← Insights / Are households getting worried and cutting back?", back to the dashboard as the Visitor left it.
 - **The status in words, with its sentence when something is Open, directly under the title.** The chips and the Past list stay behind the "i", at the right of the card's header (on a computer, a Pattern's sits beside the chart's caption).
 - **A Pattern:** the bars, with the grid under them. Each Indicator's name in the grid links to its card on the Data dashboard, so there is no "Linked to" list.
 - **A Divergence:** the same chart as on the card, larger, with "Linked to [X] Indicators".

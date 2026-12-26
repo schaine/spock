@@ -94,7 +94,7 @@ Swap the icon with `icon={Plus}`; hide it with `showIcon={false}`. Every colour 
 ## Use
 
 - One primary per view; secondary for the alternatives next to it.
-- Destructive types only for actions that delete or cannot be undone (delete an Insight). Say what goes: "Delete Insight", not "Confirm".
+- Destructive types only for actions that delete or cannot be undone (delete a Note). Say what goes: "Delete Note", not "Confirm".
 - Labels are verbs, short, sentence case.
 
 ## Accessibility

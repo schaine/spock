@@ -1,6 +1,6 @@
 # Detection banner
 
-A quiet strip on an Indicator's card of the Data dashboard, saying that an Unusual value is open. The Signals dashboard has no banner: a Divergence or a Pattern is said in the Status grid and behind its card's "i" (Owner, 2026-12-25, grill #182). (The folder keeps its earlier name, `FlagBanner`.)
+A quiet strip on an Indicator's card of the Data dashboard, saying that an Unusual value is open. The Insights dashboard has no banner: a Divergence or a Pattern is said in the Status grid and behind its card's "i" (Owner, 2026-12-25, grill #182). (The folder keeps its earlier name, `FlagBanner`.)
 
 **Base:** custom. `bg-background text-foreground rounded-md px-4 py-3 flex items-baseline gap-3`, placed inside the card's padding, under the card header and above the chart. "Unusual value detected" in `text-label-2`. The banner is a button: tapping it opens the full factual sentence (ADR 0007), in `text-label-1 leading-[1.3]`, the way the card's "i" panel opens (a `Popover` on a computer, a `Sheet` from the bottom on a phone), so the card never changes height. The box also shows the opening date, and where they apply "Found on [date], from today's figures" and "No longer met after the Revision of [date]". A small marker in the kind's colour, `kind-unusual-value` (README, Colour), sits before the words: a diamond, sized as in the Status grid. The preview still shows the earlier version.
 

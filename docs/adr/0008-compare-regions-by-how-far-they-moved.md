@@ -22,3 +22,5 @@ Approved by the Owner, `schaine`, on 2026-12-07, in a grill on whether All regio
 ## Amended on 2026-12-14
 
 The Owner chose design D for the Data dashboard's cards ("Tiles that toggle lines"), which changes one consequence above. With All regions, each card keeps a tile per Region above the chart, with its latest real figure in a large figure and its change over a year; pressing a tile hides or shows that Region's line. The rest of this record (Rebasing, the Measure switch, Level withheld across scales) stands. Approved by the Owner, `schaine`, on 2026-12-14.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

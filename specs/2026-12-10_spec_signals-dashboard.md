@@ -142,3 +142,5 @@ Each Watched relationship card shows its question, a "Linked to [X] Indicators" 
 - The grill dropped Claude Design for this screen: it is coded directly from the design system, which this grill updated.
 - The earlier panel design's per-card Region switch and supporting-Indicators fold are dropped (ADR 0009). Its preview HTML is out of date until ticket (2) or (3) redoes it.
 - An item's end follows ADR 0007: two releases in a row back inside its Usual range for a Divergence; for a Pattern, two releases in a row below its count. Breadth can change while it stays Open.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This spec keeps the words used at the time.
