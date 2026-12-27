@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CHECKS_RAN_ON, TODAY } from "./test-database";
 
 // The Status grid at the top of the Insights dashboard, "What's open now?" (issue #152, spec #149,
@@ -7,6 +7,9 @@ import { CHECKS_RAN_ON, TODAY } from "./test-database";
 async function openInsights(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
   await page.goto(address);
+  // The server draws the page before it answers a tap; once its charts have loaded, it does.
+  await expect(page.getByRole("region").first()).toBeVisible();
+  await expect(page.getByText("Loading the chart")).toHaveCount(0);
 }
 
 const statusGrid = (page: Page) => page.getByRole("table", { name: "What's open now?" });
@@ -25,6 +28,7 @@ const W1 = "Are workers getting their share of AI's gains?";
 const W4 = "Are young people hit first?";
 const W5 = "Are employers hiring less without laying off yet?";
 const W6 = "Are households getting worried and cutting back?";
+const W7 = "Is the financial system turning against firms and households?";
 const W8 = "Is AI adoption showing up in productivity, and where first?";
 const W9 = "Is the AI boom paying for itself?";
 
@@ -37,9 +41,10 @@ const EXPECTED = [
   { question: W4, region: "FR", words: "Divergence detected since Mar 2026" },
   { question: W4, region: "EU", words: "Too little history to check yet" },
   { question: W5, region: "US", words: "Not checked yet" },
-  { question: W6, region: "US", words: "Pattern detected since Aug 2026" },
+  { question: W6, region: "US", words: "Pattern detected, 2 of 4 Indicators, since Aug 2026" },
   { question: W6, region: "FR", words: "Nothing detected" },
   { question: W6, region: "EU", words: "Not checked yet" },
+  { question: W7, region: "FR", words: "Pattern detected, 4 of 5 Indicators, since Jun 2026" },
 ] as const;
 
 test("the Status grid sits under the title, with the day the checks last ran, its columns and its rows by section", async ({ page }) => {
@@ -56,7 +61,7 @@ test("the Status grid sits under the title, with the day the checks last ran, it
     W5,
     W1,
     W6,
-    "Is the financial system turning against firms and households?",
+    W7,
   ]);
   for (const section of ["Is AI arriving?", "Is AI replacing work?", "Who gets the gains?", "Are households and firms paying the price?"]) {
     await expect(statusGrid(page).getByText(section, { exact: true })).toBeVisible();
@@ -158,7 +163,8 @@ test("on a phone, the three columns stay with short words, and a tap shows the f
   await expect(cell(page, W4, "US")).toHaveText("—", { useInnerText: true });
   await expect(cell(page, W4, "FR")).toHaveText("Divergence", { useInnerText: true });
   await expect(cell(page, W4, "EU")).toHaveText("n/a", { useInnerText: true });
-  await expect(cell(page, W6, "US")).toHaveText("Pattern", { useInnerText: true });
+  await expect(cell(page, W6, "US")).toHaveText("Pattern 2/4", { useInnerText: true });
+  await expect(cell(page, W7, "FR")).toHaveText("Pattern 4/5", { useInnerText: true });
   await expect(cell(page, W1, "FR")).toHaveText("n/a", { useInnerText: true });
   // The three cells of a row sit side by side.
   const us = await cell(page, W4, "US").boundingBox();
@@ -177,13 +183,49 @@ test("on a phone, the three columns stay with short words, and a tap shows the f
   await expect(card(page, W4).getByRole("heading", { name: W4 })).toBeInViewport();
 });
 
-/** The small filled marks drawn in a cell, by colour and corner rounding; the words themselves have no fill. */
+/** Each part of a Breadth level, in order: whether it is filled in, or only outlined. */
+const filledParts = (level: Locator) =>
+  level.evaluate((e) => [...e.children].map((part) => getComputedStyle(part).backgroundColor !== "rgba(0, 0, 0, 0)"));
+
+test("on a computer, an Open Pattern shows its latest Breadth as a level, filled parts against outlined ones", async ({ page }) => {
+  test.skip(test.info().project.name !== "computer", "a phone's cell says it in short");
+  await openInsights(page);
+  const households = cell(page, W6, "US").getByRole("img", { name: "2 of 4 Indicators", exact: true });
+  await expect(households).toBeVisible();
+  expect(await filledParts(households)).toEqual([true, true, false, false]);
+  // It was 3 of 5 when the Pattern opened, then found at 5 of 5 before a Revision.
+  const financial = cell(page, W7, "FR").getByRole("img", { name: "4 of 5 Indicators", exact: true });
+  await expect(financial).toBeVisible();
+  expect(await filledParts(financial)).toEqual([true, true, true, true, false]);
+  // Only a Pattern has one, never as a sentence.
+  await expect(statusGrid(page).getByRole("img")).toHaveCount(2);
+  await expect(page.getByText(/\d of \d Indicators/)).toHaveCount(0);
+});
+
+test("on a phone, a tap on an Open Pattern's short Breadth shows its level", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "a computer shows the level in the cell");
+  await openInsights(page);
+  await cell(page, W7, "FR").getByRole("button").click();
+  const level = page.getByRole("dialog", { name: W7 }).getByRole("img", { name: "4 of 5 Indicators", exact: true });
+  await expect(level).toBeVisible();
+  expect(await filledParts(level)).toEqual([true, true, true, true, false]);
+});
+
+test("a Pattern's Breadth shows only in the Status grid, not behind its card's i", async ({ page }) => {
+  await openInsights(page);
+  await card(page, W6).getByRole("button", { name: `About ${W6}` }).click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByText("Pattern detected · since Aug 2026", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("img")).toHaveCount(0);
+});
+
+/** The small filled marks drawn in a cell, by colour and corner rounding; the words have no fill, and a Breadth level is no marker. */
 const marks = (page: Page, question: string, region: "US" | "FR" | "EU") =>
   cell(page, question, region)
     .getByRole("button")
     .evaluate((button) =>
       [...button.querySelectorAll("*")]
-        .filter((e) => e.getClientRects().length > 0)
+        .filter((e) => e.getClientRects().length > 0 && !e.closest("[role=img]"))
         .map((e) => ({ colour: getComputedStyle(e).backgroundColor, rounding: getComputedStyle(e).borderRadius }))
         .filter(({ colour }) => colour !== "rgba(0, 0, 0, 0)"),
     );
@@ -208,8 +250,11 @@ test("on a 375 px phone, a marker and its word stay on one line", async ({ page 
   await page.setViewportSize({ width: 375, height: 800 });
   await openInsights(page);
   const calm = (await cell(page, W4, "US").getByRole("button").boundingBox())!;
-  const open = (await cell(page, W4, "FR").getByRole("button").boundingBox())!;
-  expect(open.height).toBe(calm.height);
+  for (const openCell of [cell(page, W4, "FR"), cell(page, W6, "US"), cell(page, W7, "FR")]) {
+    const open = openCell.getByRole("button");
+    expect((await open.boundingBox())!.height).toBe(calm.height);
+    expect(await open.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
 
 test("no Unusual value shows anywhere on the page, though one is Open", async ({ page }) => {
