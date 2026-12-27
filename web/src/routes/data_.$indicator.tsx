@@ -54,7 +54,8 @@ export const Route = createFileRoute("/data_/$indicator")({
 });
 
 // One height in every state, as a card's, so the page does not jump while the chart loads.
-const VIEW_SIZE = "h-[38rem] max-md:h-[32rem] max-md:p-5";
+// As tall on a phone, where the tiles stack: a banner, three tiles and the chart's smallest height need it.
+const VIEW_SIZE = "h-[38rem] max-md:p-5";
 
 const FREQUENCY_CHOICES: { value: SwitchableFrequency; label: string }[] = [
   { value: "monthly", label: "Monthly" },
@@ -78,7 +79,7 @@ function LargeView() {
   );
   const frequency = canSwitchFrequency ? (search.frequency ?? "quarterly") : "quarterly";
   const seriesIds = seriesForBreakdown(indicator.series, breakdown, frequency);
-  const figures = useIndicatorFigures(indicator.name, seriesIds, regionChoice, period);
+  const figures = useIndicatorFigures(indicator.number, indicator.name, seriesIds, regionChoice, period);
   const [showBreaks, setShowBreaks] = useState(true);
   const hasBreaks = figures.data?.regions.some((r) => r.breaks.length > 0) ?? false;
 
