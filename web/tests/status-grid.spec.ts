@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CHECKS_RAN_ON, TODAY } from "./test-database";
 
-// The Status grid at the top of the Signals dashboard, "What's open now?" (issue #152, spec #149,
+// The Status grid at the top of the Insights dashboard, "What's open now?" (issue #152, spec #149,
 // ADR 0009), read from the known findings of the test database. The cards' own statuses are in status-panel.spec.ts.
 
-async function openSignals(page: Page, address = "/") {
+async function openInsights(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
   await page.goto(address);
 }
@@ -45,7 +45,7 @@ const EXPECTED = [
 ] as const;
 
 test("the Status grid sits under the title, with the day the checks last ran, its columns and its rows by section", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("What's open now?");
   await expect(page.getByText(`Checked ${CHECKS_RAN_ON}`, { exact: true })).toBeVisible();
   await expect(statusGrid(page).getByRole("columnheader")).toHaveText(["US", "FR", "EU"]);
@@ -66,7 +66,7 @@ test("the Status grid sits under the title, with the day the checks last ran, it
 });
 
 test("each cell shows exactly one status, and an ended Divergence no longer shows as Open", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   for (const { question, region, words } of EXPECTED) {
     await expect(cell(page, question, region).getByRole("button")).toHaveAccessibleName(words);
   }
@@ -86,7 +86,7 @@ const wideCell = (page: Page, question: string) =>
     .getByRole("cell");
 
 test("W8's row is one cell across the columns, naming each pair of Regions with an Open Divergence", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(wideCell(page, W8)).toHaveCount(1);
   await expect(wideCell(page, W8)).toHaveAttribute("aria-colspan", "3");
   // The full words on a phone too, since the cell has room for them.
@@ -102,7 +102,7 @@ test("W8's row is one cell across the columns, naming each pair of Regions with 
 });
 
 test("W9's row is one cell across the columns, labelled Worldwide, with one status", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(wideCell(page, W9)).toHaveCount(1);
   await expect(wideCell(page, W9)).toHaveAttribute("aria-colspan", "3");
   await expect(wideCell(page, W9).getByText("Worldwide · Too little history to check yet", { exact: true })).toBeVisible();
@@ -111,7 +111,7 @@ test("W9's row is one cell across the columns, labelled Worldwide, with one stat
 
 test("tapping a wide cell brings its card into view and leaves the Region alone", async ({ page }) => {
   for (const question of [W8, W9]) {
-    await openSignals(page, "/?region=FR");
+    await openInsights(page, "/?region=FR");
     await wideCell(page, question).getByRole("button").click();
     await expect(card(page, question).getByRole("heading", { name: question })).toBeInViewport();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -122,7 +122,7 @@ test("tapping a wide cell brings its card into view and leaves the Region alone"
 
 test("on a 375 px phone, the wide cells fill the row and stay inside it", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openSignals(page);
+  await openInsights(page);
   const left = (await cell(page, W4, "US").boundingBox())!;
   const right = (await cell(page, W4, "EU").boundingBox())!;
   for (const question of [W8, W9]) {
@@ -136,7 +136,7 @@ test("on a 375 px phone, the wide cells fill the row and stay inside it", async 
 
 test("on a computer, a cell tap chooses its Region for the charts, in the address, and brings its card into view", async ({ page }) => {
   test.skip(test.info().project.name !== "computer", "a phone's tap first shows the full words");
-  await openSignals(page, "/?period=30Y");
+  await openInsights(page, "/?period=30Y");
   await cell(page, W6, "EU").getByRole("button").click();
   await expect(page).toHaveURL("/?period=30Y&region=EU");
   await expect(page.getByRole("radiogroup", { name: "Region" }).getByRole("radio", { checked: true })).toHaveText("EU");
@@ -147,7 +147,7 @@ test("on a computer, a cell tap chooses its Region for the charts, in the addres
   expect(question!.y).toBeGreaterThan(overTime!.y + overTime!.height);
 
   // Back to the United States: the default is left out of the address.
-  await page.getByRole("heading", { level: 1, name: "Signals" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { level: 1, name: "Insights" }).scrollIntoViewIfNeeded();
   await cell(page, W4, "US").getByRole("button").click();
   await expect(page).toHaveURL("/?period=30Y");
   await expect(card(page, W4).getByRole("heading", { name: W4 })).toBeInViewport();
@@ -155,7 +155,7 @@ test("on a computer, a cell tap chooses its Region for the charts, in the addres
 
 test("on a phone, the three columns stay with short words, and a tap shows the full words, then leads to the card", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a computer shows the full words in the cells");
-  await openSignals(page);
+  await openInsights(page);
   await expect(statusGrid(page).getByRole("columnheader")).toHaveText(["US", "FR", "EU"]);
   await expect(cell(page, W4, "US")).toHaveText("—", { useInnerText: true });
   await expect(cell(page, W4, "FR")).toHaveText("Divergence", { useInnerText: true });
@@ -186,7 +186,7 @@ const filledParts = (level: Locator) =>
 
 test("on a computer, an Open Pattern shows its latest Breadth as a level, filled parts against outlined ones", async ({ page }) => {
   test.skip(test.info().project.name !== "computer", "a phone's cell says it in short");
-  await openSignals(page);
+  await openInsights(page);
   const households = cell(page, W6, "US").getByRole("img", { name: "2 of 4 Indicators", exact: true });
   await expect(households).toBeVisible();
   expect(await filledParts(households)).toEqual([true, true, false, false]);
@@ -201,7 +201,7 @@ test("on a computer, an Open Pattern shows its latest Breadth as a level, filled
 
 test("on a phone, a tap on an Open Pattern's short Breadth shows its level", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "a computer shows the level in the cell");
-  await openSignals(page);
+  await openInsights(page);
   await cell(page, W7, "FR").getByRole("button").click();
   const level = page.getByRole("dialog", { name: W7 }).getByRole("img", { name: "4 of 5 Indicators", exact: true });
   await expect(level).toBeVisible();
@@ -209,7 +209,7 @@ test("on a phone, a tap on an Open Pattern's short Breadth shows its level", asy
 });
 
 test("a Pattern's Breadth shows only in the Status grid, not behind its card's i", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await card(page, W6).getByRole("button", { name: `About ${W6}` }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByText("Pattern detected · since Aug 2026", { exact: true })).toBeVisible();
@@ -228,7 +228,7 @@ const marks = (page: Page, question: string, region: "US" | "FR" | "EU") =>
     );
 
 test("an Open cell carries its kind's marker before words that still name the kind; a calm cell has none", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(cell(page, W1, "US").getByRole("button")).toHaveAccessibleName(/^Divergence detected/);
   await expect(cell(page, W6, "US").getByRole("button")).toHaveAccessibleName(/^Pattern detected/);
   const divergence = await marks(page, W1, "US");
@@ -245,7 +245,7 @@ test("an Open cell carries its kind's marker before words that still name the ki
 
 test("on a 375 px phone, a marker and its word stay on one line", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openSignals(page);
+  await openInsights(page);
   const calm = (await cell(page, W4, "US").getByRole("button").boundingBox())!;
   for (const openCell of [cell(page, W4, "FR"), cell(page, W6, "US"), cell(page, W7, "FR")]) {
     const open = openCell.getByRole("button");
@@ -255,7 +255,7 @@ test("on a 375 px phone, a marker and its word stay on one line", async ({ page 
 });
 
 test("no Unusual value shows anywhere on the page, though one is Open", async ({ page }) => {
-  await openSignals(page);
+  await openInsights(page);
   await expect(page.getByText(/Unusual value/)).toHaveCount(0);
   await expect(page.getByText("Divergence detected", { exact: true })).not.toHaveCount(0);
 });

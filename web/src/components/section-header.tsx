@@ -1,4 +1,4 @@
-// The title row that opens each Signals dashboard section (design-system/components/SectionHeader):
+// The title row that opens each Insights dashboard section (design-system/components/SectionHeader):
 // its number, its question and its fixed one-line summary.
 export function SectionHeader({ id, number, question, summary }: { id: string; number: number; question: string; summary: string }) {
   return (

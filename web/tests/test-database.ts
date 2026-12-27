@@ -399,7 +399,7 @@ const BREADTHS = [
   { number: 7, region: "FR", period: "2026-06-01", pointing: 3, outOf: 5, foundOn: "2026-12-04" },
 ];
 
-/** An open Unusual value on the US unemployment rate, which the Signals dashboard never shows (ADR 0009). */
+/** An open Unusual value on the US unemployment rate, which the Insights dashboard never shows (ADR 0009). */
 const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
 
 /**

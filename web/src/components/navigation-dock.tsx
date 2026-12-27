@@ -1,4 +1,4 @@
-import { BookOpenText, type Icon, Pulse, Table } from "@phosphor-icons/react";
+import { BookOpenText, type Icon, Lightbulb, Table } from "@phosphor-icons/react";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   NavigationMenu,
@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/navigation-menu";
 
 const PAGES: { to: "/" | "/data" | "/sources"; label: string; icon: Icon }[] = [
-  { to: "/", label: "Signals", icon: Pulse },
+  { to: "/", label: "Insights", icon: Lightbulb },
   { to: "/data", label: "Data", icon: Table },
   { to: "/sources", label: "Sources", icon: BookOpenText },
 ];
@@ -22,8 +22,8 @@ export function NavigationDock() {
     >
       <NavigationMenuList>
         {PAGES.map(({ to, label, icon: PageIcon }) => {
-          // The pages below a Dashboard are its Large views; the Signals dashboard is "/", its Large views "/signals/w6".
-          const current = pathname === to || pathname.startsWith(to === "/" ? "/signals/" : `${to}/`);
+          // The pages below a Dashboard are its Large views; the Insights dashboard is "/", its Large views "/insights/w6".
+          const current = pathname === to || pathname.startsWith(to === "/" ? "/insights/" : `${to}/`);
           return (
             <NavigationMenuItem key={to}>
               <NavigationMenuLink asChild active={current}>

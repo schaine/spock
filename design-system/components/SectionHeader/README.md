@@ -1,6 +1,6 @@
 # Section header
 
-The title row that opens each Signals dashboard section: number, question, one-line summary.
+The title row that opens each Insights dashboard section: number, question, one-line summary.
 
 **Base:** custom. `grid grid-cols-[64px_1fr] gap-6 pt-7 border-t border-hairline` (one column under 900 px), sitting on the page background between card groups.
 

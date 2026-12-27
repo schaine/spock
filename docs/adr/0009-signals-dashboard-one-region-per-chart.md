@@ -27,3 +27,5 @@ The Owner found the Pattern cards too full to read (issue #182). One Region at a
 - **The words "unusual rise" and "unusual fall" are allowed on the Signals dashboard**, since they say what a Pattern counts. Unusual values themselves, with their banner and sentence, still show only on the Data dashboard.
 
 Approved by the Owner, `schaine`, on 2026-12-25.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

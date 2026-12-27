@@ -77,3 +77,5 @@ The rules for opening and ending do not change. What Visitors see does, on the S
 Accepted trade-off: with no banner, an Open Divergence is not visible on its card until the "i" is opened. The Owner preferred calm cards.
 
 Approved by the Owner, `schaine`, on 2026-12-25.
+
+Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

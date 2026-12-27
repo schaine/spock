@@ -4,7 +4,7 @@
 import { formatDay, formatPeriod } from "@/lib/format";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
-import { REGIONS_IN_SIGNALS_ORDER } from "@/lib/watched-relationships";
+import { REGIONS_IN_INSIGHTS_ORDER } from "@/lib/watched-relationships";
 
 /** How many of a Pattern's Indicators point the same way, out of those the Region has (GLOSSARY.md). */
 export interface Breadth {
@@ -114,8 +114,8 @@ export const checkedDay = (moment: string) => formatDay(new Date(moment));
 /** Pairs of Regions in the order of the columns: US against FR, US against EU, FR against EU. */
 function pairOrder(status: WatchedRelationshipStatus): number {
   if (status.status !== "open" || !status.pair) return 0;
-  const [first, second] = status.pair.map((region) => REGIONS_IN_SIGNALS_ORDER.indexOf(region));
-  return first * REGIONS_IN_SIGNALS_ORDER.length + second;
+  const [first, second] = status.pair.map((region) => REGIONS_IN_INSIGHTS_ORDER.indexOf(region));
+  return first * REGIONS_IN_INSIGHTS_ORDER.length + second;
 }
 
 interface CheckStatusRow {

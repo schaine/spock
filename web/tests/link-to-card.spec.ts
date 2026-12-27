@@ -3,7 +3,7 @@ import { TODAY } from "./test-database";
 
 // A link that opens the Data dashboard on one Indicator's card (issue #150): its
 // Core family tab, scrolled to the card, with the Region and period of the link.
-// The Signals dashboard's "Linked to [X] Indicators" list leads here (#151).
+// The Insights dashboard's "Linked to [X] Indicators" list leads here (#151).
 
 async function openData(page: Page, address: string) {
   await page.clock.setFixedTime(TODAY);

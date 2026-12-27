@@ -1,6 +1,6 @@
 // The Region and period choices (spec #71, stories 8 and 9): side by side, as
 // Segmented controls, on the Data dashboard for every card, on a large view
-// for its Indicator only (story 45), and on the Signals dashboard for every
+// for its Indicator only (story 45), and on the Insights dashboard for every
 // chart, without All regions (ADR 0009).
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { isPeriod, isRegion, PERIODS, type Period, type Region, REGION_CHOICES, type RegionChoice } from "@/lib/indicator-data";
