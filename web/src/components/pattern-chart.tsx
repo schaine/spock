@@ -117,11 +117,14 @@ export function PatternFiguresView({
   }
   if (figures.isError || !figures.data) {
     return (
-      <div className={cn(area, "items-center justify-center gap-4 text-center")} style={{ minHeight: height }}>
-        <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
-        <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
-          Reload data
-        </Cta>
+      <div className={area}>
+        {/* The chart's height goes on what stands in for it, as while loading: on `area`, it would undo its least height. */}
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center" style={{ minHeight: height }}>
+          <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
+          <Cta variant="secondary" onClick={() => figures.refetch()} disabled={figures.isFetching}>
+            Reload data
+          </Cta>
+        </div>
       </div>
     );
   }
