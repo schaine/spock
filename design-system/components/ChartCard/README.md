@@ -31,6 +31,6 @@ The Expand button opens one Indicator on its own page (spec #71, stories 44–51
 
 **Two chart forms:** lines over time (default) and grouped bars (yearly comparisons): bars `rounded-t-[3px]`, `silver` for the comparison series, `black` for the main one.
 
-**The consumer provides:** Indicator name, Regions, frequency, series, latest values, the default Measure, optional Unusual value sentence and highlighted value.
+**The consumer provides:** Indicator name, Regions, frequency, series, latest values, the default Measure, optional open Unusual values (one per Region: its opening date, its sentence and, where it applies, when it was found) and highlighted value.
 
 **Don't:** put an Unusual value on the chart, colour Regions with hues, or highlight more than one value.
