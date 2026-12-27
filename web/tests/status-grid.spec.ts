@@ -7,6 +7,9 @@ import { CHECKS_RAN_ON, TODAY } from "./test-database";
 async function openInsights(page: Page, address = "/") {
   await page.clock.setFixedTime(TODAY);
   await page.goto(address);
+  // The server draws the page before it answers a tap; once its charts have loaded, it does.
+  await expect(page.getByRole("region").first()).toBeVisible();
+  await expect(page.getByText("Loading the chart")).toHaveCount(0);
 }
 
 const statusGrid = (page: Page) => page.getByRole("table", { name: "What's open now?" });
