@@ -214,6 +214,38 @@ test("a card whose Region has no data says so, keeping its place and height", as
   ]);
 });
 
+test("every card keeps one height while loading, failed and loaded, and Reload data loads it", async ({ page }) => {
+  // The database does not answer, then cannot be reached, until the Visitor clicks Reload data.
+  let answers = () => {};
+  const answered = new Promise<void>((resolve) => (answers = resolve));
+  let reachable = false;
+  await page.route("**/rest/v1/**", async (route) => {
+    await answered;
+    await (reachable ? route.continue() : route.abort());
+  });
+  await openInsights(page);
+  const cards = page.getByRole("region").filter({ has: page.getByRole("button", { name: /^About / }) });
+  // Sections are regions too, and hold their cards.
+  const heights = () =>
+    cards.evaluateAll((all) => all.filter((e) => e.tagName !== "SECTION").map((e) => Math.round(e.getBoundingClientRect().height)));
+  await expect(page.getByText("Loading the chart")).toHaveCount(9);
+  const loading = await heights();
+  expect(loading).toHaveLength(9);
+
+  answers();
+  const reload = page.getByRole("button", { name: "Reload data" });
+  await expect(reload).toHaveCount(9, { timeout: 15_000 });
+  expect(await heights()).toEqual(loading);
+
+  reachable = true;
+  for (let left = 8; left >= 0; left--) {
+    await reload.first().click();
+    await expect(reload).toHaveCount(left);
+  }
+  await expect(page.getByText("Loading the chart")).toHaveCount(0);
+  expect(await heights()).toEqual(loading);
+});
+
 test("the Over time row stays at the top of the screen while the sections scroll", async ({ page }) => {
   await openInsights(page);
   await card(page, "Is the financial system turning against firms and households?").scrollIntoViewIfNeeded();
