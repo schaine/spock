@@ -75,13 +75,14 @@ export const UNRATE_TO_OCTOBER = { fred: { UNRATE: "UNRATE_through_2026-10.json"
  * A saved answer, the same answer before the Publisher's latest release
  * (`withoutLatest`: its last period left out), a Publisher error status (with
  * the body the Publisher sends along, when a test needs it), a Publisher that cannot be reached at all, or a body written in the test
- * (`body`) for an answer of a shape the Publisher does not normally send.
+ * (`body`) for an answer of a shape the Publisher does not normally send;
+ * with `redirectedTo`, the page the Publisher sent the request on to.
  */
 export type SavedAnswer =
   | string
   | { withoutLatest: string }
   | { status: number; body?: string }
-  | { body: string }
+  | { body: string; redirectedTo?: string }
   | "unreachable";
 
 /** Every FRED Series' full history, as FRED gave it (see `saved_answers/fred/README.md`). */
@@ -335,7 +336,10 @@ async function answerFor(
       body = JSON.stringify(full);
     }
   } else {
-    return new Response(answer.body, { status: 200 });
+    const response = new Response(answer.body, { status: 200 });
+    // As after a real redirect: `fetch` gives the last page's address, which `new Response` cannot set.
+    if (answer.redirectedTo) Object.defineProperty(response, "url", { value: answer.redirectedTo });
+    return response;
   }
   const type = publisher === "ecb" ? "text/csv" : "application/json";
   return new Response(body, { status: 200, headers: { "content-type": type } });

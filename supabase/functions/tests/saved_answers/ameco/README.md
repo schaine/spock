@@ -12,8 +12,11 @@ answers have Eurostat's shape, except that the time dimension is called `TIME_PE
   collector leaves out.
 - `other/two_items_france.json`: AMECO's answer for France without the option `item`, so it holds two Series (`ALCD0`
   and `ALCD2`).
+- `other/temporary_shutdown.html`: the page the Commission sent every AMECO request on to while the service was closed
+  from 23 December 2026 to 4 January 2027 (`https://ec.europa.eu/temporaryshutdown/`), downloaded with `curl` on
+  2026-12-27 and saved unchanged.
 
-How they were made, on 2026-12-06: downloaded with `curl` from the API, which needs no key, and saved unchanged. They
+How the others were made, on 2026-12-06: downloaded with `curl` from the API, which needs no key, and saved unchanged. They
 are small (about 6 KB each), so they are not trimmed.
 
 An AMECO Series a test does not name gets an answer written by `harness.ts`: the one Series asked for, with no values,

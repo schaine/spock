@@ -35,12 +35,14 @@ export interface CollectorTools {
  * What went wrong at the Publisher. The run turns it into the public short
  * reason ("FRED answered 503"); any other error reads "unexpected error".
  * The sentences are written by `short_failure_reason` in the database
- * (supabase/migrations/20261129180000_failure_reasons.sql): a new kind goes
- * there too.
+ * (latest version in supabase/migrations/20261227220000_publisher_closed_reason.sql):
+ * a new kind goes there too.
  */
 export type PublisherProblem =
   | { kind: "publisher_answered"; status: number }
   | { kind: "publisher_unreachable" }
+  /** The Publisher itself says its service is closed for a while. */
+  | { kind: "publisher_closed" }
   | { kind: "unexpected_answer" };
 
 /** A failure at the Publisher. Its message is the private technical error. */

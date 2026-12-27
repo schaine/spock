@@ -139,6 +139,25 @@ Deno.test("AMECO out of reach is a failed check that says so", async () => {
   ]);
 });
 
+Deno.test("AMECO closed by the Commission for maintenance is a failed check that says so", async () => {
+  await resetCollectedData();
+  const closed = await Deno.readTextFile(
+    new URL("./saved_answers/ameco/other/temporary_shutdown.html", import.meta.url),
+  );
+
+  await runNightAt(parisNight("2026-12-24"), {
+    fred: {},
+    ameco: { [FRANCE]: { body: closed, redirectedTo: "https://ec.europa.eu/temporaryshutdown/" } },
+  });
+
+  const check = await franceCheck();
+  assertEquals([check.failure_reason, check.consecutive_failed_nights, check.values], [
+    "European Commission (AMECO) is temporarily closed",
+    1,
+    0,
+  ]);
+});
+
 Deno.test("an AMECO answer holding two variables is refused, and the Owner is told which option", async () => {
   await resetCollectedData();
   const twoItems = await Deno.readTextFile(

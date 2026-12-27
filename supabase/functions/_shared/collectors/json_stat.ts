@@ -23,6 +23,13 @@ export interface JsonStatRequest {
   timeDimension: string;
 }
 
+/**
+ * Where the European Commission sends every request to a service it has
+ * closed for a while, with "200 OK" and a web page in place of the data
+ * (AMECO, 23 December 2026 to 4 January 2027).
+ */
+const CLOSED_PAGE = "https://ec.europa.eu/temporaryshutdown";
+
 /** Every value of the one Series the request picks; throws a `PublisherError` when it cannot be read. */
 export async function fetchJsonStatSeries(
   { publisher, url, timeDimension }: JsonStatRequest,
@@ -39,6 +46,12 @@ export async function fetchJsonStatSeries(
     );
   }
   const text = await response.text();
+  if (response.url.startsWith(CLOSED_PAGE)) {
+    throw new PublisherError(
+      { kind: "publisher_closed" },
+      `${publisher} is temporarily closed: ${request} was sent on to ${response.url}.`,
+    );
+  }
   if (!response.ok) {
     throw new PublisherError(
       { kind: "publisher_answered", status: response.status },
