@@ -10,7 +10,7 @@ import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
 import { BreakTicks, type TimeAxis } from "@/components/break-ticks";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatNumberIn, formatPeriod, formatValue, unitWords } from "@/lib/format";
+import { formatNumberIn, formatPeriod, formatValue, tileFigureInOneLine, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
 import { drawsLine, type IndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
@@ -52,10 +52,18 @@ export const TOOLTIP_STYLE = {
   "--ts-chart-tooltip-font": "var(--text-label-2--font-weight) var(--text-label-2)/var(--text-label-2--line-height) var(--font-ui)",
 } as React.CSSProperties;
 
+/**
+ * The library stops a tooltip at 80% of the chart's width; on a phone, an index and its real figure need more,
+ * or the Region's name breaks to one letter a line.
+ */
+const REBASED_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
+
 interface Row {
   region: Region;
   date: Date;
   value: number | null;
+  /** The real figure, on a Rebased line. */
+  real?: number | null;
 }
 
 /** Design tokens, read from CSS so a token change restyles the chart (design-system/README.md). */
@@ -138,6 +146,7 @@ export const END_LABELS_MIN_WIDTH = 480;
 export function IndicatorChart({
   name,
   figures,
+  percentOf,
   focusRegion = null,
   onFocusRegion,
   hiddenRegions = NO_REGIONS,
@@ -145,6 +154,8 @@ export function IndicatorChart({
 }: {
   name: string;
   figures: IndicatorFigures;
+  /** What a plain "percent" is a percentage of, as on the Region tiles. */
+  percentOf?: string;
   /** The line the mouse is on: the other lines fade. */
   focusRegion?: Region | null;
   /** Called with the line the mouse is on, or null when it leaves the lines. */
@@ -282,14 +293,11 @@ export function IndicatorChart({
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
             const region = figuresOf.get(row.region);
-            return row.value === null || !region || hiddenRegions.has(row.region)
-              ? []
-              : [
-                  {
-                    label: row.region,
-                    value: rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, region.unit, region.decimals),
-                  },
-                ];
+            if (row.value === null || !region || hiddenRegions.has(row.region)) return [];
+            // A Rebased line shows its value on the chart and its real figure (ADR 0008).
+            const onChart = rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, region.unit, region.decimals);
+            const real = row.real == null ? "" : ` · ${tileFigureInOneLine(row.real, region.unit, region.decimals, percentOf)}`;
+            return [{ label: row.region, value: `${onChart}${real}` }];
           }),
         }),
       },
@@ -318,7 +326,7 @@ export function IndicatorChart({
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
           ...regions.map((r) =>
             lineY(
-              r.points.map((p) => ({ region: r.region, date: p.date, value: p.value })),
+              r.points.map((p) => ({ region: r.region, date: p.date, value: p.value, real: p.real })),
               {
                 id: `line-${r.region}`,
                 x: "date",
@@ -369,7 +377,7 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [regions, rebasedAt, unit, decimals, empty, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
+  }, [regions, rebasedAt, percentOf, unit, decimals, empty, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
@@ -388,7 +396,7 @@ export function IndicatorChart({
       <Chart
         definition={definition}
         height={height}
-        style={TOOLTIP_STYLE}
+        style={rebasedAt ? REBASED_TOOLTIP_STYLE : TOOLTIP_STYLE}
         // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
         // under reduced motion (data-visualisation.md, Motion and interaction).
         className={cn(
