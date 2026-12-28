@@ -13,7 +13,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatNumberIn, formatPeriod, formatValue, tileFigureInOneLine, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
-import { drawsLine, type IndicatorFigures, type LineFigures, type LineStyle } from "@/lib/indicator-data";
+import { drawsLine, type IndicatorFigures, type LineFigures } from "@/lib/indicator-data";
+import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
 
 export const CHART_HEIGHT = 240;
 
@@ -89,18 +90,10 @@ export function tokens() {
   };
 }
 
-/** How each style is drawn: EU is black and dashed, since silver is too faint for a line. */
-function strokeOf(style: LineStyle, colours: ReturnType<typeof tokens>) {
-  switch (style) {
-    case "black":
-      return { stroke: colours.us, strokeWidth: 2 };
-    case "grey":
-      return { stroke: colours.fr, strokeWidth: 2 };
-    case "dashed-black":
-      return { stroke: colours.black, strokeWidth: 1.5, strokeDasharray: "5 4" };
-    case "thin-grey":
-      return { stroke: colours.grey, strokeWidth: 1.5 };
-  }
+/** A line's stroke, as the chart library takes it. */
+function strokeOf(style: LineStyle) {
+  const { stroke, width, dash } = LINE_STYLES[style];
+  return { stroke, strokeWidth: width, strokeDasharray: dash };
 }
 
 /** The y range, rounded, so the episode bands can span exactly the whole plot. */
@@ -127,17 +120,20 @@ export function episodeLabel(episode: HistoricalEpisode, plotWidth: number, star
   return bandWidth >= episode.name.length * 7 + 12 ? episode.name : episode.shortName;
 }
 
-/** Pushes end-of-line labels apart, in the y unit, so two close Regions' names never touch. */
-export function spreadApart<K>(ends: { region: K; value: number }[], minGap: number) {
+/** Pushes end-of-line labels apart, in the y unit, so two close lines' names never touch. */
+export function spreadApart<K>(ends: { key: K; value: number }[], minGap: number) {
   const sorted = [...ends].sort((a, b) => a.value - b.value);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].value - sorted[i - 1].value < minGap) sorted[i] = { ...sorted[i], value: sorted[i - 1].value + minGap };
   }
-  return new Map(sorted.map((e) => [e.region, e.value]));
+  return new Map(sorted.map((e) => [e.key, e.value]));
 }
 
 /** The share of the time axis left free after today for the leaders, from lines drawn alike to their names. */
 const LEADER_ROOM = 0.06;
+
+/** About how wide, in pixels, the companies' names at the right are. */
+const NAMES_WIDTH = 72;
 
 /** How close, in pixels, the pointer must be to a line to put it forward. */
 const LINE_REACH = 16;
@@ -275,14 +271,14 @@ export function IndicatorChart({
       // The plot is the chart minus the x-axis and the episode names above it.
       const plotHeight = height - 50;
       const placed = spreadApart(
-        withLatest.map((r) => ({ region: r.name, value: r.value })),
+        withLatest.map((r) => ({ key: r.name, value: r.value })),
         ((fontSize + 4) / plotHeight) * (high - low),
       );
       const rows = withLatest.map((r) => ({
         name: r.name,
         date: alike ? axisEnd : r.period,
         value: placed.get(r.name) ?? r.value,
-        colour: `color-mix(in srgb, ${strokeOf(r.style, colours).stroke} ${strength(r.name) * 100}%, transparent)`,
+        colour: `color-mix(in srgb, ${strokeOf(r.style).stroke} ${strength(r.name) * 100}%, transparent)`,
       }));
       const leaders = alike
         ? withLatest.map((r) =>
@@ -343,7 +339,7 @@ export function IndicatorChart({
             text(episodes, {
               x: "start",
               y: () => high,
-              text: (e) => episodeLabel(e, width - 48, start, end),
+              text: (e) => episodeLabel(e, width - (alike ? NAMES_WIDTH : 0) - 48, start, axisEnd),
               anchor: "start",
               dx: 6,
               // Above the plot, so a peak can never run into the name.
@@ -364,7 +360,7 @@ export function IndicatorChart({
                 x: "date",
                 y: "value",
                 z: "line",
-                ...strokeOf(r.style, colours),
+                ...strokeOf(r.style),
                 strokeOpacity: strength(r.name),
               },
             ),
@@ -377,7 +373,7 @@ export function IndicatorChart({
                 x: "date",
                 y: "value",
                 r: 2,
-                fill: strokeOf(r.style, colours).stroke,
+                fill: strokeOf(r.style).stroke,
                 fillOpacity: strength(r.name),
               }),
             ),

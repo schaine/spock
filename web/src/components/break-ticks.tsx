@@ -7,7 +7,8 @@
 import { useId, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatPeriod } from "@/lib/format";
-import type { LineFigures, LineStyle } from "@/lib/indicator-data";
+import type { LineFigures } from "@/lib/indicator-data";
+import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
 import { cn } from "@/lib/utils";
 
 /** Where the chart drew its time axis, in pixels from the chart's top left corner. */
@@ -133,7 +134,7 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
 
 /** The tick in its line's style: US solid black, FR solid grey, EU dashed black (data-visualisation.md). */
 function TickMark({ style }: { style: LineStyle }) {
-  const stroke = style === "grey" || style === "thin-grey" ? "var(--color-series-fr)" : "var(--color-series-us)";
+  const { stroke, width, dash } = LINE_STYLES[style];
   const top = (TAP_TARGET - TICK_LENGTH) / 2;
   return (
     <svg aria-hidden="true" width="4" height={TAP_TARGET} viewBox={`0 0 4 ${TAP_TARGET}`}>
@@ -143,9 +144,9 @@ function TickMark({ style }: { style: LineStyle }) {
         x2="2"
         y2={top + TICK_LENGTH}
         stroke={stroke}
-        strokeWidth={style === "dashed-black" || style === "thin-grey" ? 1.5 : 2}
+        strokeWidth={width}
         // The line's 5/4 dash would leave one dash on so short a tick; 4/2 still reads as dashed.
-        strokeDasharray={style === "dashed-black" ? "4 2" : undefined}
+        strokeDasharray={dash ? "4 2" : undefined}
       />
     </svg>
   );

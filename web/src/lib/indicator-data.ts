@@ -2,6 +2,7 @@
 // it draws, one per Region or one per company (chosen in core-families.ts), their
 // values over the period shown, and when Spock last checked them.
 import { BALANCE, FREQUENCIES, formatPeriod, type Frequency } from "@/lib/format";
+import type { LineStyle } from "@/lib/line-styles";
 import { visitorDatabase } from "@/lib/supabase";
 
 export const REGIONS = ["US", "EU", "FR"] as const;
@@ -39,9 +40,6 @@ export interface Break {
   explanation: string;
 }
 
-/** How a line is drawn (design-system/data-visualisation.md, Series). */
-export type LineStyle = "black" | "dashed-black" | "grey" | "thin-grey";
-
 const REGION_STYLE: Record<Region, LineStyle> = { US: "black", EU: "dashed-black", FR: "grey" };
 
 /** One line of an Indicator's chart: a Region's, or a company's. */
@@ -49,6 +47,8 @@ export interface LineFigures {
   /** The Region ("US"), the company ("Microsoft"), or "Total". */
   name: string;
   style: LineStyle;
+  /** Whether it adds up the other lines: the hyperscaler total. */
+  isTotal: boolean;
   unit: string;
   decimals: number;
   frequency: Frequency;
@@ -245,13 +245,13 @@ function rebased(regions: LineFigures[]): { lines: LineFigures[]; at: Date } | n
 /** The hyperscaler total's code, as its migration names it: computed by Spock, once all seven companies have reported. */
 const TOTAL_CODE = "hyperscaler_total";
 
-type LineToDraw = Pick<LineFigures, "name" | "style"> & { series: SeriesRow };
+type LineToDraw = Pick<LineFigures, "name" | "style" | "isTotal"> & { series: SeriesRow };
 
 /** One line per Region chosen, in the order US, EU, FR. */
 function regionLines(series: SeriesRow[], regionChoice: RegionChoice): LineToDraw[] {
   return REGIONS.filter((region) => regionChoice === "All regions" || region === regionChoice).flatMap((region) => {
     const own = series.find((s) => s.region_code === region);
-    return own ? [{ name: region, style: REGION_STYLE[region], series: own }] : [];
+    return own ? [{ name: region, style: REGION_STYLE[region], isTotal: false, series: own }] : [];
   });
 }
 
@@ -267,8 +267,13 @@ function companyLines(series: SeriesRow[]): LineToDraw[] {
   const companies = series.filter((s) => s !== total).sort((a, b) => a.id - b.id);
   const alike = total !== undefined || companies.length > COMPANY_STYLES.length;
   return [
-    ...(total ? [{ name: "Total", style: "black" as const, series: total }] : []),
-    ...companies.map((s, i) => ({ name: s.name ?? "", style: alike ? ("thin-grey" as const) : COMPANY_STYLES[i], series: s })),
+    ...(total ? [{ name: "Total", style: "black" as const, isTotal: true, series: total }] : []),
+    ...companies.map((s, i) => ({
+      name: s.name ?? "",
+      style: alike ? ("thin-grey" as const) : COMPANY_STYLES[i],
+      isTotal: false,
+      series: s,
+    })),
   ];
 }
 
@@ -318,7 +323,7 @@ export async function loadIndicatorFigures(
   const start = await startOf(period, shown.map((line) => line.series), scope, today);
   const [asPublished, partialTotal] = await Promise.all([
     Promise.all(shown.map((line) => lineFigures(line, start, today))),
-    shown.some((line) => line.series.publisher_series_code === TOTAL_CODE) ? loadPartialTotal() : null,
+    shown.some((line) => line.isTotal) ? loadPartialTotal() : null,
   ]);
   const real = scope === "Worldwide" ? asPublished.map(inBillions) : asPublished;
   // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
@@ -358,7 +363,7 @@ async function loadLastYear(seriesId: number): Promise<{ date: Date; value: numb
   return last ? loadValues(seriesId, addMonths(last, -13)) : [];
 }
 
-async function lineFigures({ name, style, series: s }: LineToDraw, start: Date, end: Date): Promise<LineFigures> {
+async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, start: Date, end: Date): Promise<LineFigures> {
   // The value a year before the first one shown, so the change is known even for a short history.
   const [recent, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start, end)]);
   const inPeriod = recent.filter((v) => v.date >= start);
@@ -368,6 +373,7 @@ async function lineFigures({ name, style, series: s }: LineToDraw, start: Date, 
   return {
     name,
     style,
+    isTotal,
     unit: s.unit,
     decimals: s.decimals,
     frequency: s.frequency,

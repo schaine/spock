@@ -21,12 +21,12 @@ import {
   loadIndicatorFigures,
   isRegion,
   type LineFigures,
-  type LineStyle,
   type Period,
   REGIONS,
   type Region,
   type Scope,
 } from "@/lib/indicator-data";
+import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
 import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
 import { loadOpenUnusualValues, type UnusualValue } from "@/lib/unusual-values";
 import type { DashboardChoices } from "@/lib/dashboard-choices";
@@ -48,26 +48,11 @@ const FREQUENCY_LABEL: Record<Frequency, string> = {
 
 // Region tags double as the chart's legend (Region tag): each shows a sample of its line,
 // so EU's tag shows the black dashed line the chart draws, not the silver of its bars.
-const LINE_SAMPLE: Record<LineStyle, string> = {
-  black: "Solid black line",
-  "dashed-black": "Dashed black line",
-  grey: "Solid grey line",
-  "thin-grey": "Thin grey line",
-};
-
 function LineSample({ style }: { style: LineStyle }) {
-  const stroke = style === "grey" || style === "thin-grey" ? "var(--color-series-fr)" : "var(--color-series-us)";
+  const { stroke, width, dash, words } = LINE_STYLES[style];
   return (
-    <svg role="img" aria-label={LINE_SAMPLE[style]} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
-      <line
-        x1="0"
-        y1="2"
-        x2="20"
-        y2="2"
-        stroke={stroke}
-        strokeWidth={style === "dashed-black" || style === "thin-grey" ? 1.5 : 2}
-        strokeDasharray={style === "dashed-black" ? "5 4" : undefined}
-      />
+    <svg role="img" aria-label={words} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
+      <line x1="0" y1="2" x2="20" y2="2" stroke={stroke} strokeWidth={width} strokeDasharray={dash} />
     </svg>
   );
 }
@@ -249,7 +234,7 @@ export function IndicatorFiguresView({
   /** What a tile needs to hide and show its line; nothing without a line in the period shown, since there is nothing to hide. */
   const toggling = (line: LineFigures) =>
     drawsLine(line) ? { shown: !hidden.has(line.name), onToggle: () => toggle(line.name) } : {};
-  const total = scope === "Worldwide" ? figures.data.lines.find((line) => line.name === "Total") : undefined;
+  const total = figures.data.lines.find((line) => line.isTotal);
   return (
     <>
       {banner}
@@ -348,7 +333,7 @@ function TotalAndCompanies({
               <span className="text-muted-foreground">
                 {tileFigure(company.latest.value, company.unit, company.decimals).figure}
                 {/* A company ahead of the total says its quarter, or its figure would pass for a part of that total. */}
-                {partialTotal && latest && company.latest.period > latest.period && ` · Q${quarterOf(company.latest.period)}`}
+                {partialTotal && latest && company.latest.period > latest.period && ` · ${formatPeriod(company.latest.period, "quarterly").split(" ")[0]}`}
               </span>
             </Toggle>
           </li>
@@ -357,8 +342,6 @@ function TotalAndCompanies({
     </ul>
   );
 }
-
-const quarterOf = (period: Date) => Math.floor(period.getUTCMonth() / 3) + 1;
 
 const TILE = "flex w-full min-w-0 rounded-md border bg-white px-4 text-left transition-opacity duration-150 motion-reduce:transition-none";
 const TILE_BUTTON = "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

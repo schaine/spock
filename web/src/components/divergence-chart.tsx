@@ -230,7 +230,7 @@ function DivergenceChart({ question, figures, place }: { question: string; figur
     const endLabels = (width: number) => {
       if (width < END_LABELS_MIN_WIDTH) return [];
       const placed = spreadApart(
-        withLatest.map((r) => ({ region: r.line, value: r.value })),
+        withLatest.map((r) => ({ key: r.line, value: r.value })),
         ((colours.label1 + 4) / (height - 50)) * (high - low),
       );
       const rows = withLatest.map((r) => ({ ...r, value: placed.get(r.line) ?? r.value }));
