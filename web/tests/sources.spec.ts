@@ -55,6 +55,14 @@ test("the real pay per hour section says which Series Spock computes, and how", 
   );
 });
 
+test("the income inequality section says the US figure was multiplied by 100", async ({ page }) => {
+  await page.goto("/sources");
+  const section = page.getByRole("region", { name: "Income inequality" });
+  await expect(section.getByText("Yearly · Gini coefficient (0 to 100) · Not seasonally adjusted · From 1967")).toBeVisible();
+  // The United States only: Eurostat's figures come on that scale.
+  await expect(section.getByText("The Publisher's figure is multiplied by 100, to be on the same scale as the other Regions'.")).toHaveCount(1);
+});
+
 test("the financial stress section says its EU figures cover only the euro members, and credits the ECB", async ({ page }) => {
   await page.goto("/sources");
   const section = page.getByRole("region", { name: "Financial stress index" });

@@ -23,4 +23,10 @@ Approved by the Owner, `schaine`, on 2026-12-07, in a grill on whether All regio
 
 The Owner chose design D for the Data dashboard's cards ("Tiles that toggle lines"), which changes one consequence above. With All regions, each card keeps a tile per Region above the chart, with its latest real figure in a large figure and its change over a year; pressing a tile hides or shows that Region's line. The rest of this record (Rebasing, the Measure switch, Level withheld across scales) stands. Approved by the Owner, `schaine`, on 2026-12-14.
 
+## Amended on 2026-12-28
+
+The consumer confidence card (Indicator 14) draws confidence only with All regions: France and the EU show their balances, below zero included, and the United States reads "No data", because its only Series (the chance people give to unemployment rising, a percentage) answers another question. That US figure stays with the United States alone, and in the Large view under "Unemployment expectations". Approved by the Owner, `schaine`, on 2026-12-28 (issue #132).
+
+A survey balance is never Rebased, since it can be zero or negative. So the Large view's "Unemployment expectations", a US percentage next to French and EU balances, is the one chart that shows two units as they are; its axis names both.
+
 Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

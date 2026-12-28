@@ -1,7 +1,7 @@
 // What one Indicator card needs, read as any Visitor (ADR 0002): the Series
 // it draws in each Region (chosen in core-families.ts), their values over the
 // period shown, and when Spock last checked them.
-import { FREQUENCIES, type Frequency } from "@/lib/format";
+import { BALANCE, FREQUENCIES, type Frequency } from "@/lib/format";
 import { visitorDatabase } from "@/lib/supabase";
 
 export const REGIONS = ["US", "EU", "FR"] as const;
@@ -158,11 +158,13 @@ export async function loadValues(seriesId: number, from: Date): Promise<{ date: 
 }
 
 /**
- * Whether Regions in these units are on the same scale, so they can be shown as they are: one unit
- * for every Region, and that unit a percentage or an index on a fixed range such as "index (0 to 1)"
- * (spec #71, stories 27 and 28). Decided from the Series' units, never from their values.
+ * Whether Regions in these units are shown as they are: on the Same scale, so one unit for every Region,
+ * and that unit a percentage or an index on a fixed range such as "index (0 to 1)" (spec #71, stories 27
+ * and 28); or with a survey balance among them, even next to a percentage, since a balance cannot be
+ * Rebased (ADR 0008). Decided from the Series' units, never from their values.
  */
-function onSameScale(units: string[]): boolean {
+function shownAsTheyAre(units: string[]): boolean {
+  if (units.includes(BALANCE)) return true;
   const unit = units[0];
   if (unit === undefined || units.some((u) => u !== unit)) return false;
   return unit === "percent" || unit.startsWith("percent ") || /\(0 to \d+\)$/.test(unit);
@@ -237,7 +239,7 @@ export async function loadIndicatorFigures(
   // The scale is decided from every Region's unit, including one with no value in the period shown.
   const linesDrawn = real.filter((r) => r.points.some((p) => p.value !== null)).length;
   const rebasing =
-    regionChoice === "All regions" && linesDrawn > 1 && !onSameScale(real.map((r) => r.unit)) ? rebased(real) : null;
+    regionChoice === "All regions" && linesDrawn > 1 && !shownAsTheyAre(real.map((r) => r.unit)) ? rebased(real) : null;
   const regions = rebasing?.regions ?? real;
   // Frequencies in order, from the most frequent: "Quarterly · Yearly".
   const frequencies = [...new Set(regions.map((r) => r.frequency))].sort(
