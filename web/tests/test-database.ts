@@ -399,8 +399,27 @@ const BREADTHS = [
   { number: 7, region: "FR", period: "2026-06-01", pointing: 3, outOf: 5, foundOn: "2026-12-04" },
 ];
 
-/** An open Unusual value on the US unemployment rate, which the Insights dashboard never shows (ADR 0009). */
-const OPEN_UNUSUAL_VALUE = { indicator: 1, region: "US", opened: "2026-09-01" };
+/** The factual sentences of the Open Unusual values below, worded as the checks word theirs (ADR 0007). */
+export const UNEMPLOYMENT_SENTENCE = {
+  US: "Unemployment rate, United States: up 1.6 points over the year to September 2026, for the second month in a row. A bigger rise than in 95% of the past since 1948. The largest since April 2020.",
+  FR: "Unemployment rate, France: up 1.1 points over the year to June 2026, for the second month in a row. A bigger rise than in 95% of the past since 1983. The largest since May 2021.",
+  EU: "Unemployment rate, European Union: down 0.9 points over the year to August 2026, for the second month in a row. A bigger fall than in 95% of the past since 2000. The largest since March 2022.",
+};
+export const AI_USE_EU_SENTENCE =
+  "Share of firms using AI, European Union: up 5.42 points over the year to 2024. A move of more than 5 points over a year, either way: rule set by the Owner. Based on a single yearly figure.";
+
+/**
+ * Open Unusual values with their full words, which the Data dashboard's banners show (issue #199) and the Insights
+ * dashboard never does (ADR 0009): the unemployment rate in the three Regions, France's found on the first run of the
+ * checks, and the share of firms using AI in the EU, a yearly figure. Written in no useful order, as a Region's place
+ * in the banner is not the order of the rows.
+ */
+const OPEN_UNUSUAL_VALUES = [
+  { indicator: 1, region: "EU", direction: "down", opened: "2026-08-01", sentence: UNEMPLOYMENT_SENTENCE.EU, foundOnFirstRun: false },
+  { indicator: 1, region: "US", direction: "up", opened: "2026-09-01", sentence: UNEMPLOYMENT_SENTENCE.US, foundOnFirstRun: false },
+  { indicator: 1, region: "FR", direction: "up", opened: "2026-06-01", sentence: UNEMPLOYMENT_SENTENCE.FR, foundOnFirstRun: true },
+  { indicator: 22, region: "EU", direction: "up", opened: "2024-01-01", sentence: AI_USE_EU_SENTENCE, foundOnFirstRun: true },
+];
 
 /**
  * Unusual values in the direction their Pattern watches, which its chart counts (issues #157 and #185).
@@ -516,15 +535,15 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         status,
         checked_at: CHECKS_RAN_AT,
       })),
-      {
+      ...OPEN_UNUSUAL_VALUES.map(({ indicator, region }) => ({
         kind: "unusual_value",
-        indicator_number: OPEN_UNUSUAL_VALUE.indicator,
+        indicator_number: indicator,
         watched_relationship_number: null,
-        region_code: OPEN_UNUSUAL_VALUE.region,
+        region_code: region,
         compared_region_code: null,
         status: "checked",
         checked_at: CHECKS_RAN_AT,
-      },
+      })),
     ])}`;
     const opening = (kind: string, region: string | null, opened: string, ended: string | null) => ({
       kind,
@@ -562,11 +581,16 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
         where kind = 'pattern' and watched_relationship_number = ${number} and region_code = ${region}
           and ended_period is null and no_longer_met_on is null`;
     }
-    await sql`insert into public.openings ${sql({
-      ...opening("unusual_value", OPEN_UNUSUAL_VALUE.region, OPEN_UNUSUAL_VALUE.opened, null),
-      indicator_number: OPEN_UNUSUAL_VALUE.indicator,
-      watched_relationship_number: null,
-    })}`;
+    await sql`insert into public.openings ${sql(
+      OPEN_UNUSUAL_VALUES.map(({ indicator, region, direction, opened, sentence, foundOnFirstRun }) => ({
+        ...opening("unusual_value", region, opened, null),
+        direction,
+        sentence,
+        ...(foundOnFirstRun && { found_on_first_run: true, label: FOUND_ON_FIRST_RUN }),
+        indicator_number: indicator,
+        watched_relationship_number: null,
+      })),
+    )}`;
     await sql`insert into public.openings ${sql(
       PATTERN_UNUSUAL_VALUES.map(({ indicator, region, direction, opened, ended, noLongerMetOn }) => ({
         ...opening("unusual_value", region, opened, ended),

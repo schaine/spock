@@ -5,7 +5,7 @@ import { slugOf } from "@/lib/breakdowns";
 import { REGIONS, type Region } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
-/** The Regions as the Insights dashboard lists them: no All regions (ADR 0009). */
+/** The Regions as the Insights dashboard lists them: no All regions (ADR 0009). The Detection banner names them in the same order (#199). */
 export const REGIONS_IN_INSIGHTS_ORDER: readonly Region[] = ["US", "FR", "EU"];
 
 /**

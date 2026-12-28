@@ -5,6 +5,7 @@ import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
+import { DetectionBanner } from "@/components/detection-banner";
 import { ICON_BUTTON } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
@@ -23,6 +24,7 @@ import {
   type RegionFigures,
 } from "@/lib/indicator-data";
 import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
+import { loadOpenUnusualValues, type UnusualValue } from "@/lib/unusual-values";
 import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
@@ -105,7 +107,7 @@ export function IndicatorCard({
   expandTo: ExpandTo;
 }) {
   const titleId = useId();
-  const figures = useIndicatorFigures(name, seriesIds, regionChoice, period);
+  const figures = useIndicatorFigures(number, name, seriesIds, regionChoice, period);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
 
@@ -140,11 +142,23 @@ export function IndicatorCard({
   );
 }
 
-/** One Indicator's figures for the Region and period chosen, loaded on their own so "Reload data" reloads them only. */
-export function useIndicatorFigures(name: string, seriesIds: number[], regionChoice: RegionChoice, period: Period) {
+/** What a card or a large view shows for the Region and period chosen: its figures and its Open Unusual values. */
+export type ShownFigures = IndicatorFigures & { unusualValues: UnusualValue[] };
+
+/**
+ * One Indicator's figures and Open Unusual values, loaded on their own so "Reload data" reloads them only. They come
+ * together, so a banner never pushes a chart already drawn, and one that could not be read never passes for none.
+ */
+export function useIndicatorFigures(number: number, name: string, seriesIds: number[], regionChoice: RegionChoice, period: Period) {
   const figures = useQuery({
-    queryKey: ["indicator", seriesIds, regionChoice, period],
-    queryFn: () => loadIndicatorFigures(seriesIds, regionChoice, period),
+    queryKey: ["indicator", number, seriesIds, regionChoice, period],
+    queryFn: async (): Promise<ShownFigures> => {
+      const [figures, unusualValues] = await Promise.all([
+        loadIndicatorFigures(seriesIds, regionChoice, period),
+        loadOpenUnusualValues(number, regionChoice),
+      ]);
+      return { ...figures, unusualValues };
+    },
     retry: 1,
   });
   // The card stays calm; the reason it failed goes to the browser's console, for diagnosis.
@@ -173,7 +187,7 @@ export function infoProps(number: number, name: string, timing: Timing, figures:
 }
 
 /**
- * Under the header of a card or of a large view: the Region tags with their latest values and the
+ * Under the header of a card or of a large view: the Detection banner, the Region tags with their latest values and the
  * chart, or why there is none (spec #71, stories 36, 37 and 73).
  */
 export function IndicatorFiguresView({
@@ -185,7 +199,7 @@ export function IndicatorFiguresView({
 }: {
   number: number;
   name: string;
-  figures: Exclude<UseQueryResult<IndicatorFigures>, { status: "pending" }>;
+  figures: Exclude<UseQueryResult<ShownFigures>, { status: "pending" }>;
   regionChoice: RegionChoice;
   /** Whether the chart shows its major Breaks (the large view can hide them; story 51). */
   showBreaks?: boolean;
@@ -210,16 +224,22 @@ export function IndicatorFiguresView({
       </div>
     );
   }
+  const banner = <DetectionBanner unusualValues={figures.data.unusualValues} regionChoice={regionChoice} />;
   if (regionChoice !== "All regions" && !hasData(figures.data)) {
-    // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37).
+    // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37). The checks may judge another
+    // Series than the one drawn, so what they found still shows.
     return (
-      <div className="flex flex-1 items-center justify-center rounded-md text-center">
-        <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
-      </div>
+      <>
+        {banner}
+        <div className="flex flex-1 items-center justify-center rounded-md text-center">
+          <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
+        </div>
+      </>
     );
   }
   return (
     <>
+      {banner}
       {/* With one Region, its tile alone, in the first column (Owner, 2026-12-14); the chart takes the room left, so the card keeps its height. */}
       <ul className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
         {regionChoice === "All regions"
