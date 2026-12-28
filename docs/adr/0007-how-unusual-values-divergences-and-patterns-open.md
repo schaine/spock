@@ -79,3 +79,7 @@ Accepted trade-off: with no banner, an Open Divergence is not visible on its car
 Approved by the Owner, `schaine`, on 2026-12-25.
 
 Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.
+
+## Amended on 2026-12-27
+
+With All regions chosen, the banner of an Unusual value names the Regions that have one open, such as "Unusual value detected · US, FR, EU", and opens one sentence per Region, each with its own dates. With one Region chosen, it is for that Region only. Decided by the Owner, `schaine`, on 2026-12-27 (issue #199).
