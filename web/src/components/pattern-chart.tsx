@@ -404,8 +404,7 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
       {rows.map((r, row) => (
         <li
           key={r.indicator}
-          // Not cn(): it takes text-label-2 (a size) and text-foreground (a colour) for one another.
-          className={`absolute flex whitespace-pre text-label-2 font-semibold text-foreground ${beside ? "items-center" : "items-end [&>*]:pb-1"}`}
+          className={cn("absolute flex whitespace-pre text-label-2 font-semibold text-foreground", beside ? "items-center" : "items-end [&>*]:pb-1")}
           style={{
             left: beside ? 0 : grid.left,
             top: MARGIN.top + cellTop(grid, row) - grid.nameHeight,

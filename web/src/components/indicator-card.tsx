@@ -470,8 +470,7 @@ function OneLine({ text, className }: { text: string; className?: string }) {
   return (
     <Tooltip open={open && cut} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        {/* Not cn(): it takes text-label-2 (a size) and text-muted-foreground (a colour) for one another. */}
-        <span ref={line} className={`w-full truncate ${className ?? ""}`}>
+        <span ref={line} className={cn("w-full truncate", className)}>
           {text}
         </span>
       </TooltipTrigger>
