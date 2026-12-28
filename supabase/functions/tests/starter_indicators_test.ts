@@ -253,7 +253,7 @@ Deno.test("the next night, each FRED Series' new value is stored with a line tha
     OPHNFB: line("Labour productivity per hour, United States, 2026 Q3: 121.922 index (2017 = 100)"),
     COMPRNFB: line("Real compensation per hour, United States, 2026 Q3: 110.827 index (2017 = 100)"),
     PRS85006173: line("Labour share of income, United States, 2026 Q3: 93.729 index (2017 = 100)"),
-    GINIALLRH: line("Income inequality, United States, 2025: 0.490 Gini ratio (0 to 1)"),
+    GINIALLRH: line("Income inequality, United States, 2025: 49.0 Gini coefficient (0 to 100)"),
     DSPIC96: line(
       "Real household disposable income, United States, October 2026: 18460.3 billion chained 2017 dollars, " +
         "annual rate",

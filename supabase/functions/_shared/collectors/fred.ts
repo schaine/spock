@@ -45,12 +45,21 @@ export const fredCollector: Collector = {
         `FRED's answer for ${series.publisherSeriesCode} had an unexpected shape.`,
       );
     }
+    const multipliedBy = Number(series.publisherOptions.multiplied_by ?? 1);
     // FRED writes "." for a period with no value.
     return answer.observations
       .filter((o) => o.value !== ".")
-      .map((o) => ({ period: o.date, value: Number(o.value) }));
+      .map((o) => ({ period: o.date, value: onScale(Number(o.value), multipliedBy) }));
   },
 };
+
+/**
+ * A value moved to the scale the other Regions use (0.489 → 48.9). Rounded far beyond FRED's own digits,
+ * which keeps floating-point leftovers (0.57 × 100 = 56.99999999999999) from showing as Revisions.
+ */
+function onScale(value: number, multipliedBy: number): number {
+  return multipliedBy === 1 ? value : Number((value * multipliedBy).toPrecision(12));
+}
 
 /** FRED's answer, or null when it is not the shape FRED documents. */
 function readAnswer(text: string): FredAnswer | null {

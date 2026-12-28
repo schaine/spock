@@ -64,7 +64,7 @@ function DataDashboard() {
                     number={indicator.number}
                     name={indicator.name}
                     timing={indicator.timing}
-                    seriesIds={indicator.seriesIds}
+                    seriesIds={regionChoice === "All regions" ? indicator.comparedSeriesIds : indicator.seriesIds}
                     regionChoice={regionChoice}
                     period={period}
                     // The large view starts from the page's Region and period (spec #71, story 45).

@@ -99,6 +99,9 @@ const PRODUCTIVITY_LATEST_US = 127.82;
  * - Lending standards and household arrears in the United States, quarterly, and household arrears in the EU,
  *   yearly (W7's Pattern chart).
  * - Software developers, yearly, and the saving rate, monthly, in the United States (W2's and W6's Pattern charts).
+ * - Income inequality, yearly to 2025, on the 0-to-100 scale in every Region (issue #132).
+ * - Consumer confidence in France and the EU, below zero, and unemployment expectations in every Region, monthly
+ *   to Nov 2026 (issue #132). France's confidence was −25.2 a year before.
  */
 /** A path from January 2014 that grows by `step` each period. */
 function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
@@ -146,7 +149,7 @@ const YOUTH_UNEMPLOYMENT_US = (() => {
   return values;
 })();
 
-const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map<string, number> }[] = [
+const OTHER_SERIES: { code: string; options: Record<string, string | number>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
   {
     code: "sts_rb_q",
@@ -224,6 +227,42 @@ const OTHER_SERIES: { code: string; options: Record<string, string>; values: Map
   // W2 and W6 in the United States (issue #185): software developers, yearly to 2025, and the saving rate, monthly.
   { code: "OEWS", options: { soc: "15-1252" }, values: flatValues("2012-01-01", "2025-01-01", 12, 1_600_000) },
   { code: "PSAVERT", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 4.5) },
+  { code: "GINIALLRH", options: { multiplied_by: 100 }, values: endingOn(flatValues("1967-01-01", "2025-01-01", 12, 48.5), 49) },
+  { code: "ilc_di12", options: { age: "TOTAL", geo: "FR", statinfo: "GINI_HND" }, values: flatValues("2004-01-01", "2025-01-01", 12, 30.4) },
+  {
+    code: "ilc_di12",
+    options: { age: "TOTAL", geo: "EU27_2020", statinfo: "GINI_HND" },
+    values: flatValues("2010-01-01", "2025-01-01", 12, 29.2),
+  },
+  {
+    code: "ei_bsco_m",
+    options: { geo: "FR", unit: "BAL", indic: "BS-CSMCI", s_adj: "SA" },
+    values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, -25.2), -20.2),
+  },
+  {
+    code: "ei_bsco_m",
+    options: { geo: "EU27_2020", unit: "BAL", indic: "BS-CSMCI", s_adj: "SA" },
+    values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, -10.4), -16.5),
+  },
+  {
+    code: "ei_bsco_m",
+    options: { geo: "FR", unit: "BAL", indic: "BS-UE-NY", s_adj: "SA" },
+    values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, 30), 35.4),
+  },
+  {
+    code: "ei_bsco_m",
+    options: { geo: "EU27_2020", unit: "BAL", indic: "BS-UE-NY", s_adj: "SA" },
+    values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, 20), 25.8),
+  },
+  {
+    code: "SCE",
+    options: {
+      file: "frbny-sce-data.xlsx",
+      sheet: "Unemployment Expectations",
+      column: "Mean probability that the U.S. unemployment rate will be higher one year from now",
+    },
+    values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, 38), 41.843),
+  },
   { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
   {
     code: "jvs_q_r21",

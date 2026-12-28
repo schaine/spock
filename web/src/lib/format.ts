@@ -21,9 +21,15 @@ export function formatPeriod(period: Date, frequency: Frequency): string {
   }
 }
 
-/** Rates and percentages change in points; counts, money and indexes in per cent. */
-function isRate(unit: string): boolean {
-  return unit === "percent" || unit.startsWith("percent ");
+/**
+ * The unit of a survey balance: positive answers minus negative ones. It can be negative or zero, so it is
+ * never divided by an earlier value: neither Rebased nor given a change in per cent (ADR 0008).
+ */
+export const BALANCE = "balance of answers";
+
+/** Rates, percentages and survey balances change in points; counts, money and indexes in per cent. */
+function changesInPoints(unit: string): boolean {
+  return unit === "percent" || unit.startsWith("percent ") || unit === BALANCE;
 }
 
 export function formatNumber(value: number, decimals: number): string {
@@ -55,7 +61,6 @@ const SHORT_UNIT: Record<string, string> = {
   "business bankruptcy filings": "filings",
   "business applications": "applications",
   "job vacancies": "vacancies",
-  "Gini ratio (0 to 1)": "Gini, 0 to 1",
   "Gini coefficient (0 to 100)": "Gini, 0 to 100",
   "index (0 to 1)": "scale, 0 to 1",
 };
@@ -109,7 +114,7 @@ export function unitWords(unit: string): string | null {
   return unit === "percent" ? null : unit;
 }
 
-/** The change over a year: "+0.3 pts (1Y)" for rates, "+1.2% (1Y)" otherwise; a Region tile leaves out "(1Y)" (design D). */
+/** The change over a year: "+0.3 pts (1Y)" for rates and survey balances, "+1.2% (1Y)" otherwise; a Region tile leaves out "(1Y)" (design D). */
 export function formatChange(
   latest: number,
   yearBefore: number,
@@ -117,10 +122,10 @@ export function formatChange(
   decimals: number,
   { withPeriod = true }: { withPeriod?: boolean } = {},
 ): string {
-  const [change, suffix] = isRate(unit)
+  const [change, suffix] = changesInPoints(unit)
     ? [latest - yearBefore, " pts"]
     : [((latest - yearBefore) / Math.abs(yearBefore)) * 100, "%"];
-  const shown = formatNumber(Math.abs(change), isRate(unit) ? decimals : 1);
+  const shown = formatNumber(Math.abs(change), changesInPoints(unit) ? decimals : 1);
   // A change that rounds to zero has no sign.
   const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
   return `${sign}${shown}${suffix}${withPeriod ? " (1Y)" : ""}`;

@@ -27,6 +27,17 @@ export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string 
   return rebasedAt ? formatPeriod(rebasedAt, frequencies[0] ?? "monthly") : null;
 }
 
+/**
+ * The Regions' units, each named with its Regions, when the lines drawn as they are do not share one
+ * ("US: percent · EU, FR: balance of answers"); null when they do.
+ */
+function mixedUnits({ regions, rebasedAt }: IndicatorFigures): string | null {
+  const drawn = regions.filter((r) => r.latest);
+  const units = [...new Set(drawn.map((r) => r.unit))];
+  if (rebasedAt || units.length < 2) return null;
+  return units.map((u) => `${drawn.filter((r) => r.unit === u).map((r) => r.region).join(", ")}: ${u}`).join(" · ");
+}
+
 /** Below this, a chart is too short to read; the card's latest values never take that much room. */
 export const MIN_CHART_HEIGHT = 160;
 
@@ -146,8 +157,10 @@ export function IndicatorChart({
   const { start, end, regions, rebasedAt } = figures;
   // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
   const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
-  // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29).
-  const unit = rebasedAt ? "index" : (scaleRegion?.unit ?? "percent");
+  const mixed = mixedUnits(figures);
+  // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29). Without one
+  // unit for every line, the ticks are plain numbers.
+  const unit = rebasedAt ? "index" : mixed ? "" : (scaleRegion?.unit ?? "percent");
   const decimals = rebasedAt ? 1 : (scaleRegion?.decimals ?? 1);
   // Each Region's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
@@ -359,7 +372,7 @@ export function IndicatorChart({
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
   // A rebased chart says so there instead of a unit (spec #71, story 29).
-  const axisUnit = rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : unitWords(unit);
+  const axisUnit = rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : (mixed ?? unitWords(unit));
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}

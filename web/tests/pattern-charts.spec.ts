@@ -212,7 +212,9 @@ test("a cell is black where its Indicator counts, grey where it does not, hatche
   await expect(chartOf(w6)).toBeVisible();
   // The saving rate starts in January 2014, so it is judged from 2019; it counts in January 2019, and since August 2026.
   expect((await cellsOf(w6, "Saving rate", 41)).words).toBe("9 hatched, 1 black, 29 grey, 2 black");
-  await expect(w6.getByText("No data for US", { exact: true })).toHaveCount(2);
+  // Unemployment fears start in January 2014 too, and never count.
+  expect((await cellsOf(w6, "Unemployment fears", 41)).words).toBe("9 hatched, 32 grey");
+  await expect(w6.getByText("No data for US", { exact: true })).toHaveCount(1);
 
   await open(page, "/insights/w7");
   const w7 = card(page, W7);
@@ -261,7 +263,9 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   await open(page, "/insights/w6");
   await follow(page, chartOf(card(page, W6)), 0);
   await expect(tooltip(page, "Q4 2026 · 2 of 4 show an unusual rise or fall")).toBeVisible();
-  // Down goes from the bar to the cells under it; Indicators with no data are passed over.
+  // Down goes from the bar to the cells under it, row by row.
+  await page.keyboard.press("ArrowDown");
+  await expect(tooltip(page, "Unemployment fears")).toHaveText("Unemployment fears · Q4 2026: not unusually high. 41.8%");
   await page.keyboard.press("ArrowDown");
   await expect(tooltip(page, "Saving rate")).toHaveText("Saving rate · Q4 2026: unusual rise, 3 of 3 months. 0.0 points over a year");
   await page.keyboard.press("ArrowDown");
@@ -275,6 +279,7 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   await page.keyboard.press("Home");
   await expect(tooltip(page, "Saving rate")).toHaveText("Saving rate · Q4 2016: too little history to judge");
   await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
   await expect(tooltip(page, "Q4 2016 · 0 of 4 show an unusual rise or fall")).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -286,6 +291,9 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(tooltip(page, "Lending standards")).toHaveText("Lending standards · Q2 2026: not unusually tight. 5.0%");
+  // The Indicators with no data between the two are passed over.
+  await page.keyboard.press("ArrowDown");
+  await expect(tooltip(page, "Household arrears")).toContainText("Household arrears · Q2 2026");
 
   // A yearly figure, in one of its quarters.
   await open(page, "/insights/w2");
@@ -298,6 +306,7 @@ test("by the arrow keys, each cell says its Indicator, its period, what it shows
   // One column per month.
   await open(page, "/insights/w6?period=5Y");
   await follow(page, chartOf(card(page, W6)), 2);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(tooltip(page, "Saving rate")).toHaveText("Saving rate · Oct 2026: unusual rise, 1 of 1 month. 0.0 points over a year");
 });
@@ -378,7 +387,7 @@ test("on a 375 px phone, each name is above its row and a cell's tooltip fits th
   await open(page, "/insights/w6");
   await follow(page, chartOf(card(page, W6)), 0);
   await page.keyboard.press("ArrowDown");
-  const latest = tooltip(page, "Saving rate");
+  const latest = tooltip(page, "Unemployment fears");
   await expect(latest).toBeVisible();
   const box = (await latest.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);

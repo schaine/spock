@@ -6,7 +6,7 @@
 export interface SeriesToCollect {
   /** The Publisher's own label, such as `UNRATE` at FRED. */
   publisherSeriesCode: string;
-  /** Extra request options, such as Eurostat filters. */
+  /** Extra request options, such as Eurostat filters, or how to read the answer, such as `multiplied_by` (FRED). */
   publisherOptions: Record<string, unknown>;
   /**
    * True while the company has filed no machine-readable report yet (its

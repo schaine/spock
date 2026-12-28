@@ -89,6 +89,21 @@ export function cardSeries(series: ShownSeries[]): number[] {
 }
 
 /**
+ * The group a card compares with All regions where the Regions' first groups answer different questions, by
+ * Indicator number: consumer confidence, which the United States has no Series for (Owner, 2026-12-28).
+ */
+const COMPARED_GROUP: Record<number, string> = { 14: "confidence" };
+
+/** The Series a card draws with All regions: a Region without the compared group draws none. */
+export function comparedCardSeries(series: ShownSeries[]): number[] {
+  const drawn = cardSeries(series);
+  const compared = COMPARED_GROUP[series[0]?.indicator_number];
+  if (!compared) return drawn;
+  const groups = groupsOf(series);
+  return drawn.filter((id) => groups.get(id) === compared);
+}
+
+/**
  * What a total adds up, named in the dropdown: "All industries". Every Indicator whose breakdown has a
  * total is broken down by industry (unemployment, job openings, business failures and creations, firms
  * using AI); the others (occupations, investment types, survey questions) have no total. A new kind

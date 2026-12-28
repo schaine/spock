@@ -55,6 +55,8 @@ export interface SeriesSource {
   accessed: string | null;
   /** How Spock computes it, in plain words (empty if not written yet); null when the Publisher gives it ready-made. */
   computedBy: string | null;
+  /** What the collection multiplies the Publisher's figure by, to put it on the other Regions' scale; null when nothing. */
+  multipliedBy: number | null;
   /** Whether Spock does not collect it yet ("coming soon"). */
   notCollectedYet: boolean;
   /** The part of the Region it covers, when not all of it ("member states using the euro"). */
@@ -262,6 +264,7 @@ function seriesSource(s: SeriesRow, firstPeriod: Date | undefined): SeriesSource
     links: publisherLinks(s),
     accessed,
     computedBy: s.computed_from ? (COMPUTED_BY[s.publisher_series_code] ?? "") : null,
+    multipliedBy: typeof s.publisher_options.multiplied_by === "number" ? s.publisher_options.multiplied_by : null,
     notCollectedYet: s.status === "coming_soon",
     coverage: s.coverage,
     enteredFrom: s.entered_from_document,

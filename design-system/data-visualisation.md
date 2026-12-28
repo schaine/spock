@@ -43,7 +43,7 @@ Lines over time and grouped bars are the two forms in use (see Chart card). Use 
 - **Stacked area or stream graphs for Regions.** Regions do not add up to a total, and France is inside the European Union, so stacking counts France twice.
 - **Maps.** Three Regions are too few to be worth a map.
 - **Pie, doughnut, treemap, word cloud, spider, chord, network or Sankey diagrams.** Few Indicators have their shape, and none stays readable on a 375 px screen.
-- **Level for Regions not on the Same scale, with All regions** (ADR 0008). Three lines in different units, or of very different sizes, on one axis mislead; the chart is Rebased instead.
+- **Level for Regions not on the Same scale, with All regions** (ADR 0008). Three lines in different units, or of very different sizes, on one axis mislead; the chart is Rebased instead. Exception: a survey balance can be zero or negative, so it is never Rebased; next to a percentage (unemployment expectations), both are shown as they are, the ticks are plain numbers and the top of the y-axis names each unit with its Regions ("US: percent · EU, FR: balance of answers").
 - **Dual axes** (a second scale on the right of the chart). Two scales can be stretched to suggest any link between two lines. Put Indicators on one scale instead: index = 100 or 12-month growth rates (rule 3).
 - **Fan charts** (a forecast whose band of uncertainty widens with time). Spock shows official figures, never forecasts.
 - **The posters' colour coding.** The FT Visual Vocabulary and *From Data to Viz* colour their charts by purpose (distribution, ranking, evolution and so on). Spock's charts stay black, grey and silver.
