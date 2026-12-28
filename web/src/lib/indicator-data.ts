@@ -43,15 +43,21 @@ export interface RegionFigures {
   notUpdatedSince: Date | null;
   /** The line the chart draws: real values, or rebased to 100 when the chart is (`rebasedAt`). */
   points: LinePoint[];
-  /** The latest value, always real (spec #71, story 23). */
+  /** The latest value, always real, even when older than the period shown (spec #71, story 23); null when there is none at all. */
   latest: { period: Date; value: number } | null;
-  /** The latest point as the chart draws it: real, or rebased. */
+  /** The latest point as the chart draws it: real, or rebased; null when the chart draws no line. */
   latestOnChart: number | null;
   /** The value one year before the latest one, if the Publisher gave it. */
   yearBefore: number | null;
   /** Major Breaks in the period shown; minor ones never reach charts (spec #71, story 35). */
   breaks: Break[];
 }
+
+/**
+ * Whether the chart draws a line for this Region: it has a value in the period shown. One without a line may still
+ * have an older latest value, which its tile shows with its period.
+ */
+export const drawsLine = (r: RegionFigures) => r.points.some((p) => p.value !== null);
 
 export interface IndicatorFigures {
   /** The frequencies of the Series drawn, from the most frequent. */
@@ -110,13 +116,13 @@ function valueAYearBefore(values: { date: Date; value: number }[], frequency: Fr
   return values.filter((v) => v.date.getTime() <= target).at(-1)?.value ?? null;
 }
 
-/** The first period a Series has a value for, or null when it has none. */
-async function firstPeriod(seriesId: number): Promise<Date | null> {
+/** The first or last period a Series has a value for, or null when it has none. */
+async function outermostPeriod(seriesId: number, which: "first" | "last"): Promise<Date | null> {
   const rows = await visitorDatabase()
     .from("values_shown")
     .select("period")
     .eq("series_id", seriesId)
-    .order("period")
+    .order("period", { ascending: which === "first" })
     .limit(1)
     .overrideTypes<{ period: string }[], { merge: false }>();
   if (rows.error) throw rows.error;
@@ -130,7 +136,7 @@ async function firstPeriod(seriesId: number): Promise<Date | null> {
  */
 async function startOf(period: Period, series: SeriesRow[], today: Date): Promise<Date> {
   if (period !== "MAX") return periodStart(today, YEARS_IN[period]);
-  const firsts = (await Promise.all(series.map((s) => firstPeriod(s.id)))).filter((d): d is Date => d !== null);
+  const firsts = (await Promise.all(series.map((s) => outermostPeriod(s.id, "first")))).filter((d): d is Date => d !== null);
   if (firsts.length === 0) return periodStart(today, YEARS_IN["10Y"]);
   return new Date(Math.max(...firsts.map((d) => d.getTime())));
 }
@@ -205,7 +211,7 @@ function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date
       return {
         ...r,
         points: r.points.map((p) => ({ date: p.date, value: onBase(p.value) })),
-        latestOnChart: r.latest ? onBase(r.latest.value) : null,
+        latestOnChart: onBase(r.latestOnChart),
       };
     }),
   };
@@ -237,7 +243,7 @@ export async function loadIndicatorFigures(
   );
   // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
   // The scale is decided from every Region's unit, including one with no value in the period shown.
-  const linesDrawn = real.filter((r) => r.points.some((p) => p.value !== null)).length;
+  const linesDrawn = real.filter(drawsLine).length;
   const rebasing =
     regionChoice === "All regions" && linesDrawn > 1 && !shownAsTheyAre(real.map((r) => r.unit)) ? rebased(real) : null;
   const regions = rebasing?.regions ?? real;
@@ -263,9 +269,21 @@ async function loadMajorBreaks(seriesId: number, from: Date, to: Date): Promise<
   return rows.data.map((b) => ({ period: toDate(b.period), explanation: b.explanation }));
 }
 
+/**
+ * A Series' last year of values, for a Series that stopped before the period shown. A month more, so a daily or
+ * weekly Series has a value on or before the day a year earlier.
+ */
+async function loadLastYear(seriesId: number): Promise<{ date: Date; value: number }[]> {
+  const last = await outermostPeriod(seriesId, "last");
+  return last ? loadValues(seriesId, addMonths(last, -13)) : [];
+}
+
 async function regionFigures(region: Region, s: SeriesRow, start: Date, end: Date): Promise<RegionFigures> {
   // The value a year before the first one shown, so the change is known even for a short history.
-  const [own, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start, end)]);
+  const [recent, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start, end)]);
+  const inPeriod = recent.filter((v) => v.date >= start);
+  // The last value may be less than a year before the period, and the one a year before it not loaded yet.
+  const own = inPeriod.length > 0 ? recent : await loadLastYear(s.id);
   const latest = own.at(-1);
   return {
     region,
@@ -273,12 +291,9 @@ async function regionFigures(region: Region, s: SeriesRow, start: Date, end: Dat
     decimals: s.decimals,
     frequency: s.frequency,
     notUpdatedSince: s.series_checks?.not_updated_since ? new Date(s.series_checks.not_updated_since) : null,
-    points: withGaps(
-      own.filter((v) => v.date >= start),
-      s.frequency,
-    ),
+    points: withGaps(inPeriod, s.frequency),
     latest: latest ? { period: latest.date, value: latest.value } : null,
-    latestOnChart: latest?.value ?? null,
+    latestOnChart: inPeriod.at(-1)?.value ?? null,
     yearBefore: valueAYearBefore(own, s.frequency),
     breaks,
   };
