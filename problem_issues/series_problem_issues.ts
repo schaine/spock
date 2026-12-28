@@ -6,6 +6,7 @@
 // public data, so it needs no Spock key; GitHub's built-in token lets it
 // write issues.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
+import { parisDate } from "./dates.ts";
 import { type GitHub, GitHubIssues } from "./github.ts";
 
 export interface ProblemIssuesInput {
@@ -131,13 +132,6 @@ function problemKey(series: SeriesStatus): ProblemKey | null {
 
 function sameKey(a: ProblemKey, b: ProblemKey): boolean {
   return a.seriesId === b.seriesId && a.problem === b.problem && a.since === b.since;
-}
-
-/** A date as the Owner reads it, in Paris time: "24 November 2026". */
-function parisDate(isoMoment: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", dateStyle: "long" }).format(
-    new Date(isoMoment),
-  );
 }
 
 function seriesName(series: SeriesStatus): string {
