@@ -4,11 +4,12 @@
 import { ArrowsOutSimple } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DetectionBanner } from "@/components/detection-banner";
 import { ICON_BUTTON } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
-import { IndicatorInfo } from "@/components/indicator-info";
+import { type ChartExplained, IndicatorInfo } from "@/components/indicator-info";
+import { MeasureSwitch } from "@/components/measure-switch";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,14 +29,15 @@ import {
 } from "@/lib/indicator-data";
 import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
 import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
+import { inMeasure, type Measure, type MeasuredFigures, measuresFor } from "@/lib/measures";
 import { loadOpenUnusualValues, type UnusualValue } from "@/lib/unusual-values";
 import type { DashboardChoices } from "@/lib/dashboard-choices";
 import { cn } from "@/lib/utils";
 
 // Every state of the card (loading, failed, loaded) has the same size, so the grid never jumps.
-// Design D's spacing: 32 px padding and 16 px between the header, the tiles and the chart; tall
-// enough for a chart of about 270 px. On a phone the tiles stack.
-const CARD_SIZE = "h-[30rem] gap-4 p-8 max-md:h-[40rem] max-md:p-5";
+// Design D's spacing: 32 px padding and 16 px between the header, the Measure switch, the tiles and the chart; tall
+// enough for a Detection banner and a readable chart. On a phone the tiles stack.
+const CARD_SIZE = "h-[33.5rem] gap-4 p-8 max-md:h-[43.5rem] max-md:p-5";
 
 const FREQUENCY_LABEL: Record<Frequency, string> = {
   daily: "Daily",
@@ -102,6 +104,7 @@ export function IndicatorCard({
 }) {
   const titleId = useId();
   const figures = useIndicatorFigures(number, name, seriesIds, scope, period);
+  const measured = useMeasure(figures.data, scope);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
 
@@ -118,7 +121,7 @@ export function IndicatorCard({
           {name}
         </h3>
         <div className="flex shrink-0 items-center gap-1">
-          <IndicatorInfo {...infoProps(number, name, timing, figures.data)} />
+          <IndicatorInfo {...infoProps(number, name, timing, measured?.figures)} />
           <Link
             to="/data/$indicator"
             params={{ indicator: expandTo.slug }}
@@ -131,7 +134,7 @@ export function IndicatorCard({
           </Link>
         </div>
       </header>
-      <IndicatorFiguresView number={number} name={name} figures={figures} scope={scope} />
+      <IndicatorFiguresView number={number} name={name} figures={figures} measured={measured} scope={scope} />
     </Card>
   );
 }
@@ -162,38 +165,72 @@ export function useIndicatorFigures(number: number, name: string, seriesIds: num
   return figures;
 }
 
+/** The figures in the Measure shown, and what the Measure switch needs to change it. */
+export interface MeasureShown {
+  figures: MeasuredFigures;
+  offered: Measure[];
+  choose: (measure: Measure) => void;
+}
+
+/**
+ * The Measure of one card or large view (ADR 0008): the Visitor's choice while the chart offers it, or the one it opens
+ * on. The choice is kept here, not in the address, and is dropped for good once the Region changes.
+ */
+export function useMeasure(figures: IndicatorFigures | undefined, scope: Scope): MeasureShown | null {
+  const [choice, setChoice] = useState<{ scope: Scope; measure: Measure | null }>({ scope, measure: null });
+  if (choice.scope !== scope) setChoice({ scope, measure: null });
+  const chosen = choice.scope === scope ? choice.measure : null;
+  return useMemo(() => {
+    if (!figures) return null;
+    const { offered, opensOn } = measuresFor(figures, scope);
+    const measure = chosen && offered.includes(chosen) ? chosen : opensOn;
+    return { figures: inMeasure(figures, measure, scope), offered, choose: (measure) => setChoice({ scope, measure }) };
+  }, [figures, scope, chosen]);
+}
+
 /** The frequencies of the Series drawn, as the header writes them: "Quarterly · Yearly". */
 export function frequencyWords(figures: IndicatorFigures | undefined): string | undefined {
   return figures?.frequencies.map((f) => FREQUENCY_LABEL[f]).join(" · ");
 }
 
-/** What the "i" panel says beyond the Indicator: whether the chart is Rebased, and which Regions or companies are not updated. */
-export function infoProps(number: number, name: string, timing: Timing, figures: IndicatorFigures | undefined) {
+/** What the "i" panel says beyond the Indicator: what its Measure means, and which Regions or companies are not updated. */
+export function infoProps(number: number, name: string, timing: Timing, figures: MeasuredFigures | undefined) {
   return {
     number,
     name,
     timing,
-    rebasedOn: figures ? rebasedOn(figures) : null,
+    chart: figures ? explained(figures) : null,
     notUpdated: (figures?.lines ?? []).flatMap((line) =>
       line.latest && line.notUpdatedSince ? [{ name: line.name, since: line.notUpdatedSince }] : [],
     ),
   };
 }
 
+/** What the "i" panel explains of the chart; nothing when it shows the values as they are. */
+function explained(figures: MeasuredFigures): ChartExplained | null {
+  if (!figures.lines.some(drawsLine)) return null;
+  const lineCount = figures.lines.filter(drawsLine).length;
+  const date = rebasedOn(figures);
+  if (date) return { measure: "Index 100", date, oneLine: lineCount === 1, notOnSameScale: figures.notOnSameScale };
+  return figures.measure === "12-month change" ? { measure: "12-month change", inPoints: figures.inPoints } : null;
+}
+
 /**
- * Under the header of a card or of a large view: the Detection banner, the tiles with the latest values and the
+ * Under the header of a card or of a large view: the Measure switch, the Detection banner, the tiles with the latest values and the
  * chart, or why there is none (spec #71, stories 36, 37 and 73).
  */
 export function IndicatorFiguresView({
   number,
   name,
   figures,
+  measured,
   scope,
   showBreaks = true,
 }: {
   number: number;
   name: string;
   figures: Exclude<UseQueryResult<ShownFigures>, { status: "pending" }>;
+  measured: MeasureShown | null;
   scope: Scope;
   /** Whether the chart shows its major Breaks (the large view can hide them; story 51). */
   showBreaks?: boolean;
@@ -208,7 +245,7 @@ export function IndicatorFiguresView({
       if (!next.delete(line)) next.add(line);
       return next;
     });
-  if (figures.isError) {
+  if (figures.isError || !measured) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md text-center">
         <p className="text-label-1 text-muted-foreground">Couldn't load this chart</p>
@@ -231,12 +268,14 @@ export function IndicatorFiguresView({
       </>
     );
   }
+  // Tiles show and judge the real figures, whatever the Measure: one with no change a year back is still in the period shown.
   /** What a tile needs to hide and show its line; nothing without a line in the period shown, since there is nothing to hide. */
   const toggling = (line: LineFigures) =>
     drawsLine(line) ? { shown: !hidden.has(line.name), onToggle: () => toggle(line.name) } : {};
   const total = figures.data.lines.find((line) => line.isTotal);
   return (
     <>
+      <MeasureSwitch offered={measured.offered} measure={measured.figures.measure} onChoose={measured.choose} />
       {banner}
       {total ? (
         <TotalAndCompanies
@@ -270,7 +309,7 @@ export function IndicatorFiguresView({
       )}
       <IndicatorChart
         name={name}
-        figures={figures.data}
+        figures={measured.figures}
         percentOf={PERCENT_OF[number]}
         focusLine={focusLine}
         onFocusLine={setFocusLine}
@@ -350,13 +389,15 @@ const TILE_OFF = "border-dashed border-border opacity-55";
 
 /** A latest value, with its change over a year in a pill where it is known. */
 function FigureAndChange({ line, figure, value }: { line: LineFigures; figure: string; value: number }) {
+  const change =
+    line.yearBefore === null
+      ? null
+      : formatChange(value, line.yearBefore, line.unit, Math.min(line.decimals, 1), { withPeriod: false });
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
       <span className="font-display text-metric-1 text-foreground">{figure}</span>
-      {line.yearBefore !== null && (
-        <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">
-          {formatChange(value, line.yearBefore, line.unit, Math.min(line.decimals, 1), { withPeriod: false })}
-        </span>
+      {change && (
+        <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">{change}</span>
       )}
     </span>
   );
@@ -444,6 +485,7 @@ function CardSkeleton({ name }: { name: string }) {
     <Card className={CARD_SIZE} aria-busy="true">
       <span className="sr-only">Loading {name}</span>
       <Skeleton className="h-[22px] w-3/5" />
+      <Skeleton className="h-9 w-72 max-w-full shrink-0 rounded-full" />
       <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
         <Skeleton className="h-20 rounded-md max-md:h-14" />
         <Skeleton className="h-20 rounded-md max-md:h-14" />

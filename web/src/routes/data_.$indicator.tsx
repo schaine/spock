@@ -5,7 +5,7 @@
 // for the Break ticks. Its address keeps Region, period, breakdown and frequency.
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures } from "@/components/indicator-card";
+import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures, useMeasure } from "@/components/indicator-card";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Page } from "@/components/page";
@@ -55,8 +55,8 @@ export const Route = createFileRoute("/data_/$indicator")({
 });
 
 // One height in every state, as a card's, so the page does not jump while the chart loads.
-// As tall on a phone, where the tiles stack: a banner, three tiles and the chart's smallest height need it.
-const VIEW_SIZE = "h-[38rem] max-md:p-5";
+// As tall on a phone, where the tiles stack: the Measure switch, a banner, three tiles and the chart's smallest height need it.
+const VIEW_SIZE = "h-[41.5rem] max-md:p-5";
 
 const FREQUENCY_CHOICES: { value: SwitchableFrequency; label: string }[] = [
   { value: "monthly", label: "Monthly" },
@@ -85,6 +85,7 @@ function LargeView() {
   const scope: Scope = worldwide ? "Worldwide" : regionChoice;
   const seriesIds = worldwide ? companies : seriesForBreakdown(indicator.series, breakdown, frequency);
   const figures = useIndicatorFigures(indicator.number, indicator.name, seriesIds, scope, period);
+  const measured = useMeasure(figures.data, scope);
   const [showBreaks, setShowBreaks] = useState(true);
   const hasBreaks = figures.data?.lines.some((r) => r.breaks.length > 0) ?? false;
 
@@ -169,13 +170,14 @@ function LargeView() {
                   Method changes
                 </Toggle>
               )}
-              <IndicatorInfo {...infoProps(indicator.number, indicator.name, indicator.timing, figures.data)} />
+              <IndicatorInfo {...infoProps(indicator.number, indicator.name, indicator.timing, measured?.figures)} />
             </div>
           </header>
           <IndicatorFiguresView
             number={indicator.number}
             name={indicator.name}
             figures={figures}
+            measured={measured}
             scope={scope}
             showBreaks={showBreaks}
           />

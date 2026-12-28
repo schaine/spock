@@ -79,7 +79,7 @@ function HowChartsCompareRegions() {
             <span className="font-medium">Same scale.</span>{" "}
             <span className="text-muted-foreground">
               When every Region's figures are rates, percentages, survey balances or indexes on a fixed range, such as
-              0 to 100, a chart with All regions shows them as they are.
+              0 to 100, a chart with All regions opens on them as they are.
             </span>
           </p>
           <p>
@@ -88,8 +88,18 @@ function HowChartsCompareRegions() {
               Otherwise, the Regions' figures cannot be compared as they are: different units, base years or sizes.
               Each Region's line is then divided by its own value at the first date all the Regions share, times 100,
               and the axis reads "Index, Jan 2017 = 100". The chart shows how far each Region moved since that date. A
-              survey balance is never rebased, because it can fall below zero. One Region on its own is always shown
-              in its real values, and the values next to the Region names are never rebased.
+              survey balance is never rebased, because it can fall below zero. Any other chart whose figures stay above
+              zero can be rebased by choosing Index 100. One Region on its own opens on its real values, and the
+              values next to the Region names are never rebased.
+            </span>
+          </p>
+          <p>
+            <span className="font-medium">12-month change.</span>{" "}
+            <span className="text-muted-foreground">
+              Each point is compared with the same period a year before: in points for rates, percentages and survey
+              balances, in per cent for counts, money and indexes. When the Regions' figures cannot be compared as
+              they are, every Region changes in per cent. A point with no value a year before, or with a
+              method change in between, is left empty.
             </span>
           </p>
           <p>
