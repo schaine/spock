@@ -56,7 +56,7 @@ export const TOOLTIP_STYLE = {
  * The library stops a tooltip at 80% of the chart's width; on a phone, an index and its real figure need more,
  * or the Region's name breaks to one letter a line.
  */
-const WIDE_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
+const REBASED_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
 
 interface Row {
   region: Region;
@@ -295,11 +295,9 @@ export function IndicatorChart({
             const region = figuresOf.get(row.region);
             if (row.value === null || !region || hiddenRegions.has(row.region)) return [];
             // A Rebased line shows its value on the chart and its real figure (ADR 0008).
-            const value =
-              rebasedAt && row.real != null
-                ? `${formatNumberIn(row.value, unit, decimals)} · ${tileFigureInOneLine(row.real, region.unit, region.decimals, percentOf)}`
-                : formatValue(row.value, region.unit, region.decimals);
-            return [{ label: row.region, value }];
+            const onChart = rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, region.unit, region.decimals);
+            const real = row.real == null ? "" : ` · ${tileFigureInOneLine(row.real, region.unit, region.decimals, percentOf)}`;
+            return [{ label: row.region, value: `${onChart}${real}` }];
           }),
         }),
       },
@@ -398,7 +396,7 @@ export function IndicatorChart({
       <Chart
         definition={definition}
         height={height}
-        style={WIDE_TOOLTIP_STYLE}
+        style={rebasedAt ? REBASED_TOOLTIP_STYLE : TOOLTIP_STYLE}
         // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
         // under reduced motion (data-visualisation.md, Motion and interaction).
         className={cn(
