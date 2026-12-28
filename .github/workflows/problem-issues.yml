@@ -3,9 +3,11 @@ name: problem-issues
 # Every morning, after the 05:30 retry of the nightly collection, opens,
 # updates or closes the GitHub issues of Series problems (failing or late),
 # assigned to schaine, and opens the issue comparing a company's first
-# machine-readable report with its prospectus. Reads only what any Visitor can read, so it needs no
-# Spock key; it writes issues with GitHub's built-in token. Can also be
-# started by hand from the Actions tab ("Run workflow").
+# machine-readable report with its prospectus. Also opens one issue per new
+# Unusual value, Divergence or Pattern and, on Mondays, the weekly summary.
+# Reads only what any Visitor can read, so it needs no Spock key; it writes
+# issues with GitHub's built-in token. Can also be started by hand from the
+# Actions tab ("Run workflow").
 on:
   schedule:
     # 05:17 UTC: 06:17 in Paris in winter, 07:17 in summer.
@@ -38,5 +40,5 @@ jobs:
         with:
           # Keep the same version as the data-tests job in checks.yml.
           deno-version: 2.9.6
-      - name: Open, update or close the problem issues
+      - name: Write the problem issues and the Owner's notices
         run: deno run --allow-env --allow-net=bzvsfjrthsyepiurmmno.supabase.co,api.github.com problem_issues/main.ts

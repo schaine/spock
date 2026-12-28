@@ -5,6 +5,7 @@
 // One issue per document, opened the morning after the first Series switches,
 // kept up to date while open, and never opened again once the Owner closes it.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
+import { parisDate } from "./dates.ts";
 import { type GitHub, GitHubIssues } from "./github.ts";
 
 export interface FirstReportIssuesInput {
@@ -86,13 +87,6 @@ async function readSwitchedSeries(db: SupabaseClient): Promise<SwitchedSeries[]>
       ),
     };
   });
-}
-
-/** A date as the Owner reads it, in Paris time: "24 November 2026". */
-function parisDate(isoMoment: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", dateStyle: "long" }).format(
-    new Date(isoMoment),
-  );
 }
 
 /** "2026 Q3" for a quarter, the period's first day otherwise. */

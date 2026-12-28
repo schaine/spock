@@ -4,7 +4,9 @@
 // key is stored for this job.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { updateFirstReportIssues } from "./first_report_issues.ts";
+import { openOpeningIssues } from "./opening_issues.ts";
 import { updateProblemIssues } from "./series_problem_issues.ts";
+import { sendWeeklySummary } from "./weekly_summary.ts";
 
 function setting(name: string): string {
   const value = Deno.env.get(name);
@@ -20,3 +22,5 @@ const job = {
 };
 await updateProblemIssues(job);
 await updateFirstReportIssues(job);
+await openOpeningIssues(job);
+await sendWeeklySummary({ ...job, now: new Date() });

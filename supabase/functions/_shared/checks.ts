@@ -661,6 +661,7 @@ async function record(
     found_on_first_run: firstRun,
     label: firstRun ? `Found on ${formatDay(foundOn)}, from today's figures` : null,
     ended_period: f.endedPeriod,
+    no_longer_open_on: f.endedPeriod === null ? null : foundOn,
     based_on: f.basedOn,
     usual_range_low: f.usualRange?.low ?? null,
     usual_range_high: f.usualRange?.high ?? null,
@@ -679,6 +680,7 @@ async function record(
     }
     const { error: updateError } = await db.from("openings").update({
       ended_period: f.endedPeriod,
+      no_longer_open_on: foundOn,
       sentence: opening.sentence + f.endedSentence,
     }).eq("id", opening.id);
     if (updateError) throw updateError;
@@ -692,6 +694,10 @@ async function record(
   const mark = await noLongerMetMark(db, subject, seriesIds, foundOn);
   const { error: markError } = await db.from("openings").update(mark).in("id", noLongerMet.map((o) => o.id));
   if (markError) throw markError;
+  // Those still Open until tonight; one that had ended keeps the day its end was found.
+  const { error: closeError } = await db.from("openings").update({ no_longer_open_on: foundOn })
+    .in("id", noLongerMet.filter((o) => o.ended_period === null).map((o) => o.id));
+  if (closeError) throw closeError;
 }
 
 /**

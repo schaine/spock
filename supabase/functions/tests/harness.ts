@@ -5,6 +5,8 @@ import postgres from "npm:postgres@4.1.1";
 import { runNightlyCollection } from "../_shared/nightly_collection.ts";
 import { updateProblemIssues } from "../../../problem_issues/series_problem_issues.ts";
 import { updateFirstReportIssues } from "../../../problem_issues/first_report_issues.ts";
+import { openOpeningIssues } from "../../../problem_issues/opening_issues.ts";
+import { sendWeeklySummary } from "../../../problem_issues/weekly_summary.ts";
 
 const env = (name: string): string => {
   const value = Deno.env.get(name);
@@ -585,10 +587,16 @@ export function fakeGitHub() {
 
 /**
  * Runs the daily problem issues job exactly as GitHub Actions does, reading Spock's
- * status as a Visitor, against the stand-in GitHub.
+ * status as a Visitor, against the stand-in GitHub. By default on a Tuesday
+ * morning, a day without a weekly summary.
  */
-export async function runProblemIssuesJob(github: ReturnType<typeof fakeGitHub>): Promise<void> {
+export async function runProblemIssuesJob(
+  github: ReturnType<typeof fakeGitHub>,
+  isoMoment = "2026-11-24T05:17:00Z",
+): Promise<void> {
   const job = { status: visitor, github: { repository: REPO, token: TEST_GITHUB_TOKEN, fetch: github.fetch } };
   await updateProblemIssues(job);
   await updateFirstReportIssues(job);
+  await openOpeningIssues(job);
+  await sendWeeklySummary({ ...job, now: new Date(isoMoment) });
 }
