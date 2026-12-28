@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatNumberIn, formatPeriod, formatValue, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
-import type { IndicatorFigures, Region, RegionFigures } from "@/lib/indicator-data";
+import { drawsLine, type IndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
 
 export const CHART_HEIGHT = 240;
 
@@ -32,7 +32,7 @@ export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string 
  * ("US: percent · EU, FR: balance of answers"); null when they do.
  */
 function mixedUnits({ regions, rebasedAt }: IndicatorFigures): string | null {
-  const drawn = regions.filter((r) => r.latest);
+  const drawn = regions.filter(drawsLine);
   const units = [...new Set(drawn.map((r) => r.unit))];
   if (rebasedAt || units.length < 2) return null;
   return units.map((u) => `${drawn.filter((r) => r.unit === u).map((r) => r.region).join(", ")}: ${u}`).join(" · ");
@@ -155,8 +155,10 @@ export function IndicatorChart({
   showBreaks?: boolean;
 }) {
   const { start, end, regions, rebasedAt } = figures;
-  // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
-  const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
+  // Otherwise the scale is in the unit of the first Region that draws a line: one without values in the period draws none.
+  const scaleRegion = regions.find(drawsLine) ?? regions[0];
+  // With no line at all, the value axis would measure nothing, so it says nothing.
+  const empty = !regions.some(drawsLine);
   const mixed = mixedUnits(figures);
   // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29). Without one
   // unit for every line, the ticks are plain numbers.
@@ -358,7 +360,7 @@ export function IndicatorChart({
             axis: {
               line: false,
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
-              ticks: { count: 4, size: 0, format: (v: number) =>
+              ticks: { count: 4, size: 0, format: (v: number) => empty ? "" :
                   // Numbers only: the unit's words sit once above the axis, and would crowd the plot on every tick.
                   formatNumberIn(v, unit, Number.isInteger(v) ? 0 : decimals),
               },
@@ -367,12 +369,13 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [regions, rebasedAt, unit, decimals, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
+  }, [regions, rebasedAt, unit, decimals, empty, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
   // A rebased chart says so there instead of a unit (spec #71, story 29).
-  const axisUnit = rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : (mixed ?? unitWords(unit));
+  const axisUnit = empty ? null : rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : (mixed ?? unitWords(unit));
+  const regionsShown = regions.filter((r) => !hiddenRegions.has(r.region) && drawsLine(r)).map((r) => r.region);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
@@ -395,7 +398,7 @@ export function IndicatorChart({
             ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
             : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
         )}
-        ariaLabel={`${name}, ${regions.filter((r) => !hiddenRegions.has(r.region) && r.points.some((p) => p.value !== null)).map((r) => r.region).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaLabel={`${name}, ${empty ? "no values" : regionsShown.join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
         ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
         onFocusGroupChange={(points) => {
           pointsAtDate.current = points;

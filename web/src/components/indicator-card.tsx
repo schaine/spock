@@ -13,8 +13,9 @@ import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatChange, type Frequency, tileFigure } from "@/lib/format";
+import { formatChange, formatPeriod, type Frequency, tileFigure } from "@/lib/format";
 import {
+  drawsLine,
   type IndicatorFigures,
   loadIndicatorFigures,
   REGIONS,
@@ -249,15 +250,17 @@ export function IndicatorFiguresView({
                 <LatestValue
                   key={region}
                   regionFigures={r}
+                  start={figures.data.start}
                   percentOf={PERCENT_OF[number]}
-                  shown={!hidden.has(region)}
-                  onToggle={() => toggle(region)}
+                  // Without a line in the period shown, there is nothing to hide.
+                  shown={!drawsLine(r) || !hidden.has(region)}
+                  onToggle={drawsLine(r) ? () => toggle(region) : undefined}
                 />
               ) : (
                 <NoDataTag key={region} region={region} />
               );
             })
-          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} percentOf={PERCENT_OF[number]} />)}
+          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} start={figures.data.start} percentOf={PERCENT_OF[number]} />)}
       </ul>
       <IndicatorChart
         name={name}
@@ -271,7 +274,7 @@ export function IndicatorFiguresView({
   );
 }
 
-/** Whether any Region shown has a value: a Region whose Series has none yet has no data either. */
+/** Whether any Region shown has a value: a Region whose Series has none yet has no data either. One older than the period shown counts. */
 const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.latest !== null);
 
 /**
@@ -279,24 +282,29 @@ const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.lat
  * value with its change over a year in a pill, then one line saying what the figure is. Every tile
  * has these three lines, each on one line, so tiles line up from one card to the next. With All
  * regions, pressing it hides or shows the Region's line, so the tiles are also the chart's legend;
- * with one Region, the same tile shows alone and toggles nothing.
+ * with one Region, the same tile shows alone and toggles nothing. A latest value older than the period
+ * shown carries its period, first on the last line so that it is never cut, and has no line to toggle.
  */
 function LatestValue({
   regionFigures,
+  start,
   percentOf,
   shown = true,
   onToggle,
 }: {
   regionFigures: RegionFigures;
+  /** First day of the period shown. */
+  start: Date;
   percentOf: string | undefined;
   shown?: boolean;
-  /** Absent with one Region: its only line has nothing to be compared with, so its tile toggles nothing. */
+  /** Absent when its tile toggles nothing: with one Region, or without a line in the period shown. */
   onToggle?: () => void;
 }) {
-  const { region, latest, yearBefore, unit, decimals } = regionFigures;
+  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
   if (!latest) return null;
   // The change over a year is worked out from the real values, at the tile's one decimal.
   const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
+  const line = latest.period < start ? `${formatPeriod(latest.period, frequency)} · ${description}` : description;
   const Tile = onToggle ? "button" : "div";
   return (
     <li className="flex min-w-0">
@@ -323,7 +331,7 @@ function LatestValue({
             )}
           </span>
         </span>
-        <OneLine text={description} className="-mt-1 text-label-2 text-muted-foreground" />
+        <OneLine text={line} className="-mt-1 text-label-2 text-muted-foreground" />
       </Tile>
     </li>
   );
