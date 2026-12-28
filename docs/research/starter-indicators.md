@@ -383,8 +383,8 @@ everything). It shows whether AI's gains concentrate on a few.
 
 The US and Eurostat use different scales (0 to 1 and 0 to 100) [V] and
 different income definitions; compare their direction only. Spock multiplies
-the US figure by 100, so the three Regions share one scale (ADR 0008, issue
-#132); the income definitions still differ.
+the US figure by 100, so the three Regions share one scale (ADR 0008,
+issue #132); the income definitions still differ.
 
 Industry breakdown: none (Eurostat splits by age only) [V].
 
