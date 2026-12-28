@@ -22,6 +22,8 @@ export const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y"
 export interface LinePoint {
   date: Date;
   value: number | null;
+  /** On a Rebased line, the real figure behind the value, for the tooltip (ADR 0008). */
+  real?: number | null;
 }
 
 /** A major Break of the Series drawn (spec #71, stories 32 and 33): its first period measured the new way. */
@@ -210,7 +212,7 @@ function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date
       const onBase = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
       return {
         ...r,
-        points: r.points.map((p) => ({ date: p.date, value: onBase(p.value) })),
+        points: r.points.map((p) => ({ date: p.date, value: onBase(p.value), real: p.value })),
         latestOnChart: onBase(r.latestOnChart),
       };
     }),

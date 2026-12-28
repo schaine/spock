@@ -264,6 +264,7 @@ export function IndicatorFiguresView({
       <IndicatorChart
         name={name}
         figures={figures.data}
+        percentOf={PERCENT_OF[number]}
         focusRegion={focusRegion}
         onFocusRegion={setFocusRegion}
         hiddenRegions={regionChoice === "All regions" ? hidden : undefined}

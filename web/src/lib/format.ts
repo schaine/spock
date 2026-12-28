@@ -65,6 +65,9 @@ const SHORT_UNIT: Record<string, string> = {
   "index (0 to 1)": "scale, 0 to 1",
 };
 
+/** An index's unit, with its base year: "index (2017 = 100)", "index (2010 = 100), per person". */
+const INDEX_UNIT = /^index \((\d{4}) = 100\)(?:, per person)?$/;
+
 /** A Region tile's figure and the one line under it that says what the figure is. */
 export interface TileFigure {
   figure: string;
@@ -85,7 +88,7 @@ export function tileFigure(value: number, unit: string, decimals: number, percen
     const of = unit === "percent" ? undefined : `% of ${unit.slice("percent of ".length).replace(/^the /, "").replace(/ at factor cost$/, "")}`;
     return { figure: `${formatNumber(value, Math.min(decimals, 1))}%`, description: of ?? percentOf ?? "%" };
   }
-  const index = unit.match(/^index \((\d{4}) = 100\)(?:, per person)?$/);
+  const index = unit.match(INDEX_UNIT);
   if (index) {
     const distance = Math.round(value - 100);
     const words = distance === 0 ? `Same as ${index[1]}` : `${Math.abs(distance)}% ${distance > 0 ? "above" : "below"} ${index[1]}`;
@@ -107,6 +110,18 @@ export function tileFigure(value: number, unit: string, decimals: number, percen
     figure: formatNumber(shown, step !== from ? 1 : /\(0 to 1\)$/.test(unit) ? decimals : Math.min(decimals, 1)),
     description: step === 0 ? words : `${SCALES[step]} ${words}`,
   };
+}
+
+/**
+ * A real figure in a Rebased chart's tooltip, in one phrase, with the figure and words of a Region tile:
+ * "159.2 million people", "62.1% of GDP", "122.3 (22% above 2017)".
+ */
+export function tileFigureInOneLine(value: number, unit: string, decimals: number, percentOf?: string): string {
+  const { figure, description } = tileFigure(value, unit, decimals, percentOf);
+  // The figure already ends with the "%" that starts the tile's description.
+  if (description.startsWith("%")) return `${figure}${description.slice(1)}`;
+  // The words are a second figure, so they would run into the first.
+  return INDEX_UNIT.test(unit) ? `${figure} (${description})` : `${figure} ${description}`;
 }
 
 /** The words of a unit written after a number, or nothing when "%" says it. */
