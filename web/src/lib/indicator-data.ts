@@ -269,10 +269,13 @@ async function loadMajorBreaks(seriesId: number, from: Date, to: Date): Promise<
   return rows.data.map((b) => ({ period: toDate(b.period), explanation: b.explanation }));
 }
 
-/** A Series' values from a year before its last one, for a Series that stopped before the period shown. */
+/**
+ * A Series' last year of values, for a Series that stopped before the period shown. A month more, so a daily or
+ * weekly Series has a value on or before the day a year earlier.
+ */
 async function loadLastYear(seriesId: number): Promise<{ date: Date; value: number }[]> {
   const last = await outermostPeriod(seriesId, "last");
-  return last ? loadValues(seriesId, addMonths(last, -12)) : [];
+  return last ? loadValues(seriesId, addMonths(last, -13)) : [];
 }
 
 async function regionFigures(region: Region, s: SeriesRow, start: Date, end: Date): Promise<RegionFigures> {

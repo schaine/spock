@@ -104,6 +104,7 @@ const PRODUCTIVITY_LATEST_US = 127.82;
  *   to Nov 2026 (issue #132). France's confidence was −25.2 a year before.
  * - Labour share of income: quarterly to Q3 2026 in the United States; yearly in France and the EU, where it stopped
  *   in 2019 and 2021, both before a 5-year period starts (issue #147). France's was 62.9 a year before.
+ * - Financial stress in the EU, daily, stopped on 28 Jun 2019, with no value exactly a year before (issue #147).
  */
 /** A path from January 2014 that grows by `step` each period. */
 function risingValues(last: string, monthsApart: number, first: number, step: number): Map<string, number> {
@@ -265,6 +266,7 @@ const OTHER_SERIES: { code: string; options: Record<string, string | number>; va
     },
     values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, 38), 41.843),
   },
+  { code: "CISS", options: { key: "D.U2.Z0Z.4F.EC.SS_CIN.IDX" }, values: new Map([["2018-06-27", 0.1], ["2018-06-29", 0.3], ["2019-06-28", 0.2]]) },
   { code: "PRS85006173", options: {}, values: flatValues("2005-01-01", "2026-07-01", 3, 98.2) },
   {
     code: "ALCD2",

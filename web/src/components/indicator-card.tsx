@@ -250,7 +250,6 @@ export function IndicatorFiguresView({
                 <LatestValue
                   key={region}
                   regionFigures={r}
-                  start={figures.data.start}
                   percentOf={PERCENT_OF[number]}
                   // Without a line in the period shown, there is nothing to hide.
                   shown={!drawsLine(r) || !hidden.has(region)}
@@ -260,7 +259,7 @@ export function IndicatorFiguresView({
                 <NoDataTag key={region} region={region} />
               );
             })
-          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} start={figures.data.start} percentOf={PERCENT_OF[number]} />)}
+          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} percentOf={PERCENT_OF[number]} />)}
       </ul>
       <IndicatorChart
         name={name}
@@ -287,14 +286,11 @@ const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.lat
  */
 function LatestValue({
   regionFigures,
-  start,
   percentOf,
   shown = true,
   onToggle,
 }: {
   regionFigures: RegionFigures;
-  /** First day of the period shown. */
-  start: Date;
   percentOf: string | undefined;
   shown?: boolean;
   /** Absent when its tile toggles nothing: with one Region, or without a line in the period shown. */
@@ -304,7 +300,7 @@ function LatestValue({
   if (!latest) return null;
   // The change over a year is worked out from the real values, at the tile's one decimal.
   const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
-  const line = latest.period < start ? `${formatPeriod(latest.period, frequency)} · ${description}` : description;
+  const caption = drawsLine(regionFigures) ? description : `${formatPeriod(latest.period, frequency)} · ${description}`;
   const Tile = onToggle ? "button" : "div";
   return (
     <li className="flex min-w-0">
@@ -331,7 +327,7 @@ function LatestValue({
             )}
           </span>
         </span>
-        <OneLine text={line} className="-mt-1 text-label-2 text-muted-foreground" />
+        <OneLine text={caption} className="-mt-1 text-label-2 text-muted-foreground" />
       </Tile>
     </li>
   );

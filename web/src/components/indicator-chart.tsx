@@ -414,7 +414,7 @@ export function IndicatorChart({
         }}
       />
       {showBreaks && timeAxis && <BreakTicks
-          regions={regions.filter((r) => !hiddenRegions.has(r.region))}
+          regions={regions.filter((r) => !hiddenRegions.has(r.region) && drawsLine(r))}
           axis={timeAxis}
           focusRegion={focusRegion}
         />}

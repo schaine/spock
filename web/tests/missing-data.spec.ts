@@ -58,6 +58,14 @@ test("with 5Y, a Region whose last value is older shows that value and its perio
   await expect(labourShare.getByRole("listitem").getByRole("button")).toHaveCount(1);
 });
 
+test("with 5Y, a daily Series that stopped keeps its change over a year", async ({ page }) => {
+  await openData(page, "/data?tab=finance-and-failures&period=5Y");
+  const eu = card(page, "Financial stress index").getByRole("listitem").filter({ hasText: "European Union" });
+  await expect(eu).toContainText("28 Jun 2019");
+  // Against 27 Jun 2018, the last value a year or more before.
+  await expect(eu).toContainText("+100.0%");
+});
+
 test("with 10Y, the same Regions have lines, and their tiles no period", async ({ page }) => {
   await openData(page, "/data?tab=wages-and-productivity");
   const labourShare = card(page, "Labour share of income");
