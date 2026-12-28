@@ -7,7 +7,7 @@
 // history to judge. Read as any Visitor (ADR 0002).
 import { slugOf } from "@/lib/breakdowns";
 import { type Frequency, formatNumber, formatPeriod, formatValue } from "@/lib/format";
-import { loadValues, type Period, periodStart, type Region, YEARS_IN } from "@/lib/indicator-data";
+import { loadValues, type Period, periodStart, type Region, yearSpansBreak, YEARS_IN } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 
 /** The checks' rules (ADR 0007): a release is judged once there are 5 years and 20 past values before it. */
@@ -200,12 +200,11 @@ function judgedReleases(
   const first = values[0].date;
   const releases: PatternRelease[] = [];
   for (const { date, value } of values) {
-    const yearBefore = addMonths(date, -12);
-    const earlier = byTime.get(yearBefore.getTime());
+    const earlier = byTime.get(addMonths(date, -12).getTime());
     let figure: number | null = null;
     if (judged === "level") {
       figure = value;
-    } else if (earlier !== undefined && !majorBreaks.some((b) => yearBefore < b && b <= date)) {
+    } else if (earlier !== undefined && !yearSpansBreak(date, majorBreaks)) {
       // A change over a year that spans a major Break is never judged, nor counted in the history (ADR 0007).
       if (judged === "points") figure = clean(value - earlier);
       else if (earlier > 0) figure = clean((value / earlier - 1) * 100);

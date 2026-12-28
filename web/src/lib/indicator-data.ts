@@ -114,6 +114,15 @@ function addMonths(date: Date, months: number): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, date.getUTCDate()));
 }
 
+/**
+ * Whether one of these Breaks falls in the year up to a date: its figure and the one a year before are then
+ * measured in different ways, so their change is never judged nor drawn (ADR 0007).
+ */
+export function yearSpansBreak(date: Date, breaks: Date[]): boolean {
+  const yearBefore = addMonths(date, -12);
+  return breaks.some((b) => yearBefore < b && b <= date);
+}
+
 const MONTHS_BETWEEN: Partial<Record<Frequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
 
 /** Puts a null point where a period is missing, so the line is not joined across it. */
@@ -326,8 +335,7 @@ async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, star
   const own = inPeriod.length > 0 ? recent : await loadLastYear(s.id);
   const latest = own.at(-1);
   const aYearBefore = valuesAYearBefore(own, s.frequency);
-  // Two figures measured in different ways: the checks never judge such a change either (ADR 0007).
-  const spansBreak = (date: Date) => breaks.some((b) => addMonths(date, -12) < b.period && b.period <= date);
+  const breakDates = breaks.map((b) => b.period);
   return {
     name,
     style,
@@ -336,7 +344,7 @@ async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, star
     decimals: s.decimals,
     frequency: s.frequency,
     notUpdatedSince: s.series_checks?.not_updated_since ? new Date(s.series_checks.not_updated_since) : null,
-    points: withGaps(inPeriod, s.frequency).map((p) => ({ ...p, yearBefore: spansBreak(p.date) ? null : aYearBefore(p.date) })),
+    points: withGaps(inPeriod, s.frequency).map((p) => ({ ...p, yearBefore: yearSpansBreak(p.date, breakDates) ? null : aYearBefore(p.date) })),
     latest: latest ? { period: latest.date, value: latest.value } : null,
     latestOnChart: inPeriod.at(-1)?.value ?? null,
     yearBefore: latest ? aYearBefore(latest.date) : null,

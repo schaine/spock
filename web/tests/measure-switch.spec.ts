@@ -154,6 +154,25 @@ test("Index 100 is not offered for a survey balance or for companies, which are 
   await expect(values(page, "Q3 2026")).toContainText("Total+200.0% · 150.0 billion dollars");
 });
 
+test("Index 100 is not offered while a figure is below zero, and a Region without a year of history keeps its tile on 12-month change", async ({ page }) => {
+  await openData(page, "/data?tab=finance-and-failures");
+  const standards = card(page, "Bank lending standards");
+  // The EU's was -2% in Q1 2026: divided by it, a rise would read as a fall.
+  await expect(measures(standards)).toHaveText(["Level", "12-month change"]);
+  await measure(standards, "12-month change").click();
+  await expect(standards.getByText("12-month change, points", { exact: true })).toBeVisible();
+  // Its latest value is in the period shown, so its tile names no period and still toggles.
+  const eu = standards.getByRole("button", { name: /European Union/ });
+  await expect(eu).toContainText("4.0%");
+  await expect(eu).not.toContainText("Q3 2026");
+});
+
+test("12-month change is not offered when no figure has one a year before", async ({ page }) => {
+  await openData(page, "/data?tab=ai-investment");
+  const construction = card(page, "Data-centre construction spending");
+  await expect(measures(construction)).toHaveText(["Level", "Index 100"]);
+});
+
 test("the i panel explains the Measure shown", async ({ page }) => {
   await openData(page);
   const unemployment = card(page, "Unemployment rate");

@@ -268,20 +268,20 @@ export function IndicatorFiguresView({
       </>
     );
   }
-  const shownFigures = measured.figures;
+  // Tiles show and judge the real figures, whatever the Measure: one with no change a year back is still in the period shown.
   /** What a tile needs to hide and show its line; nothing without a line in the period shown, since there is nothing to hide. */
   const toggling = (line: LineFigures) =>
     drawsLine(line) ? { shown: !hidden.has(line.name), onToggle: () => toggle(line.name) } : {};
-  const total = shownFigures.lines.find((line) => line.isTotal);
+  const total = figures.data.lines.find((line) => line.isTotal);
   return (
     <>
-      <MeasureSwitch offered={measured.offered} measure={shownFigures.measure} onChoose={measured.choose} />
+      <MeasureSwitch offered={measured.offered} measure={measured.figures.measure} onChoose={measured.choose} />
       {banner}
       {total ? (
         <TotalAndCompanies
           total={total}
-          partialTotal={shownFigures.partialTotal}
-          companies={shownFigures.lines.filter((line) => line !== total)}
+          partialTotal={figures.data.partialTotal}
+          companies={figures.data.lines.filter((line) => line !== total)}
           toggling={toggling}
         />
       ) : (
@@ -290,26 +290,26 @@ export function IndicatorFiguresView({
         <ul
           className={cn(
             "grid gap-4 max-md:grid-cols-1 max-md:gap-2",
-            scope === "Worldwide" && shownFigures.lines.length === 2 ? "grid-cols-2" : "grid-cols-3",
+            scope === "Worldwide" && figures.data.lines.length === 2 ? "grid-cols-2" : "grid-cols-3",
           )}
         >
           {scope === "All regions"
             ? REGIONS.map((region) => {
-                const r = shownFigures.lines.find((line) => line.name === region);
+                const r = figures.data.lines.find((line) => line.name === region);
                 return r?.latest ? (
                   <LatestValue key={region} line={r} percentOf={PERCENT_OF[number]} {...toggling(r)} />
                 ) : (
                   <NoDataTag key={region} region={region} />
                 );
               })
-            : shownFigures.lines.map((line) => (
+            : figures.data.lines.map((line) => (
                 <LatestValue key={line.name} line={line} percentOf={PERCENT_OF[number]} {...(scope === "Worldwide" && toggling(line))} />
               ))}
         </ul>
       )}
       <IndicatorChart
         name={name}
-        figures={shownFigures}
+        figures={measured.figures}
         percentOf={PERCENT_OF[number]}
         focusLine={focusLine}
         onFocusLine={setFocusLine}

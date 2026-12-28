@@ -105,6 +105,8 @@ const PRODUCTIVITY_LATEST_US = 127.82;
  *   to Nov 2026 (issue #132). France's confidence was −25.2 a year before.
  * - Labour share of income: quarterly to Q3 2026 in the United States; yearly in France and the EU, where it stopped
  *   in 2019 and 2021, both before a 5-year period starts (issue #147). France's was 62.9 a year before.
+ * - Data-centre construction in the United States, monthly from Jun to Oct 2026, and lending standards in the EU,
+ *   quarterly from Q1 to Q3 2026 and below zero at first: both too short for a change over a year (issue #134).
  * - Financial stress in the EU, daily, stopped on 28 Jun 2019, with no value exactly a year before (issue #147).
  */
 /** A path from January 2014 that grows by `step` each period. */
@@ -293,6 +295,20 @@ const OTHER_SERIES: { code: string; options: Record<string, string | number>; va
     values: endingOn(flatValues("2014-01-01", "2026-11-01", 1, 38), 41.843),
   },
   { code: "CISS", options: { key: "D.U2.Z0Z.4F.EC.SS_CIN.IDX" }, values: new Map([["2018-06-27", 0.1], ["2018-06-29", 0.3], ["2019-06-28", 0.2]]) },
+  {
+    code: "privsatime.xlsx",
+    options: {
+      unit: "Millions of dollars",
+      title: "Value of Private Construction Put in Place - Seasonally Adjusted Annual Rate",
+      column: "Data center",
+    },
+    values: flatValues("2026-06-01", "2026-10-01", 1, 41_000),
+  },
+  {
+    code: "BLS",
+    options: { key: "Q.U2.ALL.O.E.Z.B3.ST.S.WFNET" },
+    values: new Map([["2026-01-01", -2], ["2026-04-01", 3], ["2026-07-01", 4]]),
+  },
   { code: "PRS85006173", options: {}, values: flatValues("2005-01-01", "2026-07-01", 3, 98.2) },
   {
     code: "ALCD2",

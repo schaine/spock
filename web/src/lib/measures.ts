@@ -51,11 +51,21 @@ function canBeRebased({ lines }: IndicatorFigures, scope: Scope): boolean {
   );
 }
 
+/** Whether any point has a value a year before: without one, a 12-month change would be an empty chart. */
+const hasChanges = ({ lines }: IndicatorFigures) =>
+  lines.some((l) => l.points.some((p) => p.value !== null && p.yearBefore != null));
+
 /** The Measures a chart offers, in the switch's order, and the one it opens on; none when it draws no line. */
 export function measuresFor(figures: IndicatorFigures, scope: Scope): { offered: Measure[]; opensOn: Measure } {
   if (!figures.lines.some(drawsLine)) return { offered: [], opensOn: "Level" };
-  if (comparesDifferentScales(figures, scope)) return { offered: ["12-month change", "Index 100"], opensOn: "Index 100" };
-  return { offered: MEASURES.filter((m) => m !== "Index 100" || canBeRebased(figures, scope)), opensOn: "Level" };
+  const differentScales = comparesDifferentScales(figures, scope);
+  const offers: Record<Measure, boolean> = {
+    Level: !differentScales,
+    "12-month change": hasChanges(figures),
+    // Regions not on the Same scale have no other way to be compared.
+    "Index 100": differentScales || canBeRebased(figures, scope),
+  };
+  return { offered: MEASURES.filter((m) => offers[m]), opensOn: differentScales ? "Index 100" : "Level" };
 }
 
 /** The figures as the chart draws them in this Measure. */
