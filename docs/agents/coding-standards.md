@@ -54,7 +54,9 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
 - Test names describe behaviour in plain words: "the 05:30 retry does nothing
   after a successful night".
 - Run the tests with `scripts/test.sh` after `supabase start`. CI runs them on
-  every pull request (the `test` check).
+  every pull request, shared between machines (`scripts/test-group.sh`); the
+  `test` check passes only if every machine did. A test file must therefore
+  pass on its own, on a fresh test database.
 
 ## Web app
 
