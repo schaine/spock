@@ -5,6 +5,7 @@
 // separator a slash in muted-foreground. The ellipsis part is left out: no trail is long.
 import { Slot } from "radix-ui";
 import type * as React from "react";
+import { TEXT_LINK } from "@/components/text-link";
 import { cn } from "@/lib/utils";
 
 function Breadcrumb(props: React.ComponentProps<"nav">) {
@@ -31,7 +32,8 @@ function BreadcrumbLink({ asChild, className, ...props }: React.ComponentProps<"
     <Comp
       data-slot="breadcrumb-link"
       className={cn(
-        "relative hit-area rounded-sm text-tertiary-ink underline-offset-4 hover:underline active:text-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        TEXT_LINK,
+        "relative hit-area rounded-sm",
         className,
       )}
       {...props}

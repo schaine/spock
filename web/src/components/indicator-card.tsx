@@ -348,7 +348,7 @@ function TotalAndCompanies({
       <li className="mb-1 flex w-full min-w-0">
         <Tile
           {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
-          className={cn(TILE, "flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
+          className={cn(TILE, "flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5", onToggle && [TILE_BUTTON, pressed(shown)], shown ? TILE_ON : TILE_OFF)}
         >
           <span className="flex items-center gap-2 whitespace-nowrap">
             <LineSample style={total.style} />
@@ -383,9 +383,11 @@ function TotalAndCompanies({
 }
 
 const TILE = "flex w-full min-w-0 rounded-md border bg-white px-4 text-left transition-opacity duration-150 motion-reduce:transition-none";
-const TILE_BUTTON = "cursor-pointer hover:bg-background active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const TILE_BUTTON = "cursor-pointer hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const TILE_ON = "border-muted";
 const TILE_OFF = "border-dashed border-border opacity-55";
+/** Pressing fades a tile, a hidden one from its own 55%. */
+const pressed = (shown: boolean) => (shown ? "active:opacity-70" : "active:opacity-40");
 
 /** A latest value, with its change over a year in a pill where it is known. */
 function FigureAndChange({ line, figure, value }: { line: LineFigures; figure: string; value: number }) {
@@ -433,7 +435,7 @@ function LatestValue({
     <li className="flex min-w-0">
       <Tile
         {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
-        className={cn(TILE, "flex-col items-start gap-2.5 py-3.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
+        className={cn(TILE, "flex-col items-start gap-2.5 py-3.5", onToggle && [TILE_BUTTON, pressed(shown)], shown ? TILE_ON : TILE_OFF)}
       >
         {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
         <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">

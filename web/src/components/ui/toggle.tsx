@@ -18,7 +18,7 @@ function Toggle({ className, children, ...props }: React.ComponentProps<typeof T
           "group-data-[state=on]:bg-chip group-data-[state=on]:text-foreground",
           "group-data-[state=off]:text-muted-foreground group-data-[state=off]:shadow-[inset_0_0_0_1px_var(--color-hairline)]",
           "group-enabled:group-hover:group-data-[state=on]:bg-hairline group-enabled:group-hover:group-data-[state=off]:text-foreground",
-          "group-enabled:group-active:opacity-70 group-disabled:text-muted-foreground",
+          "group-enabled:group-active:opacity-70 group-disabled:group-data-[state=on]:text-muted-foreground",
           "group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring",
         )}
       >

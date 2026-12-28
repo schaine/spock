@@ -35,7 +35,7 @@ function NavigationMenuLink({ className, ...props }: React.ComponentProps<typeof
       className={cn(
         "relative hit-area inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-label-1 text-muted-foreground outline-none",
         "hover:bg-muted hover:text-foreground active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        "data-[active]:bg-muted data-[active]:text-foreground",
+        "data-[active]:bg-muted data-[active]:text-foreground data-[active]:active:bg-chip",
         className,
       )}
       {...props}
