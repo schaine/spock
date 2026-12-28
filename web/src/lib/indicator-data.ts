@@ -1,7 +1,7 @@
 // What one Indicator card needs, read as any Visitor (ADR 0002): the Series
 // it draws, one per Region or one per company (chosen in core-families.ts), their
 // values over the period shown, and when Spock last checked them.
-import { BALANCE, FREQUENCIES, formatPeriod, type Frequency } from "@/lib/format";
+import { FREQUENCIES, formatPeriod, type Frequency } from "@/lib/format";
 import type { LineStyle } from "@/lib/line-styles";
 import { visitorDatabase } from "@/lib/supabase";
 
@@ -29,7 +29,9 @@ export const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y"
 export interface LinePoint {
   date: Date;
   value: number | null;
-  /** On a Rebased line, the real figure behind the value, for the tooltip (ADR 0008). */
+  /** The value a year before, for the 12-month change; null where the Publisher gave none, or where a major Break falls in between. */
+  yearBefore?: number | null;
+  /** On a Rebased line or a 12-month change, the real figure behind the value, for the tooltip (ADR 0008). */
   real?: number | null;
 }
 
@@ -57,11 +59,11 @@ export interface LineFigures {
    * of spec #15, worked out by the collection); null while it is up to date (spec #71, story 38).
    */
   notUpdatedSince: Date | null;
-  /** The line the chart draws: real values, or rebased to 100 when the chart is (`rebasedAt`). */
+  /** The line the chart draws: real values, until `inMeasure` (measures.ts) turns them into another Measure. */
   points: LinePoint[];
   /** The latest value, always real, even when older than the period shown (spec #71, story 23); null when there is none at all. */
   latest: { period: Date; value: number } | null;
-  /** The latest point as the chart draws it: real, or rebased; null when the chart draws no line. */
+  /** The latest point as the chart draws it: real, or in the chart's Measure; null when it has none. */
   latestOnChart: number | null;
   /** The value one year before the latest one, if the Publisher gave it. */
   yearBefore: number | null;
@@ -88,8 +90,6 @@ export interface IndicatorFigures {
    * not reported it (spec #71, story 55); null otherwise.
    */
   partialTotal: string | null;
-  /** The date every Region is rebased to 100 at, or null when the chart shows real values. */
-  rebasedAt: Date | null;
 }
 
 interface SeriesRow {
@@ -130,13 +130,27 @@ export function withGaps(values: { date: Date; value: number }[], frequency: Fre
   return points;
 }
 
-/** The value one year before the latest: the same period a year earlier, or the last one before it for daily and weekly figures. */
-function valueAYearBefore(values: { date: Date; value: number }[], frequency: Frequency): number | null {
-  const latest = values.at(-1);
-  if (!latest) return null;
-  const target = addMonths(latest.date, -12).getTime();
-  if (MONTHS_BETWEEN[frequency]) return values.find((v) => v.date.getTime() === target)?.value ?? null;
-  return values.filter((v) => v.date.getTime() <= target).at(-1)?.value ?? null;
+/**
+ * The value one year before each date: the same period a year earlier, or, for daily and weekly figures, the last
+ * one in the month up to that day. An older one is left out: the change would cover more than a year.
+ */
+function valuesAYearBefore(values: { date: Date; value: number }[], frequency: Frequency): (date: Date) => number | null {
+  if (MONTHS_BETWEEN[frequency]) {
+    const byTime = new Map(values.map((v) => [v.date.getTime(), v.value]));
+    return (date) => byTime.get(addMonths(date, -12).getTime()) ?? null;
+  }
+  return (date) => {
+    const target = addMonths(date, -12);
+    // The values are in date order: a binary search, since MAX can hold thousands of days.
+    let [low, high] = [0, values.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (values[middle].date <= target) low = middle + 1;
+      else high = middle;
+    }
+    const before = values[low - 1];
+    return before && before.date >= addMonths(target, -1) ? before.value : null;
+  };
 }
 
 /** The first or last period a Series has a value for, or null when it has none. */
@@ -188,60 +202,6 @@ export async function loadValues(seriesId: number, from: Date): Promise<{ date: 
   }
 }
 
-/**
- * Whether Regions in these units are shown as they are: on the Same scale, so one unit for every Region,
- * and that unit a percentage or an index on a fixed range such as "index (0 to 1)" (spec #71, stories 27
- * and 28); or with a survey balance among them, even next to a percentage, since a balance cannot be
- * Rebased (ADR 0008). Decided from the Series' units, never from their values.
- */
-function shownAsTheyAre(units: string[]): boolean {
-  if (units.includes(BALANCE)) return true;
-  const unit = units[0];
-  if (unit === undefined || units.some((u) => u !== unit)) return false;
-  return unit === "percent" || unit.startsWith("percent ") || /\(0 to \d+\)$/.test(unit);
-}
-
-/**
- * The chart's first common date: the first date every Region with values has one for. Where
- * frequencies never meet, the latest of the Regions' first dates.
- */
-function firstCommonDate(regions: LineFigures[]): Date | null {
-  const datesWithValues = regions
-    .map((r) => r.points.filter((p) => p.value !== null).map((p) => p.date.getTime()))
-    .filter((dates) => dates.length > 0);
-  if (datesWithValues.length === 0) return null;
-  const latestFirst = Math.max(...datesWithValues.map((dates) => dates[0]));
-  const dateSets = datesWithValues.map((dates) => new Set(dates));
-  const shared = datesWithValues
-    .flat()
-    .filter((d) => d >= latestFirst)
-    .sort((a, b) => a - b)
-    .find((d) => dateSets.every((dates) => dates.has(d)));
-  return new Date(shared ?? latestFirst);
-}
-
-/**
- * Rebases each Region to 100 at the chart's first common date: each Region is divided by its own
- * value there, times 100 (spec #71, story 28).
- */
-function rebased(regions: LineFigures[]): { lines: LineFigures[]; at: Date } | null {
-  const at = firstCommonDate(regions);
-  if (!at) return null;
-  return {
-    at,
-    lines: regions.map((r) => {
-      const base = r.points.find((p) => p.value !== null && p.date >= at)?.value;
-      // A Region with no value from that date on, or a zero, cannot be rebased: its line is left empty.
-      const onBase = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
-      return {
-        ...r,
-        points: r.points.map((p) => ({ date: p.date, value: onBase(p.value), real: p.value })),
-        latestOnChart: onBase(r.latestOnChart),
-      };
-    }),
-  };
-}
-
 /** The hyperscaler total's code, as its migration names it: computed by Spock, once all seven companies have reported. */
 const TOTAL_CODE = "hyperscaler_total";
 
@@ -285,7 +245,7 @@ function inBillions(line: LineFigures): LineFigures {
     ...line,
     unit: "billion dollars",
     decimals: 1,
-    points: line.points.map((p) => ({ ...p, value: scaled(p.value) })),
+    points: line.points.map((p) => ({ ...p, value: scaled(p.value), yearBefore: scaled(p.yearBefore ?? null) })),
     latest: line.latest && { ...line.latest, value: line.latest.value / 1000 },
     latestOnChart: scaled(line.latestOnChart),
     yearBefore: scaled(line.yearBefore),
@@ -305,7 +265,7 @@ async function loadPartialTotal(): Promise<string | null> {
   return latest && latest.total === null ? `${formatPeriod(toDate(latest.period), "quarterly")}: ${latest.status}` : null;
 }
 
-/** What one card draws for the Region, or the companies, and the period chosen. */
+/** What one card draws for the Region, or the companies, and the period chosen, as real values: `inMeasure` turns them into the chart's Measure. */
 export async function loadIndicatorFigures(
   seriesIds: number[],
   scope: Scope,
@@ -325,21 +285,15 @@ export async function loadIndicatorFigures(
     Promise.all(shown.map((line) => lineFigures(line, start, today))),
     shown.some((line) => line.isTotal) ? loadPartialTotal() : null,
   ]);
-  const real = scope === "Worldwide" ? asPublished.map(inBillions) : asPublished;
-  // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
-  // The scale is decided from every Region's unit, including one with no value in the period shown.
-  const linesDrawn = real.filter(drawsLine).length;
-  const rebasing =
-    scope === "All regions" && linesDrawn > 1 && !shownAsTheyAre(real.map((r) => r.unit)) ? rebased(real) : null;
-  const lines = rebasing?.lines ?? real;
+  const lines = scope === "Worldwide" ? asPublished.map(inBillions) : asPublished;
   // Frequencies in order, from the most frequent: "Quarterly · Yearly".
   const frequencies = [...new Set(lines.map((l) => l.frequency))].sort(
     (a, b) => FREQUENCIES.indexOf(a) - FREQUENCIES.indexOf(b),
   );
-  return { frequencies, start, end: today, lines, partialTotal, rebasedAt: rebasing?.at ?? null };
+  return { frequencies, start, end: today, lines, partialTotal };
 }
 
-/** Only major Breaks, and only those inside the chart, so a tick never sits off its axis. */
+/** Only major Breaks: minor ones are ignored on charts. */
 async function loadMajorBreaks(seriesId: number, from: Date, to: Date): Promise<Break[]> {
   const rows = await visitorDatabase()
     .from("breaks")
@@ -364,12 +318,16 @@ async function loadLastYear(seriesId: number): Promise<{ date: Date; value: numb
 }
 
 async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, start: Date, end: Date): Promise<LineFigures> {
-  // The value a year before the first one shown, so the change is known even for a short history.
-  const [recent, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start, end)]);
+  // The year before the first value shown, so its change is known; a month more for a daily or weekly Series.
+  const from = addMonths(start, -13);
+  const [recent, breaks] = await Promise.all([loadValues(s.id, from), loadMajorBreaks(s.id, from, end)]);
   const inPeriod = recent.filter((v) => v.date >= start);
   // The last value may be less than a year before the period, and the one a year before it not loaded yet.
   const own = inPeriod.length > 0 ? recent : await loadLastYear(s.id);
   const latest = own.at(-1);
+  const aYearBefore = valuesAYearBefore(own, s.frequency);
+  // Two figures measured in different ways: the checks never judge such a change either (ADR 0007).
+  const spansBreak = (date: Date) => breaks.some((b) => addMonths(date, -12) < b.period && b.period <= date);
   return {
     name,
     style,
@@ -378,10 +336,10 @@ async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, star
     decimals: s.decimals,
     frequency: s.frequency,
     notUpdatedSince: s.series_checks?.not_updated_since ? new Date(s.series_checks.not_updated_since) : null,
-    points: withGaps(inPeriod, s.frequency),
+    points: withGaps(inPeriod, s.frequency).map((p) => ({ ...p, yearBefore: spansBreak(p.date) ? null : aYearBefore(p.date) })),
     latest: latest ? { period: latest.date, value: latest.value } : null,
     latestOnChart: inPeriod.at(-1)?.value ?? null,
-    yearBefore: valueAYearBefore(own, s.frequency),
-    breaks,
+    yearBefore: latest ? aYearBefore(latest.date) : null,
+    breaks: breaks.filter((b) => b.period >= start),
   };
 }

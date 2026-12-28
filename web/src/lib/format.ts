@@ -28,7 +28,7 @@ export function formatPeriod(period: Date, frequency: Frequency): string {
 export const BALANCE = "balance of answers";
 
 /** Rates, percentages and survey balances change in points; counts, money and indexes in per cent. */
-function changesInPoints(unit: string): boolean {
+export function changesInPoints(unit: string): boolean {
   return unit === "percent" || unit.startsWith("percent ") || unit === BALANCE;
 }
 
@@ -129,6 +129,19 @@ export function unitWords(unit: string): string | null {
   return unit === "percent" ? null : unit;
 }
 
+/** The change from a year before: in points, or in per cent; null in per cent of zero, which means nothing. */
+export function changeOverAYear(value: number, yearBefore: number, inPoints: boolean): number | null {
+  if (inPoints) return value - yearBefore;
+  return yearBefore === 0 ? null : ((value - yearBefore) / Math.abs(yearBefore)) * 100;
+}
+
+/** A change as it reads: "+0.3 pts", "−1.2%"; one that rounds to zero has no sign. */
+export function formatSigned(change: number, inPoints: boolean, decimals: number): string {
+  const shown = formatNumber(Math.abs(change), inPoints ? decimals : 1);
+  const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
+  return `${sign}${shown}${inPoints ? " pts" : "%"}`;
+}
+
 /** The change over a year: "+0.3 pts (1Y)" for rates and survey balances, "+1.2% (1Y)" otherwise; a Region tile leaves out "(1Y)" (design D). */
 export function formatChange(
   latest: number,
@@ -136,14 +149,10 @@ export function formatChange(
   unit: string,
   decimals: number,
   { withPeriod = true }: { withPeriod?: boolean } = {},
-): string {
-  const [change, suffix] = changesInPoints(unit)
-    ? [latest - yearBefore, " pts"]
-    : [((latest - yearBefore) / Math.abs(yearBefore)) * 100, "%"];
-  const shown = formatNumber(Math.abs(change), changesInPoints(unit) ? decimals : 1);
-  // A change that rounds to zero has no sign.
-  const sign = Number(shown.replaceAll(",", "")) === 0 ? "" : change > 0 ? "+" : "−";
-  return `${sign}${shown}${suffix}${withPeriod ? " (1Y)" : ""}`;
+): string | null {
+  const inPoints = changesInPoints(unit);
+  const change = changeOverAYear(latest, yearBefore, inPoints);
+  return change === null ? null : `${formatSigned(change, inPoints, decimals)}${withPeriod ? " (1Y)" : ""}`;
 }
 
 /** A moment as the day it was in Paris, where Spock's nightly checks run: "22 Nov 2026". */

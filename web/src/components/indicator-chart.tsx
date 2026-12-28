@@ -10,11 +10,12 @@ import { tooltip } from "@tanstack/charts/tooltip";
 import type * as React from "react";
 import { BreakTicks, type TimeAxis } from "@/components/break-ticks";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatNumberIn, formatPeriod, formatValue, tileFigureInOneLine, unitWords } from "@/lib/format";
+import { formatNumberIn, formatPeriod, formatSigned, formatValue, tileFigureInOneLine, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
-import { drawsLine, type IndicatorFigures, type LineFigures } from "@/lib/indicator-data";
+import { drawsLine, type LineFigures } from "@/lib/indicator-data";
 import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
+import type { MeasuredFigures } from "@/lib/measures";
 
 export const CHART_HEIGHT = 240;
 
@@ -23,7 +24,7 @@ const HIDDEN_STRENGTH = 0.08;
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 /** The date a Rebased chart sets every Region to 100, as its axis and its "i" panel write it; null when not Rebased. */
-export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string | null {
+export function rebasedOn({ rebasedAt, frequencies }: MeasuredFigures): string | null {
   // It reads like the most frequent line's periods, as the tooltip's date does.
   return rebasedAt ? formatPeriod(rebasedAt, frequencies[0] ?? "monthly") : null;
 }
@@ -32,10 +33,10 @@ export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string 
  * The Regions' units, each named with its Regions, when the lines drawn as they are do not share one
  * ("US: percent · EU, FR: balance of answers"); null when they do.
  */
-function mixedUnits({ lines, rebasedAt }: IndicatorFigures): string | null {
+function mixedUnits({ lines, measure }: MeasuredFigures): string | null {
   const drawn = lines.filter(drawsLine);
   const units = [...new Set(drawn.map((r) => r.unit))];
-  if (rebasedAt || units.length < 2) return null;
+  if (measure !== "Level" || units.length < 2) return null;
   return units.map((u) => `${drawn.filter((r) => r.unit === u).map((r) => r.name).join(", ")}: ${u}`).join(" · ");
 }
 
@@ -54,16 +55,16 @@ export const TOOLTIP_STYLE = {
 } as React.CSSProperties;
 
 /**
- * The library stops a tooltip at 80% of the chart's width; on a phone, an index and its real figure need more,
+ * The library stops a tooltip at 80% of the chart's width; on a phone, an index or a change and its real figure need more,
  * or the Region's name breaks to one letter a line.
  */
-const REBASED_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
+const WIDE_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
 
 interface Row {
   line: string;
   date: Date;
   value: number | null;
-  /** The real figure, on a Rebased line. */
+  /** The real figure, on a Rebased line or a 12-month change. */
   real?: number | null;
 }
 
@@ -97,9 +98,12 @@ function strokeOf(style: LineStyle) {
 }
 
 /** The y range, rounded, so the episode bands can span exactly the whole plot. */
-function valueDomain(lines: LineFigures[]): [number, number] {
+function valueDomain(lines: LineFigures[], showsChange: boolean): [number, number] {
   const values = lines.flatMap((r) => r.points.flatMap((p) => (p.value === null ? [] : [p.value])));
   if (values.length === 0) return [0, 1];
+  // A change is read against zero, so its line is always in view, even above or below every value.
+  if (showsChange) values.push(0);
+  if (showsChange && values.every((v) => v === 0)) return [-1, 1];
   const [low, high] = scaleLinear()
     .domain([Math.min(...values), Math.max(...values)])
     .nice(5)
@@ -157,7 +161,7 @@ export function IndicatorChart({
   showBreaks = true,
 }: {
   name: string;
-  figures: IndicatorFigures;
+  figures: MeasuredFigures;
   /** What a plain "percent" is a percentage of, as on the Region tiles. */
   percentOf?: string;
   /** The line the mouse is on: the other lines fade. */
@@ -169,7 +173,8 @@ export function IndicatorChart({
   /** Whether the major Breaks' ticks show; a large view can hide them (spec #71, story 51). */
   showBreaks?: boolean;
 }) {
-  const { start, end, lines, rebasedAt } = figures;
+  const { start, end, lines, measure, rebasedAt, inPoints } = figures;
+  const showsChange = measure === "12-month change";
   // Otherwise the scale is in the unit of the first line drawn: one without values in the period is not.
   const scaleLine = lines.find(drawsLine) ?? lines[0];
   // With no line at all, the value axis would measure nothing, so it says nothing.
@@ -178,9 +183,9 @@ export function IndicatorChart({
   const alike = new Set(lines.map((l) => l.style)).size < lines.length;
   const mixed = mixedUnits(figures);
   // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29). Without one
-  // unit for every line, the ticks are plain numbers.
-  const unit = rebasedAt ? "index" : mixed ? "" : (scaleLine?.unit ?? "percent");
-  const decimals = rebasedAt ? 1 : (scaleLine?.decimals ?? 1);
+  // unit for every line, or on a 12-month change, whose axis names it, the ticks are plain numbers.
+  const unit = rebasedAt ? "index" : mixed || showsChange ? "" : (scaleLine?.unit ?? "percent");
+  const decimals = rebasedAt || showsChange ? 1 : (scaleLine?.decimals ?? 1);
   // Where the time axis ends: today, or a little after it where leaders need room.
   const axisEnd = useMemo(
     () => (alike ? new Date(end.getTime() + (end.getTime() - start.getTime()) * LEADER_ROOM) : end),
@@ -251,7 +256,7 @@ export function IndicatorChart({
   const tooltipFrequency = figures.frequencies[0] ?? "monthly";
   const definition = useMemo(() => {
     const colours = tokens();
-    const [low, high] = valueDomain(lines);
+    const [low, high] = valueDomain(lines, showsChange);
     const figuresOf = new Map(lines.map((l) => [l.name, l]));
     // Fades a line, latest point and name while the mouse is on another line
     // (Motion and interaction, Hover highlight).
@@ -322,8 +327,13 @@ export function IndicatorChart({
             const row = point.datum as Row;
             const line = figuresOf.get(row.line);
             if (row.value === null || !line || hiddenLines.has(row.line)) return [];
-            // A Rebased line shows its value on the chart and its real figure (ADR 0008).
-            const onChart = rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, line.unit, line.decimals);
+            // A Rebased line or a 12-month change shows its value on the chart and its real figure (ADR 0008).
+            const onChart = rebasedAt
+              ? formatNumberIn(row.value, unit, decimals)
+              : showsChange
+                ? // As the tile writes its change over a year.
+                  formatSigned(row.value, inPoints, Math.min(line.decimals, 1))
+                : formatValue(row.value, line.unit, line.decimals);
             const real = row.real == null ? "" : ` · ${tileFigureInOneLine(row.real, line.unit, line.decimals, percentOf)}`;
             return [{ label: row.line, value: `${onChart}${real}` }];
           }),
@@ -351,6 +361,8 @@ export function IndicatorChart({
           ),
           // The index-100 line of a rebased chart: grey, dashed 3/3 (data-visualisation.md, Axes and grid).
           ...(rebasedAt ? [decorative(ruleY([100], { stroke: colours.grey, strokeWidth: 1, strokeDasharray: "3 3" }))] : []),
+          // The zero line of a 12-month change: solid, so it stands apart from the dashed gridlines.
+          ...(showsChange ? [decorative(ruleY([0], { stroke: colours.hairline, strokeWidth: 1 }))] : []),
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
           ...lines.map((r) =>
             lineY(
@@ -405,12 +417,18 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [lines, alike, rebasedAt, percentOf, unit, decimals, empty, start, end, axisEnd, episodes, tooltipFrequency, focusLine, hiddenLines, height]);
+  }, [lines, alike, rebasedAt, showsChange, inPoints, percentOf, unit, decimals, empty, start, end, axisEnd, episodes, tooltipFrequency, focusLine, hiddenLines, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
   // A rebased chart says so there instead of a unit (spec #71, story 29).
-  const axisUnit = empty ? null : rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : (mixed ?? unitWords(unit));
+  const axisUnit = empty
+    ? null
+    : rebasedAt
+      ? `Index, ${rebasedOn(figures)} = 100`
+      : showsChange
+        ? `12-month change, ${inPoints ? "points" : "%"}`
+        : (mixed ?? unitWords(unit));
   const linesShown = lines.filter((l) => !hiddenLines.has(l.name) && drawsLine(l));
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
@@ -424,7 +442,7 @@ export function IndicatorChart({
       <Chart
         definition={definition}
         height={height}
-        style={rebasedAt ? REBASED_TOOLTIP_STYLE : TOOLTIP_STYLE}
+        style={measure === "Level" ? TOOLTIP_STYLE : WIDE_TOOLTIP_STYLE}
         // Lines fade out in 250 ms, settling gently, and come back in 150 ms; nothing moves
         // under reduced motion (data-visualisation.md, Motion and interaction).
         className={cn(
