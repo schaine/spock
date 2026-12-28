@@ -7,7 +7,7 @@
 import { useId, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatPeriod } from "@/lib/format";
-import type { Region, RegionFigures } from "@/lib/indicator-data";
+import type { LineFigures, LineStyle } from "@/lib/indicator-data";
 import { cn } from "@/lib/utils";
 
 /** Where the chart drew its time axis, in pixels from the chart's top left corner. */
@@ -27,20 +27,22 @@ const MIN_GAP = 6;
 
 interface Tick {
   key: string;
-  region: Region;
+  line: string;
+  style: LineStyle;
   date: string;
   explanation: string;
   x: number;
 }
 
-/** Each Region's major Breaks as ticks, left to right, pushed apart where they would overlap. */
-function ticksOf(regions: RegionFigures[], axis: TimeAxis): Tick[] {
-  const ticks = regions
-    .flatMap((r) =>
-      r.breaks.map((b) => ({
-        key: `${r.region}-${b.period.toISOString()}`,
-        region: r.region,
-        date: formatPeriod(b.period, r.frequency),
+/** Each line's major Breaks as ticks, left to right, pushed apart where they would overlap. */
+function ticksOf(lines: LineFigures[], axis: TimeAxis): Tick[] {
+  const ticks = lines
+    .flatMap((line) =>
+      line.breaks.map((b) => ({
+        key: `${line.name}-${b.period.toISOString()}`,
+        line: line.name,
+        style: line.style,
+        date: formatPeriod(b.period, line.frequency),
         explanation: b.explanation,
         x: axis.x(b.period),
       })),
@@ -53,17 +55,17 @@ function ticksOf(regions: RegionFigures[], axis: TimeAxis): Tick[] {
 }
 
 export function BreakTicks({
-  regions,
+  lines,
   axis,
-  focusRegion,
+  focusLine,
 }: {
-  regions: RegionFigures[];
+  lines: LineFigures[];
   axis: TimeAxis;
-  /** The line the mouse is on: the other Regions' ticks fade with their lines. */
-  focusRegion: Region | null;
+  /** The line the mouse is on: the other lines' ticks fade with their lines. */
+  focusLine: string | null;
 }) {
-  return ticksOf(regions, axis).map((tick) => (
-    <BreakTick key={tick.key} tick={tick} bottom={axis.bottom} faded={focusRegion !== null && focusRegion !== tick.region} />
+  return ticksOf(lines, axis).map((tick) => (
+    <BreakTick key={tick.key} tick={tick} bottom={axis.bottom} faded={focusLine !== null && focusLine !== tick.line} />
   ));
 }
 
@@ -83,7 +85,7 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Method change in ${tick.region}, ${tick.date}`}
+          aria-label={`Method change in ${tick.line}, ${tick.date}`}
           className={cn(
             "absolute flex items-start justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             "transition-opacity duration-150 ease-in-out motion-reduce:transition-none",
@@ -106,7 +108,7 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
             setOpen(false);
           }}
         >
-          <TickMark region={tick.region} />
+          <TickMark style={tick.style} />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -121,7 +123,7 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
           Method change
         </h4>
         <p className="text-label-2 text-muted-foreground">
-          {tick.region} · {tick.date}
+          {tick.line} · {tick.date}
         </p>
         <p className="text-p-md">{tick.explanation}</p>
       </PopoverContent>
@@ -129,10 +131,9 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
   );
 }
 
-/** The tick in its Region's line style: US solid black, FR solid grey, EU dashed black (data-visualisation.md). */
-function TickMark({ region }: { region: Region }) {
-  // EU's line is black, as the chart draws it: its silver token is too faint for a line.
-  const stroke = { US: "var(--color-series-us)", FR: "var(--color-series-fr)", EU: "var(--color-black)" }[region];
+/** The tick in its line's style: US solid black, FR solid grey, EU dashed black (data-visualisation.md). */
+function TickMark({ style }: { style: LineStyle }) {
+  const stroke = style === "grey" || style === "thin-grey" ? "var(--color-series-fr)" : "var(--color-series-us)";
   const top = (TAP_TARGET - TICK_LENGTH) / 2;
   return (
     <svg aria-hidden="true" width="4" height={TAP_TARGET} viewBox={`0 0 4 ${TAP_TARGET}`}>
@@ -142,9 +143,9 @@ function TickMark({ region }: { region: Region }) {
         x2="2"
         y2={top + TICK_LENGTH}
         stroke={stroke}
-        strokeWidth={region === "EU" ? 1.5 : 2}
+        strokeWidth={style === "dashed-black" || style === "thin-grey" ? 1.5 : 2}
         // The line's 5/4 dash would leave one dash on so short a tick; 4/2 still reads as dashed.
-        strokeDasharray={region === "EU" ? "4 2" : undefined}
+        strokeDasharray={style === "dashed-black" ? "4 2" : undefined}
       />
     </svg>
   );

@@ -65,12 +65,13 @@ function DataDashboard() {
                     name={indicator.name}
                     timing={indicator.timing}
                     seriesIds={regionChoice === "All regions" ? indicator.comparedSeriesIds : indicator.seriesIds}
-                    regionChoice={regionChoice}
+                    // A company Indicator ignores the Region choice (spec #71, story 53).
+                    scope={indicator.worldwide ? "Worldwide" : regionChoice}
                     period={period}
                     // The large view starts from the page's Region and period (spec #71, story 45).
                     expandTo={{
                       slug: indicator.slug,
-                      search: { region: search.region, period: search.period },
+                      search: { region: indicator.worldwide ? undefined : search.region, period: search.period },
                       dashboard: { ...search, tab: family.slug },
                     }}
                   />

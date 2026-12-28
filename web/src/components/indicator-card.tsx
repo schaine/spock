@@ -12,17 +12,20 @@ import { IndicatorInfo } from "@/components/indicator-info";
 import { Card } from "@/components/ui/card";
 import { Cta } from "@/components/ui/cta";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatChange, formatPeriod, type Frequency, tileFigure } from "@/lib/format";
 import {
   drawsLine,
   type IndicatorFigures,
   loadIndicatorFigures,
-  REGIONS,
+  isRegion,
+  type LineFigures,
+  type LineStyle,
   type Period,
+  REGIONS,
   type Region,
-  type RegionChoice,
-  type RegionFigures,
+  type Scope,
 } from "@/lib/indicator-data";
 import { PERCENT_OF, type Timing } from "@/lib/indicator-notes";
 import { loadOpenUnusualValues, type UnusualValue } from "@/lib/unusual-values";
@@ -45,20 +48,25 @@ const FREQUENCY_LABEL: Record<Frequency, string> = {
 
 // Region tags double as the chart's legend (Region tag): each shows a sample of its line,
 // so EU's tag shows the black dashed line the chart draws, not the silver of its bars.
-const LINE_SAMPLE: Record<Region, string> = { US: "Solid black line", EU: "Dashed black line", FR: "Solid grey line" };
+const LINE_SAMPLE: Record<LineStyle, string> = {
+  black: "Solid black line",
+  "dashed-black": "Dashed black line",
+  grey: "Solid grey line",
+  "thin-grey": "Thin grey line",
+};
 
-function LineSample({ region }: { region: Region }) {
-  const stroke = region === "FR" ? "var(--color-series-fr)" : "var(--color-series-us)";
+function LineSample({ style }: { style: LineStyle }) {
+  const stroke = style === "grey" || style === "thin-grey" ? "var(--color-series-fr)" : "var(--color-series-us)";
   return (
-    <svg role="img" aria-label={LINE_SAMPLE[region]} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
+    <svg role="img" aria-label={LINE_SAMPLE[style]} width="20" height="4" viewBox="0 0 20 4" className="shrink-0">
       <line
         x1="0"
         y1="2"
         x2="20"
         y2="2"
         stroke={stroke}
-        strokeWidth={region === "EU" ? 1.5 : 2}
-        strokeDasharray={region === "EU" ? "5 4" : undefined}
+        strokeWidth={style === "dashed-black" || style === "thin-grey" ? 1.5 : 2}
+        strokeDasharray={style === "dashed-black" ? "5 4" : undefined}
       />
     </svg>
   );
@@ -95,7 +103,7 @@ export function IndicatorCard({
   name,
   timing,
   seriesIds,
-  regionChoice,
+  scope,
   period,
   expandTo,
 }: {
@@ -103,12 +111,12 @@ export function IndicatorCard({
   name: string;
   timing: Timing;
   seriesIds: number[];
-  regionChoice: RegionChoice;
+  scope: Scope;
   period: Period;
   expandTo: ExpandTo;
 }) {
   const titleId = useId();
-  const figures = useIndicatorFigures(number, name, seriesIds, regionChoice, period);
+  const figures = useIndicatorFigures(number, name, seriesIds, scope, period);
 
   if (figures.isPending) return <CardSkeleton name={name} />;
 
@@ -138,25 +146,25 @@ export function IndicatorCard({
           </Link>
         </div>
       </header>
-      <IndicatorFiguresView number={number} name={name} figures={figures} regionChoice={regionChoice} />
+      <IndicatorFiguresView number={number} name={name} figures={figures} scope={scope} />
     </Card>
   );
 }
 
-/** What a card or a large view shows for the Region and period chosen: its figures and its Open Unusual values. */
+/** What a card or a large view shows for the Region (or the companies) and period chosen: its figures and its Open Unusual values. */
 export type ShownFigures = IndicatorFigures & { unusualValues: UnusualValue[] };
 
 /**
  * One Indicator's figures and Open Unusual values, loaded on their own so "Reload data" reloads them only. They come
  * together, so a banner never pushes a chart already drawn, and one that could not be read never passes for none.
  */
-export function useIndicatorFigures(number: number, name: string, seriesIds: number[], regionChoice: RegionChoice, period: Period) {
+export function useIndicatorFigures(number: number, name: string, seriesIds: number[], scope: Scope, period: Period) {
   const figures = useQuery({
-    queryKey: ["indicator", number, seriesIds, regionChoice, period],
+    queryKey: ["indicator", number, seriesIds, scope, period],
     queryFn: async (): Promise<ShownFigures> => {
       const [figures, unusualValues] = await Promise.all([
-        loadIndicatorFigures(seriesIds, regionChoice, period),
-        loadOpenUnusualValues(number, regionChoice),
+        loadIndicatorFigures(seriesIds, scope, period),
+        loadOpenUnusualValues(number, scope),
       ]);
       return { ...figures, unusualValues };
     },
@@ -174,45 +182,45 @@ export function frequencyWords(figures: IndicatorFigures | undefined): string | 
   return figures?.frequencies.map((f) => FREQUENCY_LABEL[f]).join(" · ");
 }
 
-/** What the "i" panel says beyond the Indicator: whether the chart is Rebased, and which Regions are not updated. */
+/** What the "i" panel says beyond the Indicator: whether the chart is Rebased, and which Regions or companies are not updated. */
 export function infoProps(number: number, name: string, timing: Timing, figures: IndicatorFigures | undefined) {
   return {
     number,
     name,
     timing,
     rebasedOn: figures ? rebasedOn(figures) : null,
-    notUpdated: (figures?.regions ?? []).flatMap((r) =>
-      r.latest && r.notUpdatedSince ? [{ region: r.region, since: r.notUpdatedSince }] : [],
+    notUpdated: (figures?.lines ?? []).flatMap((line) =>
+      line.latest && line.notUpdatedSince ? [{ name: line.name, since: line.notUpdatedSince }] : [],
     ),
   };
 }
 
 /**
- * Under the header of a card or of a large view: the Detection banner, the Region tags with their latest values and the
+ * Under the header of a card or of a large view: the Detection banner, the tiles with the latest values and the
  * chart, or why there is none (spec #71, stories 36, 37 and 73).
  */
 export function IndicatorFiguresView({
   number,
   name,
   figures,
-  regionChoice,
+  scope,
   showBreaks = true,
 }: {
   number: number;
   name: string;
   figures: Exclude<UseQueryResult<ShownFigures>, { status: "pending" }>;
-  regionChoice: RegionChoice;
+  scope: Scope;
   /** Whether the chart shows its major Breaks (the large view can hide them; story 51). */
   showBreaks?: boolean;
 }) {
   // The line the mouse is on, so the chart can fade the other lines.
-  const [focusRegion, setFocusRegion] = useState<Region | null>(null);
-  // The Regions whose tile the Visitor turned off: their lines all but disappear (Owner, 2026-12-14, design D).
-  const [hidden, setHidden] = useState<ReadonlySet<Region>>(() => new Set());
-  const toggle = (region: Region) =>
+  const [focusLine, setFocusLine] = useState<string | null>(null);
+  // The Regions or companies whose tile the Visitor turned off: their lines all but disappear (Owner, 2026-12-14, design D).
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (line: string) =>
     setHidden((previous) => {
       const next = new Set(previous);
-      if (!next.delete(region)) next.add(region);
+      if (!next.delete(line)) next.add(line);
       return next;
     });
   if (figures.isError) {
@@ -225,49 +233,63 @@ export function IndicatorFiguresView({
       </div>
     );
   }
-  const banner = <DetectionBanner unusualValues={figures.data.unusualValues} regionChoice={regionChoice} />;
-  if (regionChoice !== "All regions" && !hasData(figures.data)) {
+  const banner = <DetectionBanner unusualValues={figures.data.unusualValues} scope={scope} />;
+  if (isRegion(scope) && !hasData(figures.data)) {
     // The card keeps its place, so the Visitor sees why it is empty (spec #71, story 37). The checks may judge another
     // Series than the one drawn, so what they found still shows.
     return (
       <>
         {banner}
         <div className="flex flex-1 items-center justify-center rounded-md text-center">
-          <p className="text-label-1 text-muted-foreground">No data for {regionChoice}</p>
+          <p className="text-label-1 text-muted-foreground">No data for {scope}</p>
         </div>
       </>
     );
   }
+  /** What a tile needs to hide and show its line; nothing without a line in the period shown, since there is nothing to hide. */
+  const toggling = (line: LineFigures) =>
+    drawsLine(line) ? { shown: !hidden.has(line.name), onToggle: () => toggle(line.name) } : {};
+  const total = scope === "Worldwide" ? figures.data.lines.find((line) => line.name === "Total") : undefined;
   return (
     <>
       {banner}
-      {/* With one Region, its tile alone, in the first column (Owner, 2026-12-14); the chart takes the room left, so the card keeps its height. */}
-      <ul className="grid grid-cols-3 gap-4 max-md:grid-cols-1 max-md:gap-2">
-        {regionChoice === "All regions"
-          ? REGIONS.map((region) => {
-              const r = figures.data.regions.find((f) => f.region === region);
-              return r?.latest ? (
-                <LatestValue
-                  key={region}
-                  regionFigures={r}
-                  percentOf={PERCENT_OF[number]}
-                  // Without a line in the period shown, there is nothing to hide.
-                  shown={!drawsLine(r) || !hidden.has(region)}
-                  onToggle={drawsLine(r) ? () => toggle(region) : undefined}
-                />
-              ) : (
-                <NoDataTag key={region} region={region} />
-              );
-            })
-          : figures.data.regions.map((r) => <LatestValue key={r.region} regionFigures={r} percentOf={PERCENT_OF[number]} />)}
-      </ul>
+      {total ? (
+        <TotalAndCompanies
+          total={total}
+          partialTotal={figures.data.partialTotal}
+          companies={figures.data.lines.filter((line) => line !== total)}
+          toggling={toggling}
+        />
+      ) : (
+        // With one Region, its tile alone, in the first column (Owner, 2026-12-14); the chart takes the room left, so the
+        // card keeps its height. Two companies share the row: their figures can move by hundreds of points, too wide for a third of it.
+        <ul
+          className={cn(
+            "grid gap-4 max-md:grid-cols-1 max-md:gap-2",
+            scope === "Worldwide" && figures.data.lines.length === 2 ? "grid-cols-2" : "grid-cols-3",
+          )}
+        >
+          {scope === "All regions"
+            ? REGIONS.map((region) => {
+                const r = figures.data.lines.find((line) => line.name === region);
+                return r?.latest ? (
+                  <LatestValue key={region} line={r} percentOf={PERCENT_OF[number]} {...toggling(r)} />
+                ) : (
+                  <NoDataTag key={region} region={region} />
+                );
+              })
+            : figures.data.lines.map((line) => (
+                <LatestValue key={line.name} line={line} percentOf={PERCENT_OF[number]} {...(scope === "Worldwide" && toggling(line))} />
+              ))}
+        </ul>
+      )}
       <IndicatorChart
         name={name}
         figures={figures.data}
         percentOf={PERCENT_OF[number]}
-        focusRegion={focusRegion}
-        onFocusRegion={setFocusRegion}
-        hiddenRegions={regionChoice === "All regions" ? hidden : undefined}
+        focusLine={focusLine}
+        onFocusLine={setFocusLine}
+        hiddenLines={isRegion(scope) ? undefined : hidden}
         showBreaks={showBreaks}
       />
     </>
@@ -275,10 +297,90 @@ export function IndicatorFiguresView({
 }
 
 /** Whether any Region shown has a value: a Region whose Series has none yet has no data either. One older than the period shown counts. */
-const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.latest !== null);
+const hasData = (figures: IndicatorFigures) => figures.lines.some((line) => line.latest !== null);
 
 /**
- * A Region's tile (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
+ * Above the hyperscaler chart (spec #71, stories 54 and 55): the total in one low tile, then one chip per company with
+ * its latest value, since eight tiles would leave the chart no room. While some companies have not reported the latest
+ * quarter, the total keeps the last full quarter's figure, with its period, and says how many have reported since.
+ */
+function TotalAndCompanies({
+  total,
+  partialTotal,
+  companies,
+  toggling,
+}: {
+  total: LineFigures;
+  partialTotal: string | null;
+  companies: LineFigures[];
+  toggling: (line: LineFigures) => { shown?: boolean; onToggle?: () => void };
+}) {
+  const { latest } = total;
+  const { shown = true, onToggle } = toggling(total);
+  const { figure, description } = latest ? tileFigure(latest.value, total.unit, total.decimals) : { figure: "", description: "" };
+  const Tile = onToggle ? "button" : "div";
+  return (
+    <ul className="flex flex-wrap gap-x-2">
+      <li className="mb-1 flex w-full min-w-0">
+        <Tile
+          {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
+          className={cn(TILE, "flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
+        >
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <LineSample style={total.style} />
+            <span className="text-label-2 text-muted-foreground">Total</span>
+            {latest && <FigureAndChange line={total} figure={figure} value={latest.value} />}
+          </span>
+          <span className="flex flex-col gap-1 text-label-2 text-muted-foreground">
+            {latest && <span>{partialTotal ? `${description} · ${formatPeriod(latest.period, total.frequency)}` : description}</span>}
+            {partialTotal && <span>{partialTotal}</span>}
+          </span>
+        </Tile>
+      </li>
+      {companies.map((company) => {
+        if (!company.latest) return null;
+        const { shown = true, onToggle } = toggling(company);
+        return (
+          <li key={company.name}>
+            {/* Two rows of chips: 36 px each, so their hit areas never overlap. */}
+            <Toggle className="h-9" pressed={shown} onPressedChange={onToggle} disabled={!onToggle}>
+              {company.name}
+              <span className="text-muted-foreground">
+                {tileFigure(company.latest.value, company.unit, company.decimals).figure}
+                {/* A company ahead of the total says its quarter, or its figure would pass for a part of that total. */}
+                {partialTotal && latest && company.latest.period > latest.period && ` · Q${quarterOf(company.latest.period)}`}
+              </span>
+            </Toggle>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const quarterOf = (period: Date) => Math.floor(period.getUTCMonth() / 3) + 1;
+
+const TILE = "flex w-full min-w-0 rounded-md border bg-white px-4 text-left transition-opacity duration-150 motion-reduce:transition-none";
+const TILE_BUTTON = "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const TILE_ON = "border-muted";
+const TILE_OFF = "border-dashed border-border opacity-55";
+
+/** A latest value, with its change over a year in a pill where it is known. */
+function FigureAndChange({ line, figure, value }: { line: LineFigures; figure: string; value: number }) {
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <span className="font-display text-metric-1 text-foreground">{figure}</span>
+      {line.yearBefore !== null && (
+        <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">
+          {formatChange(value, line.yearBefore, line.unit, Math.min(line.decimals, 1), { withPeriod: false })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The tile of a Region, or of a company where there are few (design D, option C; Owner 2026-12-14): its line sample and name, then its latest
  * value with its change over a year in a pill, then one line saying what the figure is. Every tile
  * has these three lines, each on one line, so tiles line up from one card to the next. With All
  * regions, pressing it hides or shows the Region's line, so the tiles are also the chart's legend;
@@ -286,47 +388,36 @@ const hasData = (figures: IndicatorFigures) => figures.regions.some((r) => r.lat
  * shown carries its period, first on the last line so that it is never cut, and has no line to toggle.
  */
 function LatestValue({
-  regionFigures,
+  line,
   percentOf,
   shown = true,
   onToggle,
 }: {
-  regionFigures: RegionFigures;
+  line: LineFigures;
   percentOf: string | undefined;
   shown?: boolean;
   /** Absent when its tile toggles nothing: with one Region, or without a line in the period shown. */
   onToggle?: () => void;
 }) {
-  const { region, latest, yearBefore, unit, decimals, frequency } = regionFigures;
+  const { name, style, latest, unit, decimals, frequency } = line;
   if (!latest) return null;
   // The change over a year is worked out from the real values, at the tile's one decimal.
   const { figure, description } = tileFigure(latest.value, unit, decimals, percentOf);
-  const caption = drawsLine(regionFigures) ? description : `${formatPeriod(latest.period, frequency)} · ${description}`;
+  const caption = drawsLine(line) ? description : `${formatPeriod(latest.period, frequency)} · ${description}`;
   const Tile = onToggle ? "button" : "div";
   return (
     <li className="flex min-w-0">
       <Tile
         {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
-        className={cn(
-          "flex w-full min-w-0 flex-col items-start gap-2.5 rounded-md border bg-white px-4 py-3.5 text-left transition-opacity duration-150 motion-reduce:transition-none",
-          onToggle && "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          shown ? "border-muted" : "border-dashed border-border opacity-55",
-        )}
+        className={cn(TILE, "flex-col items-start gap-2.5 py-3.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
       >
         {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
         <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">
           <span className="flex w-full min-w-0 items-center gap-1 text-label-2 whitespace-nowrap text-muted-foreground max-md:w-auto max-md:shrink-0">
-            <LineSample region={region} />
-            <span className="truncate">{REGION_NAME[region]}</span>
+            <LineSample style={style} />
+            <span className="truncate">{isRegion(name) ? REGION_NAME[name] : name}</span>
           </span>
-          <span className="flex items-center gap-2 whitespace-nowrap">
-            <span className="font-display text-metric-1 text-foreground">{figure}</span>
-            {yearBefore !== null && (
-              <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">
-                {formatChange(latest.value, yearBefore, unit, Math.min(decimals, 1), { withPeriod: false })}
-              </span>
-            )}
-          </span>
+          <FigureAndChange line={line} figure={figure} value={latest.value} />
         </span>
         <OneLine text={caption} className="-mt-1 text-label-2 text-muted-foreground" />
       </Tile>

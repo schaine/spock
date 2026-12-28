@@ -1,16 +1,16 @@
 // The Detection banner (design-system/components/FlagBanner, issue #199): a quiet strip above an Indicator's chart
 // while an Unusual value is Open in a Region shown. It opens the factual sentences, so the card never changes height.
 import { DetailsPanel } from "@/components/info-panel";
-import type { RegionChoice } from "@/lib/indicator-data";
+import type { Scope } from "@/lib/indicator-data";
 import type { UnusualValue } from "@/lib/unusual-values";
 
 const WORDS = "Unusual value detected";
 const placeOf = ({ region }: UnusualValue) => region ?? "Worldwide";
 
-export function DetectionBanner({ unusualValues, regionChoice }: { unusualValues: UnusualValue[]; regionChoice: RegionChoice }) {
+export function DetectionBanner({ unusualValues, scope }: { unusualValues: UnusualValue[]; scope: Scope }) {
   if (unusualValues.length === 0) return null;
   // With one Region chosen, the page already names it.
-  const places = unusualValues.filter((v) => v.region !== regionChoice).map(placeOf);
+  const places = unusualValues.filter((v) => v.region !== scope).map(placeOf);
   return (
     <DetailsPanel
       title={WORDS}

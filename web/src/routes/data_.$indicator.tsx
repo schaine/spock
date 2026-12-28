@@ -9,7 +9,7 @@ import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures } 
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Page } from "@/components/page";
-import { RegionAndPeriod } from "@/components/region-and-period";
+import { PeriodChoice, RegionAndPeriod } from "@/components/region-and-period";
 import { BackTo, TitleTrail } from "@/components/title-trail";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +18,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   breakdownsOf,
+  companySeries,
   isSwitchableFrequency,
   regionsWithBothFrequencies,
   type SwitchableFrequency,
@@ -25,7 +26,7 @@ import {
 } from "@/lib/breakdowns";
 import { loadIndicatorInDepth } from "@/lib/core-families";
 import { type DashboardChoices, regionAndPeriodFrom } from "@/lib/dashboard-choices";
-import type { Period, Region, RegionChoice } from "@/lib/indicator-data";
+import type { Period, Region, RegionChoice, Scope } from "@/lib/indicator-data";
 import { useRememberedChoices } from "@/lib/use-remembered-choices";
 
 interface LargeViewSearch {
@@ -78,10 +79,14 @@ function LargeView() {
     (r) => regionChoice === "All regions" || r === regionChoice,
   );
   const frequency = canSwitchFrequency ? (search.frequency ?? "quarterly") : "quarterly";
-  const seriesIds = seriesForBreakdown(indicator.series, breakdown, frequency);
-  const figures = useIndicatorFigures(indicator.number, indicator.name, seriesIds, regionChoice, period);
+  // A company Indicator draws every company, and has no Region to choose (issue #86).
+  const companies = companySeries(indicator.series);
+  const worldwide = companies.length > 0;
+  const scope: Scope = worldwide ? "Worldwide" : regionChoice;
+  const seriesIds = worldwide ? companies : seriesForBreakdown(indicator.series, breakdown, frequency);
+  const figures = useIndicatorFigures(indicator.number, indicator.name, seriesIds, scope, period);
   const [showBreaks, setShowBreaks] = useState(true);
-  const hasBreaks = figures.data?.regions.some((r) => r.breaks.length > 0) ?? false;
+  const hasBreaks = figures.data?.lines.some((r) => r.breaks.length > 0) ?? false;
 
   // Choices replace the address rather than add to the history, so the breadcrumb and the browser's Back
   // both return to the Data dashboard; the dashboard it came from stays in the history's state.
@@ -125,7 +130,11 @@ function LargeView() {
           ))}
         </ToggleGroup>
       )}
-      <RegionAndPeriod region={regionChoice} period={period} onChange={choose} />
+      {worldwide ? (
+        <PeriodChoice period={period} onChange={choose} />
+      ) : (
+        <RegionAndPeriod region={regionChoice} period={period} onChange={choose} />
+      )}
     </div>
   );
 
@@ -167,7 +176,7 @@ function LargeView() {
             number={indicator.number}
             name={indicator.name}
             figures={figures}
-            regionChoice={regionChoice}
+            scope={scope}
             showBreaks={showBreaks}
           />
         </Card>

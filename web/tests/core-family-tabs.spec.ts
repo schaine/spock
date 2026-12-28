@@ -3,7 +3,8 @@ import { TODAY } from "./test-database";
 
 // Every Core family tab and Indicator card of the Data dashboard (issue #78),
 // read from the test database, where the output of the information and
-// communication industry is still "coming soon".
+// communication industry and the profitability of AI model companies are still
+// "coming soon".
 
 const TABS = [
   {
@@ -52,11 +53,12 @@ const TABS = [
     tab: "AI investment",
     title: "AI investment and technological adoption",
     address: "ai-investment",
-    // Company Indicators (hyperscalers, AI model companies) come with their own ticket (#86).
     cards: [
+      "Hyperscaler capital spending",
       "Business investment in IT equipment and software",
       "Share of firms using AI",
       "Data-centre construction spending",
+      "Revenue of AI model companies",
     ],
   },
 ];
@@ -93,7 +95,7 @@ for (const { tab, title, address, cards } of TABS) {
 
 test("an Indicator whose Series are all coming soon has no card", async ({ page }) => {
   await openData(page, "/data?tab=ai-investment");
-  await expect(cardTitles(page)).toHaveCount(3);
+  await expect(cardTitles(page)).toHaveCount(5);
   await expect(page.getByRole("region", { name: "Output of the information and communication industry" })).toHaveCount(0);
 });
 

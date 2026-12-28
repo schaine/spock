@@ -5,12 +5,11 @@
 import { InfoPanel } from "@/components/info-panel";
 import { PageLink } from "@/components/text-link";
 import { formatDay } from "@/lib/format";
-import type { Region } from "@/lib/indicator-data";
 import { INDICATOR_NOTES, sourcesAnchor, TIMING_MEANING, type Timing } from "@/lib/indicator-notes";
 
-/** A Region shown on the card whose Series is failing for more than a week or late, and when its last new value came. */
+/** A Region or a company shown on the card whose Series is failing for more than a week or late, and when its last new value came. */
 export interface NotUpdated {
-  region: Region;
+  name: string;
   since: Date;
 }
 
@@ -57,11 +56,11 @@ function PanelBody({ number, name, timing, rebasedOn, notUpdated }: PanelProps) 
         </p>
       )}
       {/* Here rather than on the card, so the card stays calm (Owner, 2026-12-10); Regions sharing a date share a line. */}
-      {notUpdatedLines(notUpdated).map(({ day, regions }) => (
+      {notUpdatedLines(notUpdated).map(({ day, names }) => (
         <p key={day}>
           <span className="font-medium">Not updated since {day}.</span>{" "}
           <span className="text-muted-foreground">
-            Spock has had no new value for {regions} since that day.
+            Spock has had no new value for {names} since that day.
           </span>
         </p>
       ))}
@@ -74,15 +73,15 @@ function PanelBody({ number, name, timing, rebasedOn, notUpdated }: PanelProps) 
   );
 }
 
-/** One line per day, naming its Regions in the card's order: "FR and EU". */
-function notUpdatedLines(notUpdated: NotUpdated[]): { day: string; regions: string }[] {
-  const byDay = new Map<string, Region[]>();
-  for (const { region, since } of notUpdated) {
+/** One line per day, naming its Regions or companies in the card's order: "FR and EU". */
+function notUpdatedLines(notUpdated: NotUpdated[]): { day: string; names: string }[] {
+  const byDay = new Map<string, string[]>();
+  for (const { name, since } of notUpdated) {
     const day = formatDay(since);
-    byDay.set(day, [...(byDay.get(day) ?? []), region]);
+    byDay.set(day, [...(byDay.get(day) ?? []), name]);
   }
-  return [...byDay].map(([day, regions]) => ({
+  return [...byDay].map(([day, names]) => ({
     day,
-    regions: regions.length > 1 ? `${regions.slice(0, -1).join(", ")} and ${regions.at(-1)}` : regions[0],
+    names: names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0],
   }));
 }

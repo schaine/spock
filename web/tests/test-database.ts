@@ -92,7 +92,8 @@ const PRODUCTIVITY_LATEST_US = 127.82;
  * - Real compensation per hour in the United States, quarterly from Q1 2014 to Q3 2026 (REAL_PAY_US).
  * - Total employment, in thousand people at very different sizes: monthly in the United States (latest Oct 2026,
  *   TOTAL_EMPLOYMENT_LATEST_US), quarterly in France and the EU.
- * - Hyperscaler spending and the revenue of two AI model companies, worldwide (W9).
+ * - Hyperscaler spending and the revenue of two AI model companies, worldwide (W9; issue #86): the seven hyperscalers
+ *   add up to their total in every quarter to Q3 2026, and four of them have reported Q4 2026, so it has no total yet.
  * - France's number of unemployed people, monthly to Oct 2026 (W5).
  * - Youth unemployment in the United States, monthly to Oct 2026 (YOUTH_UNEMPLOYMENT_US).
  * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
@@ -152,6 +153,23 @@ const YOUTH_UNEMPLOYMENT_US = (() => {
   return values;
 })();
 
+const PROPERTY = "PaymentsToAcquirePropertyPlantAndEquipment";
+const PRODUCTIVE_ASSETS = "PaymentsToAcquireProductiveAssets";
+
+/**
+ * Each hyperscaler's spending, in million dollars: every quarter before Q3 2026 (50,000 in all), Q3 2026 (150,000 in
+ * all), and Q4 2026 for the four that have reported it.
+ */
+const HYPERSCALERS: { code: string; cik: string; before: number; latest: number; nextQuarter?: number }[] = [
+  { code: PROPERTY, cik: "789019", before: 12_000, latest: 40_000, nextQuarter: 42_000 }, // Microsoft
+  { code: PROPERTY, cik: "1652044", before: 11_000, latest: 35_000 }, // Alphabet
+  { code: PRODUCTIVE_ASSETS, cik: "1018724", before: 16_000, latest: 45_000 }, // Amazon
+  { code: PROPERTY, cik: "1326801", before: 7_000, latest: 20_000, nextQuarter: 21_000 }, // Meta
+  { code: PROPERTY, cik: "1341439", before: 2_500, latest: 6_000, nextQuarter: 6_500 }, // Oracle
+  { code: PROPERTY, cik: "1769628", before: 1_000, latest: 3_000 }, // CoreWeave
+  { code: PRODUCTIVE_ASSETS, cik: "1045810", before: 500, latest: 1_000, nextQuarter: 1_200 }, // Nvidia
+];
+
 const OTHER_SERIES: { code: string; options: Record<string, string | number>; values: Map<string, number> }[] = [
   { code: "UNEMPLOY", options: {}, values: flatValues("2014-01-01", "2026-10-01", 1, 6912) },
   {
@@ -206,6 +224,14 @@ const OTHER_SERIES: { code: string; options: Record<string, string | number>; va
   // W9's worldwide figures: hyperscaler spending from Q1 2024, and revenue of AI model companies, Anthropic's
   // from Q1 2025 only, so their total starts in Q1 2025. All quarterly to Q3 2026.
   { code: "hyperscaler_total", options: {}, values: endingOn(flatValues("2024-01-01", "2026-07-01", 3, 50_000), 150_000) },
+  ...HYPERSCALERS.map(({ code, cik, before, latest, nextQuarter }) => ({
+    code,
+    options: { cik },
+    values: new Map([
+      ...endingOn(flatValues("2024-01-01", "2026-07-01", 3, before), latest),
+      ...(nextQuarter ? ([["2026-10-01", nextQuarter]] as const) : []),
+    ]),
+  })),
   {
     code: "RevenueFromContractWithCustomerExcludingAssessedTax",
     options: { cik: "2130357" },
@@ -306,8 +332,11 @@ const AI_USE_VALUES: Record<"US" | "FR" | "EU", Map<string, number>> = {
 /** The United States' latest share of firms using AI, as a Visitor reads it. */
 export const AI_USE_LATEST_US = "24.6 percent of firms";
 
-/** An Indicator whose Series are all "coming soon" while the tests run: output of the information and communication industry. */
-export const COMING_SOON_INDICATOR = 24;
+/**
+ * Indicators whose Series are all "coming soon" while the tests run: output of the information and communication
+ * industry, and a company Indicator, the profitability of AI model companies (issue #86).
+ */
+const COMING_SOON_INDICATORS = [24, 26];
 
 /** Real compensation per hour: its French and EU Series are "coming soon" while the tests run (issue #81). */
 const REAL_PAY_PER_HOUR = 8;
@@ -523,7 +552,7 @@ export default async function loadTestDatabase(): Promise<() => Promise<void>> {
     // Kept to be put back after the tests, whatever each Series' status is in this database.
     const statuses = await sql<{ id: number; status: string }[]>`
       select id, status from public.series
-      where indicator_number = ${COMING_SOON_INDICATOR}
+      where indicator_number in ${sql(COMING_SOON_INDICATORS)}
         or (indicator_number = ${REAL_PAY_PER_HOUR} and region_code in ('FR', 'EU'))`;
     await sql`update public.series set status = 'coming_soon' where id in ${sql(statuses.map((s) => s.id))}`;
     restoreStatuses = statuses;
