@@ -157,9 +157,9 @@ export function IndicatorChart({
   const { start, end, regions, rebasedAt } = figures;
   // Otherwise the scale is in the unit of the first Region that draws a line: a Region without values draws none.
   const scaleRegion = regions.find((r) => r.latest) ?? regions[0];
-  // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29).
   const mixed = mixedUnits(figures);
-  // Without one unit for every line, the ticks are plain numbers.
+  // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29). Without one
+  // unit for every line, the ticks are plain numbers.
   const unit = rebasedAt ? "index" : mixed ? "" : (scaleRegion?.unit ?? "percent");
   const decimals = rebasedAt ? 1 : (scaleRegion?.decimals ?? 1);
   // Each Region's point at the date under the pointer, as the chart reports them.

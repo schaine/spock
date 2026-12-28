@@ -87,9 +87,9 @@ function HowChartsCompareRegions() {
             <span className="text-muted-foreground">
               Otherwise, the Regions' figures cannot be compared as they are: different units, base years or sizes.
               Each Region's line is then divided by its own value at the first date all the Regions share, times 100,
-              and the axis reads "Index, Jan 2017 = 100". The chart shows how far each Region moved since that date.
-              A survey balance is never rebased, because it can fall below zero. One Region on its own is always shown in its real values, and the values next to the Region names are
-              never rebased.
+              and the axis reads "Index, Jan 2017 = 100". The chart shows how far each Region moved since that date. A
+              survey balance is never rebased, because it can fall below zero. One Region on its own is always shown
+              in its real values, and the values next to the Region names are never rebased.
             </span>
           </p>
           <p>
