@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { parisDate } from "./dates.ts";
 import { type GitHub, GitHubIssues } from "./github.ts";
-import { KIND_NAMES } from "./opening_issues.ts";
+import { KIND_NAMES, NEVER_CLOSED, type Opening } from "./openings.ts";
 
 export interface WeeklySummaryInput {
   /** A database client with a Visitor's rights (the publishable key). */
@@ -21,13 +21,9 @@ interface Week {
   sunday: string;
 }
 
-interface Opening {
-  kind: keyof typeof KIND_NAMES;
-  found_on: string;
+interface WeekOpening extends Opening {
   found_on_first_run: boolean;
   no_longer_open_on: string | null;
-  sentence: string;
-  no_longer_met_mark: string | null;
 }
 
 export async function sendWeeklySummary({ status, github, now }: WeeklySummaryInput): Promise<void> {
@@ -52,7 +48,7 @@ function weekJustEnded(now: Date): Week | null {
   return { monday: daysAgo(7), sunday: daysAgo(1) };
 }
 
-async function readWeek(db: SupabaseClient, day: "found_on" | "no_longer_open_on", week: Week): Promise<Opening[]> {
+async function readWeek(db: SupabaseClient, day: "found_on" | "no_longer_open_on", week: Week): Promise<WeekOpening[]> {
   const { data, error } = await db
     .from("openings")
     .select("kind, found_on, found_on_first_run, no_longer_open_on, sentence, no_longer_met_mark")
@@ -60,7 +56,7 @@ async function readWeek(db: SupabaseClient, day: "found_on" | "no_longer_open_on
     .lte(day, week.sunday)
     .order("id");
   if (error) throw new Error(`Reading Spock's openings failed: ${error.message}`);
-  return data as Opening[];
+  return data as WeekOpening[];
 }
 
 /** The moment the checks last ran, so that a week without news is not taken for a week without checks. */
@@ -84,7 +80,7 @@ function summaryBody(opened: Opening[], ended: Opening[], checkedAt: string | nu
       : [...section("Opened", opened), ...section("Ended", ended)]),
     checkedAt ? `Spock's checks last ran on ${parisDate(checkedAt)}.` : "Spock's checks have not run yet.",
     "",
-    "Spock never closes this issue: close it once you have read it.",
+    NEVER_CLOSED,
     "",
     marker(week),
   ].join("\n");

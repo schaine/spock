@@ -1,4 +1,5 @@
-// The daily problem issues job's entry point, run by .github/workflows/problem-issues.yml.
+// The morning issues job's entry point (problem issues and the Owner's
+// notices), run by .github/workflows/problem-issues.yml.
 // Reads Spock's status with the publishable key, which every Visitor's
 // browser holds anyway, and writes issues with GitHub's built-in token: no
 // key is stored for this job.
@@ -20,7 +21,22 @@ const job = {
   }),
   github: { repository: setting("GITHUB_REPOSITORY"), token: setting("GITHUB_TOKEN"), fetch },
 };
-await updateProblemIssues(job);
-await updateFirstReportIssues(job);
-await openOpeningIssues(job);
-await sendWeeklySummary({ ...job, now: new Date() });
+// One part's failure does not stop the others: the weekly summary has only its Monday to be sent.
+let failed = false;
+for (
+  const part of [
+    () => updateProblemIssues(job),
+    () => updateFirstReportIssues(job),
+    () => openOpeningIssues(job),
+    () => sendWeeklySummary({ ...job, now: new Date() }),
+  ]
+) {
+  try {
+    await part();
+  } catch (error) {
+    console.error(error);
+    failed = true;
+  }
+}
+// The run shows as failed on GitHub, which emails the Owner.
+if (failed) Deno.exit(1);

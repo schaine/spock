@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { parisDate } from "./dates.ts";
 import { type GitHub, GitHubIssues } from "./github.ts";
+import { KIND_NAMES, NEVER_CLOSED, type Opening } from "./openings.ts";
 
 export interface OpeningIssuesInput {
   /** A database client with a Visitor's rights (the publishable key). */
@@ -12,15 +13,8 @@ export interface OpeningIssuesInput {
   github: GitHub;
 }
 
-export const KIND_NAMES = { unusual_value: "Unusual value", divergence: "Divergence", pattern: "Pattern" };
-
-interface Opening {
+interface NewOpening extends Opening {
   id: number;
-  kind: keyof typeof KIND_NAMES;
-  found_on: string;
-  sentence: string;
-  /** "No longer met after the Revision of [date]", if it already is when its issue opens. */
-  no_longer_met_mark: string | null;
 }
 
 export async function openOpeningIssues({ status, github }: OpeningIssuesInput): Promise<void> {
@@ -35,24 +29,24 @@ export async function openOpeningIssues({ status, github }: OpeningIssuesInput):
 
   const issues = new GitHubIssues(github);
   const notified = new Set((await issues.listJobIssues()).map((i) => readMarker(i.body)));
-  for (const opening of (data as Opening[]).reverse()) {
+  for (const opening of (data as NewOpening[]).reverse()) {
     if (!notified.has(opening.id)) await issues.open(issueTitle(opening), issueBody(opening));
   }
 }
 
 /** "Unusual value: Unemployment rate, United States": every sentence starts with its subject, then a colon. */
-function issueTitle({ kind, sentence }: Opening): string {
+function issueTitle({ kind, sentence }: NewOpening): string {
   return `${KIND_NAMES[kind]}: ${sentence.split(": ")[0]}`;
 }
 
-function issueBody(opening: Opening): string {
+function issueBody(opening: NewOpening): string {
   return [
     opening.sentence,
     "",
     `- **Found on:** ${parisDate(opening.found_on)}`,
     ...(opening.no_longer_met_mark ? [`- **Since then:** ${opening.no_longer_met_mark}`] : []),
     "",
-    "Spock never closes this issue: close it once you have read it.",
+    NEVER_CLOSED,
     "",
     marker(opening.id),
   ].join("\n");
