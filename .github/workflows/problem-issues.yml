@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: denoland/setup-deno@v2
         with:
-          # Keep the same version as the test job in checks.yml.
+          # Keep the same version as the data-tests job in checks.yml.
           deno-version: 2.9.6
       - name: Open, update or close the problem issues
         run: deno run --allow-env --allow-net=bzvsfjrthsyepiurmmno.supabase.co,api.github.com problem_issues/main.ts
