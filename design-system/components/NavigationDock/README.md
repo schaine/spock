@@ -16,3 +16,5 @@ The floating pill at the bottom centre of every page: the pages (the dashboards 
 **Visitor vs Owner:** Visitors see Insights, Data and Sources (Insights joins when its dashboard is built, #60). The login is never linked for Visitors; the Owner reaches it by URL.
 
 **Under 640 px:** labels hide, icons stay (each with `aria-label`); the dock keeps its own width, centred.
+
+**Hit area** (README, Polish): each item is at least 44 × 44 px (`relative hit-area` fills its round corners). **Pressed:** `active:bg-chip`.

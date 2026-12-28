@@ -18,7 +18,7 @@ export function DetectionBanner({ unusualValues, scope }: { unusualValues: Unusu
       trigger={
         <button
           type="button"
-          className="flex w-full shrink-0 cursor-pointer items-baseline gap-3 rounded-md bg-background px-4 py-3 text-left text-label-2 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="relative hit-area flex w-full shrink-0 cursor-pointer items-baseline gap-3 rounded-md bg-background px-4 py-3 text-left text-label-2 text-foreground hover:bg-muted active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {/* A diamond: each kind has its own shape, so it stands apart without its colour. */}
           <span aria-hidden="true" className="size-2.5 shrink-0 rotate-45 rounded-[1px] bg-kind-unusual-value max-md:size-2" />

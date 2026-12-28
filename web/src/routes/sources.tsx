@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Page } from "@/components/page";
+import { LoadFailed, PageLoading } from "@/components/page-states";
 import { ExternalLink, PageLink } from "@/components/text-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { CORE_FAMILIES } from "@/lib/core-families";
@@ -15,16 +16,17 @@ export const Route = createFileRoute("/sources")({
   // The sections must be on the page before the browser scrolls to the one the address names.
   loader: () => loadIndicators(),
   staleTime: Number.POSITIVE_INFINITY,
+  pendingComponent: () => <PageLoading title="Sources" />,
   component: SourcesPage,
 });
 
-async function loadIndicators(): Promise<IndicatorSources[]> {
+async function loadIndicators(): Promise<IndicatorSources[] | null> {
   try {
     return await loadSources();
   } catch (error) {
-    // The FRED notice at the top must show whatever happens: without the database, the page shows it alone.
+    // The FRED notice at the top must show whatever happens: without the database, the page shows it and says what is missing.
     console.error("Couldn't load the Indicators of the Sources page:", error);
-    return [];
+    return null;
   }
 }
 
@@ -39,16 +41,17 @@ function SourcesPage() {
       <Card className="mt-8 max-w-3xl max-md:p-5">
         <CardContent>
           <p className="text-p-md">{FRED_NOTICE}</p>
-          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
-            <ExternalLink href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>
-            <PageLink to="/terms">Spock's terms</PageLink>
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+            <ExternalLink alone href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>
+            <PageLink alone to="/terms">Spock's terms</PageLink>
           </p>
         </CardContent>
       </Card>
       <HowChartsCompareRegions />
       {/* One section per Indicator, in Core family order, each with its own anchor, so an Indicator's "i" panel
           links straight to it (spec #71, stories 57 and 65). */}
-      {CORE_FAMILIES.map((family) => (
+      {!indicators && <LoadFailed what="the Sources" />}
+      {indicators && CORE_FAMILIES.map((family) => (
         <section key={family.slug} aria-labelledby={`${family.slug}-sources`} className="mt-16 max-w-3xl">
           <h2 id={`${family.slug}-sources`} className="font-display text-heading-2">
             {family.name}
@@ -154,7 +157,7 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
           <h4 className="text-label-2 font-medium">Method changes</h4>
           <ul className="mt-3 flex flex-col gap-2 text-label-2">
             {indicator.majorBreaks.map((b) => (
-              <li key={`${b.region}-${b.seriesName}-${b.date}`}>
+              <li key={`${b.region}-${b.seriesName}-${b.date}`} className="text-pretty">
                 <span className="font-medium">
                   {[b.region, b.seriesName && capitalised(b.seriesName), b.date].filter(Boolean).join(" · ")}
                 </span>{" "}
@@ -169,9 +172,9 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
       {indicator.number === NY_FED_SCE_INDICATOR && (
         <div className="mt-2 border-t border-dashed border-hairline pt-4">
           <p className="text-p-md">{NY_FED_SCE_NOTICE}</p>
-          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-label-2">
-            <ExternalLink href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
-            <ExternalLink href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+            <ExternalLink alone href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
+            <ExternalLink alone href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
           </p>
         </div>
       )}

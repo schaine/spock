@@ -6,7 +6,7 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DetectionBanner } from "@/components/detection-banner";
-import { ICON_BUTTON } from "@/components/icon-button";
+import { ICON_BUTTON, ICON_BUTTONS_GAP } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { type ChartExplained, IndicatorInfo } from "@/components/indicator-info";
 import { MeasureSwitch } from "@/components/measure-switch";
@@ -120,7 +120,7 @@ export function IndicatorCard({
         <h3 id={titleId} className="min-w-0 font-display text-heading-3">
           {name}
         </h3>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={`flex shrink-0 items-center ${ICON_BUTTONS_GAP}`}>
           <IndicatorInfo {...infoProps(number, name, timing, measured?.figures)} />
           <Link
             to="/data/$indicator"
@@ -366,8 +366,8 @@ function TotalAndCompanies({
         const { shown = true, onToggle } = toggling(company);
         return (
           <li key={company.name}>
-            {/* Two rows of chips: 36 px each, so their hit areas never overlap. */}
-            <Toggle className="h-9" pressed={shown} onPressedChange={onToggle} disabled={!onToggle}>
+            {/* Several rows of chips: 40 px each, so their hit areas never overlap. */}
+            <Toggle className="h-10" pressed={shown} onPressedChange={onToggle} disabled={!onToggle}>
               {company.name}
               <span className="text-muted-foreground">
                 {tileFigure(company.latest.value, company.unit, company.decimals).figure}
@@ -383,7 +383,7 @@ function TotalAndCompanies({
 }
 
 const TILE = "flex w-full min-w-0 rounded-md border bg-white px-4 text-left transition-opacity duration-150 motion-reduce:transition-none";
-const TILE_BUTTON = "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const TILE_BUTTON = "cursor-pointer hover:bg-background active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const TILE_ON = "border-muted";
 const TILE_OFF = "border-dashed border-border opacity-55";
 

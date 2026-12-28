@@ -4,6 +4,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useId } from "react";
 import { Page } from "@/components/page";
+import { PageFailed, PageLoading } from "@/components/page-states";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { BackTo, TitleTrail } from "@/components/title-trail";
 import { Card } from "@/components/ui/card";
@@ -29,6 +30,8 @@ export const Route = createFileRoute("/insights/$relationship")({
   },
   staleTime: Number.POSITIVE_INFINITY,
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.relationship.question ?? "Insights"} · Spock` }] }),
+  pendingComponent: () => <PageLoading title="Insights" />,
+  errorComponent: ({ error }) => <PageFailed title="Insights" what="this Watched relationship" error={error} />,
   component: LargeView,
 });
 

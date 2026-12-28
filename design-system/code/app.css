@@ -147,10 +147,16 @@
   --input:                var(--color-hairline);
   --ring:                 var(--color-tertiary-ink);
 
+  --hit-area: 40px;   /* smallest side of a control's clickable box; 44 px on a phone */
+
   --chart-1: var(--color-series-us);
   --chart-2: var(--color-series-fr);
   --chart-3: var(--color-series-eu);
   --chart-4: var(--color-series-highlight);
+}
+
+@media (width < 48rem) {
+  :root { --hit-area: 44px; }
 }
 
 @theme inline {
@@ -182,4 +188,32 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-ui text-p-md antialiased; }
+
+  /* Polish, rule 2: headings break evenly, prose avoids a lone last word. */
+  h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* Polish, rule 5: nothing moves when the device asks for reduced motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
+  }
+}
+
+/* Polish, rule 1: added to the metric text styles of the theme. Newsreader has fixed-width digits; Urbanist has none. */
+@utility text-metric-0 { font-variant-numeric: tabular-nums; }
+@utility text-metric-1 { font-variant-numeric: tabular-nums; }
+@utility text-metric-2 { font-variant-numeric: tabular-nums; }
+
+/* Polish, rule 3: an invisible area around a control smaller than the smallest hit area. The control must be positioned
+   (`relative`), and nothing around it may cut what overflows. */
+@utility hit-area {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit-area));
+    height: max(100%, var(--hit-area));
+    translate: -50% -50%;
+  }
 }

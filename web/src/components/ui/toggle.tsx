@@ -9,14 +9,16 @@ function Toggle({ className, children, ...props }: React.ComponentProps<typeof T
   return (
     <TogglePrimitive.Root
       data-slot="toggle"
-      className={cn("group inline-flex h-11 items-center rounded-full focus-visible:outline-none", className)}
+      className={cn("group inline-flex h-11 items-center rounded-full focus-visible:outline-none disabled:cursor-not-allowed", className)}
       {...props}
     >
       <span
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium transition-[background-color,color,box-shadow] duration-100 motion-reduce:transition-none",
+          "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium transition-[background-color,color,box-shadow,opacity] duration-100 motion-reduce:transition-none",
           "group-data-[state=on]:bg-chip group-data-[state=on]:text-foreground",
           "group-data-[state=off]:text-muted-foreground group-data-[state=off]:shadow-[inset_0_0_0_1px_var(--color-hairline)]",
+          "group-enabled:group-hover:group-data-[state=on]:bg-hairline group-enabled:group-hover:group-data-[state=off]:text-foreground",
+          "group-enabled:group-active:opacity-70 group-disabled:text-muted-foreground",
           "group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring",
         )}
       >

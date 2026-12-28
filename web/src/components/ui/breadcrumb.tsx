@@ -31,7 +31,7 @@ function BreadcrumbLink({ asChild, className, ...props }: React.ComponentProps<"
     <Comp
       data-slot="breadcrumb-link"
       className={cn(
-        "rounded-sm text-tertiary-ink underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "relative hit-area rounded-sm text-tertiary-ink underline-offset-4 hover:underline active:text-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
       {...props}

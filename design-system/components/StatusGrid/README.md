@@ -17,3 +17,5 @@ The grid at the top of the Insights dashboard, titled "What's open now?": for ea
 **Phone:** the three columns stay. Each cell shows its marker and a short word ("Divergence", "Pattern 3/4", "—" for nothing detected, "n/a" for not checked); a tap opens the full words. The two wide cells have the room for their full words, which wrap between two parts, never inside one; a tap goes straight to the card.
 
 **Rules:** no icon, no pulse, no interpretation. The words always name the kind, so colour is never the only clue.
+
+**Hit area** (README, Polish): each cell answers over at least 40 px in height, 44 px on a phone (`relative hit-area`). **States:** `hover:bg-background`, `active:bg-muted`. When the grid cannot be read, the page says "Couldn't load the Watched relationships" in its place, with "Reload data". Questions break evenly (`text-balance`).

@@ -1,13 +1,14 @@
 // The cta, Spock's only button (design-system/components/Cta): shadcn's
 // Button restyled, with the design system's `variant`, `icon` and `showIcon` props.
+// Its hit area grows back as the cta shrinks, so a press at its edge still ends inside it.
 import { ArrowClockwise, type Icon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
 export const cta = cva(
-  "inline-flex h-8 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-button px-4 py-2 font-ui text-base font-medium leading-none tracking-normal " +
+  "relative hit-area inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-button px-4 py-2 font-ui text-base font-medium leading-none tracking-normal " +
     "transition-[background-color,box-shadow,transform] duration-120 ease-[ease] " +
-    "enabled:active:scale-90 disabled:cursor-not-allowed " +
+    "motion-safe:enabled:active:scale-90 motion-safe:enabled:active:after:scale-[calc(1/0.9)] disabled:cursor-not-allowed " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
     "[&_svg]:size-3.5 [&_svg]:shrink-0",
   {

@@ -69,7 +69,7 @@ function PanelBody({ number, name, timing, chart, notUpdated }: PanelProps) {
         </p>
       ))}
       <p className="text-label-2">
-        <PageLink to="/sources" hash={sourcesAnchor(name)}>
+        <PageLink alone to="/sources" hash={sourcesAnchor(name)}>
           Sources for {name}
         </PageLink>
       </p>

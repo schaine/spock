@@ -21,8 +21,8 @@ export interface TimeAxis {
 
 /** The tick's height above the axis line: short, so it never reaches into the lines. */
 const TICK_LENGTH = 10;
-/** The tap target around the tick (24 px, the smallest WCAG 2.2 allows). */
-const TAP_TARGET = 24;
+/** The tap target around the tick (design-system/README.md, Polish). */
+const TAP_TARGET = 40;
 /** Ticks closer than this are moved apart, so two Regions' Breaks on one date stay apart. */
 const MIN_GAP = 6;
 
@@ -33,6 +33,9 @@ interface Tick {
   date: string;
   explanation: string;
   x: number;
+  /** How far its tap target reaches on each side: half-way to a near neighbour, so two targets never overlap. */
+  before: number;
+  after: number;
 }
 
 /** Each line's major Breaks as ticks, left to right, pushed apart where they would overlap. */
@@ -46,11 +49,18 @@ function ticksOf(lines: LineFigures[], axis: TimeAxis): Tick[] {
         date: formatPeriod(b.period, line.frequency),
         explanation: b.explanation,
         x: axis.x(b.period),
+        before: TAP_TARGET / 2,
+        after: TAP_TARGET / 2,
       })),
     )
     .sort((a, b) => a.x - b.x);
   for (let i = 1; i < ticks.length; i++) {
     if (ticks[i].x - ticks[i - 1].x < MIN_GAP) ticks[i] = { ...ticks[i], x: ticks[i - 1].x + MIN_GAP };
+  }
+  for (let i = 1; i < ticks.length; i++) {
+    const half = Math.min(TAP_TARGET, ticks[i].x - ticks[i - 1].x) / 2;
+    ticks[i - 1] = { ...ticks[i - 1], after: half };
+    ticks[i] = { ...ticks[i], before: half };
   }
   return ticks;
 }
@@ -88,14 +98,14 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
           type="button"
           aria-label={`Method change in ${tick.line}, ${tick.date}`}
           className={cn(
-            "absolute flex items-start justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "absolute rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             "transition-opacity duration-150 ease-in-out motion-reduce:transition-none",
             faded && "opacity-20 duration-250 ease-out",
           )}
           style={{
-            left: tick.x - TAP_TARGET / 2,
+            left: tick.x - tick.before,
             top: bottom - TICK_LENGTH - (TAP_TARGET - TICK_LENGTH) / 2,
-            width: TAP_TARGET,
+            width: tick.before + tick.after,
             height: TAP_TARGET,
           }}
           onPointerEnter={(e) => {
@@ -109,7 +119,7 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
             setOpen(false);
           }}
         >
-          <TickMark style={tick.style} />
+          <TickMark style={tick.style} x={tick.before} />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -133,11 +143,11 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
 }
 
 /** The tick in its line's style: US solid black, FR solid grey, EU dashed black (data-visualisation.md). */
-function TickMark({ style }: { style: LineStyle }) {
+function TickMark({ style, x }: { style: LineStyle; x: number }) {
   const { stroke, width, dash } = LINE_STYLES[style];
   const top = (TAP_TARGET - TICK_LENGTH) / 2;
   return (
-    <svg aria-hidden="true" width="4" height={TAP_TARGET} viewBox={`0 0 4 ${TAP_TARGET}`}>
+    <svg aria-hidden="true" className="absolute top-0" style={{ left: x - 2 }} width="4" height={TAP_TARGET} viewBox={`0 0 4 ${TAP_TARGET}`}>
       <line
         x1="2"
         y1={top}

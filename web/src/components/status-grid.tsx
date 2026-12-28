@@ -72,7 +72,7 @@ export function StatusGrid({
               .filter((r) => r.section === section.number)
               .map((relationship) => (
                 <div key={relationship.number} role="row" className={`${ROW} py-1 max-md:gap-y-1 max-md:pt-3`}>
-                  <span role="rowheader" className="text-label-1 max-md:col-span-3">
+                  <span role="rowheader" className="text-label-1 text-balance max-md:col-span-3">
                     {relationship.question}
                   </span>
                   {sameInEveryRegion(relationship) ? (
@@ -132,7 +132,7 @@ const statusIn = (statuses: WatchedRelationshipStatuses, relationship: WatchedRe
   statusesOf(statuses, relationship.number, region)[0];
 
 const CELL_BUTTON =
-  "flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1";
+  "relative hit-area flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1";
 const inkOf = (status: WatchedRelationshipStatus) => (status.status === "open" ? "text-foreground" : "text-muted-foreground");
 
 /** One cell: the full words on a computer, short words on a phone; its name is always the full words. */

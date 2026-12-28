@@ -49,8 +49,9 @@ interface GridLayout {
   /** The room left of the plot. */
   left: number;
 }
-const GRID_ON_COMPUTER: GridLayout = { nameHeight: 0, cellHeight: 32, gap: 4, left: 264 };
-const GRID_ON_PHONE: GridLayout = { nameHeight: 24, cellHeight: 28, gap: 8, left: MARGIN.left };
+// At least 40 px from one name to the next, or above a row, so each name is a link easy to hit (design-system/README.md, Polish).
+const GRID_ON_COMPUTER: GridLayout = { nameHeight: 0, cellHeight: 32, gap: 8, left: 264 };
+const GRID_ON_PHONE: GridLayout = { nameHeight: 40, cellHeight: 28, gap: 0, left: MARGIN.left };
 
 const rowHeight = ({ nameHeight, cellHeight, gap }: GridLayout) => nameHeight + cellHeight + gap;
 /** The top of a row's cells, from the top of the plot. */
@@ -403,7 +404,8 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
       {rows.map((r, row) => (
         <li
           key={r.indicator}
-          className="absolute flex items-center whitespace-pre text-label-2 font-semibold text-foreground"
+          // Not cn(): it takes text-label-2 (a size) and text-foreground (a colour) for one another.
+          className={`absolute flex whitespace-pre text-label-2 font-semibold text-foreground ${beside ? "items-center" : "items-end [&>*]:pb-1"}`}
           style={{
             left: beside ? 0 : grid.left,
             top: MARGIN.top + cellTop(grid, row) - grid.nameHeight,
@@ -414,11 +416,15 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
             to="/data"
             search={dataChoicesFor(region, period)}
             hash={r.slug}
-            className="flex h-full items-center underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(
+              "relative flex h-full underline-offset-4 hover:underline active:text-muted-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              // The gap between two rows, on a computer.
+              beside ? "hit-area items-center" : "items-end",
+            )}
           >
             {nameWords(r)}
           </Link>
-          {` · ${r.watched}`}
+          <span>{` · ${r.watched}`}</span>
         </li>
       ))}
     </ul>
