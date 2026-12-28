@@ -13,13 +13,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatNumberIn, formatPeriod, formatValue, tileFigureInOneLine, unitWords } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { episodesBetween, type HistoricalEpisode } from "@/lib/historical-episodes";
-import { drawsLine, type IndicatorFigures, type Region, type RegionFigures } from "@/lib/indicator-data";
+import { drawsLine, type IndicatorFigures, type LineFigures } from "@/lib/indicator-data";
+import { LINE_STYLES, type LineStyle } from "@/lib/line-styles";
 
 export const CHART_HEIGHT = 240;
 
-/** How much of a hidden Region's line stays: a faint trace. */
+/** How much of a hidden line stays: a faint trace. */
 const HIDDEN_STRENGTH = 0.08;
-const NO_REGIONS: ReadonlySet<Region> = new Set();
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 /** The date a Rebased chart sets every Region to 100, as its axis and its "i" panel write it; null when not Rebased. */
 export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string | null {
@@ -31,11 +32,11 @@ export function rebasedOn({ rebasedAt, frequencies }: IndicatorFigures): string 
  * The Regions' units, each named with its Regions, when the lines drawn as they are do not share one
  * ("US: percent · EU, FR: balance of answers"); null when they do.
  */
-function mixedUnits({ regions, rebasedAt }: IndicatorFigures): string | null {
-  const drawn = regions.filter(drawsLine);
+function mixedUnits({ lines, rebasedAt }: IndicatorFigures): string | null {
+  const drawn = lines.filter(drawsLine);
   const units = [...new Set(drawn.map((r) => r.unit))];
   if (rebasedAt || units.length < 2) return null;
-  return units.map((u) => `${drawn.filter((r) => r.unit === u).map((r) => r.region).join(", ")}: ${u}`).join(" · ");
+  return units.map((u) => `${drawn.filter((r) => r.unit === u).map((r) => r.name).join(", ")}: ${u}`).join(" · ");
 }
 
 /** Below this, a chart is too short to read; the card's latest values never take that much room. */
@@ -59,7 +60,7 @@ export const TOOLTIP_STYLE = {
 const REBASED_TOOLTIP_STYLE = { ...TOOLTIP_STYLE, "--ts-chart-tooltip-max-width": "min(24rem, 100%)" } as React.CSSProperties;
 
 interface Row {
-  region: Region;
+  line: string;
   date: Date;
   value: number | null;
   /** The real figure, on a Rebased line. */
@@ -79,7 +80,7 @@ export function tokens() {
     gapWash: token("--color-gap-wash"),
     chip: token("--color-chip"),
     card: token("--color-card"),
-    // A Pattern chart's bars below the number needed.
+    // A Pattern chart's bars below the number needed; the leaders to the companies' names.
     heat3: token("--color-heat-3"),
     muted: token("--color-muted-foreground"),
     hairline: token("--color-hairline"),
@@ -89,21 +90,15 @@ export function tokens() {
   };
 }
 
-/** Line styles per Region: EU is black and dashed, since silver is too faint for a line. */
-function lineStyle(region: Region, colours: ReturnType<typeof tokens>) {
-  switch (region) {
-    case "US":
-      return { stroke: colours.us, strokeWidth: 2 };
-    case "FR":
-      return { stroke: colours.fr, strokeWidth: 2 };
-    case "EU":
-      return { stroke: colours.black, strokeWidth: 1.5, strokeDasharray: "5 4" };
-  }
+/** A line's stroke, as the chart library takes it. */
+function strokeOf(style: LineStyle) {
+  const { stroke, width, dash } = LINE_STYLES[style];
+  return { stroke, strokeWidth: width, strokeDasharray: dash };
 }
 
 /** The y range, rounded, so the episode bands can span exactly the whole plot. */
-function valueDomain(regions: RegionFigures[]): [number, number] {
-  const values = regions.flatMap((r) => r.points.flatMap((p) => (p.value === null ? [] : [p.value])));
+function valueDomain(lines: LineFigures[]): [number, number] {
+  const values = lines.flatMap((r) => r.points.flatMap((p) => (p.value === null ? [] : [p.value])));
   if (values.length === 0) return [0, 1];
   const [low, high] = scaleLinear()
     .domain([Math.min(...values), Math.max(...values)])
@@ -125,14 +120,20 @@ export function episodeLabel(episode: HistoricalEpisode, plotWidth: number, star
   return bandWidth >= episode.name.length * 7 + 12 ? episode.name : episode.shortName;
 }
 
-/** Pushes end-of-line labels apart, in the y unit, so two close Regions' names never touch. */
-export function spreadApart<K>(ends: { region: K; value: number }[], minGap: number) {
+/** Pushes end-of-line labels apart, in the y unit, so two close lines' names never touch. */
+export function spreadApart<K>(ends: { key: K; value: number }[], minGap: number) {
   const sorted = [...ends].sort((a, b) => a.value - b.value);
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].value - sorted[i - 1].value < minGap) sorted[i] = { ...sorted[i], value: sorted[i - 1].value + minGap };
   }
-  return new Map(sorted.map((e) => [e.region, e.value]));
+  return new Map(sorted.map((e) => [e.key, e.value]));
 }
+
+/** The share of the time axis left free after today for the leaders, from lines drawn alike to their names. */
+const LEADER_ROOM = 0.06;
+
+/** About how wide, in pixels, the companies' names at the right are. */
+const NAMES_WIDTH = 72;
 
 /** How close, in pixels, the pointer must be to a line to put it forward. */
 const LINE_REACH = 16;
@@ -140,16 +141,19 @@ const LINE_REACH = 16;
 /** How long the mouse rests on a line before the others fade, so sweeping across the chart does not flicker. */
 const REST_BEFORE_FADE = 80;
 
-/** Labels lines at their end only from this width; below it the Region tags stay the key (rule 7). */
+/**
+ * Labels lines at their end only from this width; below it the Region tags stay the key (rule 7), except where lines
+ * look alike and only their names tell them apart (the companies next to their total).
+ */
 export const END_LABELS_MIN_WIDTH = 480;
 
 export function IndicatorChart({
   name,
   figures,
   percentOf,
-  focusRegion = null,
-  onFocusRegion,
-  hiddenRegions = NO_REGIONS,
+  focusLine = null,
+  onFocusLine,
+  hiddenLines = NOTHING_HIDDEN,
   showBreaks = true,
 }: {
   name: string;
@@ -157,63 +161,70 @@ export function IndicatorChart({
   /** What a plain "percent" is a percentage of, as on the Region tiles. */
   percentOf?: string;
   /** The line the mouse is on: the other lines fade. */
-  focusRegion?: Region | null;
+  focusLine?: string | null;
   /** Called with the line the mouse is on, or null when it leaves the lines. */
-  onFocusRegion?: (region: Region | null) => void;
-  /** The Regions the Visitor turned off with their tile: their lines are nearly gone and leave the tooltip, the scale stays. */
-  hiddenRegions?: ReadonlySet<Region>;
+  onFocusLine?: (line: string | null) => void;
+  /** The lines the Visitor turned off with their tile: they are nearly gone and leave the tooltip, the scale stays. */
+  hiddenLines?: ReadonlySet<string>;
   /** Whether the major Breaks' ticks show; a large view can hide them (spec #71, story 51). */
   showBreaks?: boolean;
 }) {
-  const { start, end, regions, rebasedAt } = figures;
-  // Otherwise the scale is in the unit of the first Region that draws a line: one without values in the period draws none.
-  const scaleRegion = regions.find(drawsLine) ?? regions[0];
+  const { start, end, lines, rebasedAt } = figures;
+  // Otherwise the scale is in the unit of the first line drawn: one without values in the period is not.
+  const scaleLine = lines.find(drawsLine) ?? lines[0];
   // With no line at all, the value axis would measure nothing, so it says nothing.
-  const empty = !regions.some(drawsLine);
+  const empty = !lines.some(drawsLine);
+  // Lines drawn alike are told apart by their names only.
+  const alike = new Set(lines.map((l) => l.style)).size < lines.length;
   const mixed = mixedUnits(figures);
   // A rebased chart reads in index points, one decimal, with no unit (spec #71, story 29). Without one
   // unit for every line, the ticks are plain numbers.
-  const unit = rebasedAt ? "index" : mixed ? "" : (scaleRegion?.unit ?? "percent");
-  const decimals = rebasedAt ? 1 : (scaleRegion?.decimals ?? 1);
-  // Each Region's point at the date under the pointer, as the chart reports them.
+  const unit = rebasedAt ? "index" : mixed ? "" : (scaleLine?.unit ?? "percent");
+  const decimals = rebasedAt ? 1 : (scaleLine?.decimals ?? 1);
+  // Where the time axis ends: today, or a little after it where leaders need room.
+  const axisEnd = useMemo(
+    () => (alike ? new Date(end.getTime() + (end.getTime() - start.getTime()) * LEADER_ROOM) : end),
+    [alike, start, end],
+  );
+  // Each line's point at the date under the pointer, as the chart reports them.
   const pointsAtDate = useRef<readonly ChartPoint[]>([]);
   // The line waiting for the mouse to rest on it, and its timer.
-  const pending = useRef<{ region: Region; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pending = useRef<{ line: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const cancelPending = () => {
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = null;
   };
   useEffect(() => cancelPending, []);
   /** Puts a line forward once the mouse has rested on it; brings every line back at once. */
-  const settleOn = (region: Region | null) => {
-    if (region === null || region === focusRegion) {
+  const settleOn = (line: string | null) => {
+    if (line === null || line === focusLine) {
       cancelPending();
-      if (region !== focusRegion) onFocusRegion?.(null);
+      if (line !== focusLine) onFocusLine?.(null);
       return;
     }
-    if (pending.current?.region === region) return;
+    if (pending.current?.line === line) return;
     cancelPending();
     pending.current = {
-      region,
+      line,
       timer: setTimeout(() => {
         pending.current = null;
-        onFocusRegion?.(region);
+        onFocusLine?.(line);
       }, REST_BEFORE_FADE),
     };
   };
   // TanStack Charts does not put a line forward on hover by itself, so the nearest
   // line to the mouse, within reach, is found from the points at that date.
   const followPointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || !onFocusRegion) return;
+    if (e.pointerType !== "mouse" || !onFocusLine) return;
     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    let nearest: { region: Region; distance: number } | null = null;
+    let nearest: { line: string; distance: number } | null = null;
     for (const point of pointsAtDate.current) {
       const row = point.datum as Row;
-      if (row.value === null || hiddenRegions.has(row.region)) continue;
+      if (row.value === null || hiddenLines.has(row.line)) continue;
       const distance = Math.abs(point.y - y);
-      if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { region: row.region, distance };
+      if (distance <= LINE_REACH && (!nearest || distance < nearest.distance)) nearest = { line: row.line, distance };
     }
-    settleOn(nearest?.region ?? null);
+    settleOn(nearest?.line ?? null);
   };
   // The chart fills the room the card leaves it, so a long unit above it never pushes it out of the card.
   const frame = useRef<HTMLDivElement>(null);
@@ -232,50 +243,67 @@ export function IndicatorChart({
   const timeAxis = useMemo<TimeAxis | null>(() => {
     if (!axis) return null;
     // The time scale is linear in time, from the chart's start to its end.
-    const span = end.getTime() - start.getTime();
+    const span = axisEnd.getTime() - start.getTime();
     return { x: (date) => axis.left + ((date.getTime() - start.getTime()) / span) * axis.width, bottom: axis.bottom };
-  }, [axis, start, end]);
+  }, [axis, start, axisEnd]);
   const episodes = useMemo(() => episodesBetween(start, end), [start, end]);
   // The date in the tooltip reads like the most frequent line's periods, the ones it can land on.
   const tooltipFrequency = figures.frequencies[0] ?? "monthly";
   const definition = useMemo(() => {
     const colours = tokens();
-    const [low, high] = valueDomain(regions);
-    const figuresOf = new Map(regions.map((r) => [r.region, r]));
-    // Fades a Region's line, latest point and name while the mouse is on another line
+    const [low, high] = valueDomain(lines);
+    const figuresOf = new Map(lines.map((l) => [l.name, l]));
+    // Fades a line, latest point and name while the mouse is on another line
     // (Motion and interaction, Hover highlight).
-    // A hidden Region keeps a trace of its line, so the Visitor sees where it was (Owner, 2026-12-14, design D).
-    const strength = (region: Region) =>
-      hiddenRegions.has(region) ? HIDDEN_STRENGTH : focusRegion && focusRegion !== region ? 0.2 : 1;
-    const withLatest = regions.flatMap((r) =>
-      r.latest && r.latestOnChart !== null && !hiddenRegions.has(r.region) ? [{ region: r.region, period: r.latest.period, value: r.latestOnChart }] : [],
+    // A hidden line keeps a trace, so the Visitor sees where it was (Owner, 2026-12-14, design D).
+    const strength = (line: string) =>
+      hiddenLines.has(line) ? HIDDEN_STRENGTH : focusLine && focusLine !== line ? 0.2 : 1;
+    const withLatest = lines.flatMap((r) =>
+      r.latest && r.latestOnChart !== null && !hiddenLines.has(r.name) ? [{ ...r, period: r.latest.period, value: r.latestOnChart }] : [],
     );
 
     // Each line named at its end, in its colour (data-visualisation.md, rule 6).
     const endLabels = (width: number) => {
-      if (width < END_LABELS_MIN_WIDTH) return [];
+      if (width < END_LABELS_MIN_WIDTH && !alike) return [];
+      // Many names, so smaller ones, in one column at the right, each led to by a thin line from its last point:
+      // pushed apart, a name may sit beside another line's end.
+      const fontSize = alike ? colours.label2 : colours.label1;
       // The plot is the chart minus the x-axis and the episode names above it.
       const plotHeight = height - 50;
       const placed = spreadApart(
-        withLatest.map((r) => ({ region: r.region, value: r.value })),
-        ((colours.label1 + 4) / plotHeight) * (high - low),
+        withLatest.map((r) => ({ key: r.name, value: r.value })),
+        ((fontSize + 4) / plotHeight) * (high - low),
       );
       const rows = withLatest.map((r) => ({
-        region: r.region,
-        date: r.period,
-        value: placed.get(r.region) ?? r.value,
-        colour: `color-mix(in srgb, ${lineStyle(r.region, colours).stroke} ${strength(r.region) * 100}%, transparent)`,
+        name: r.name,
+        date: alike ? axisEnd : r.period,
+        value: placed.get(r.name) ?? r.value,
+        colour: `color-mix(in srgb, ${strokeOf(r.style).stroke} ${strength(r.name) * 100}%, transparent)`,
       }));
+      const leaders = alike
+        ? withLatest.map((r) =>
+            decorative(
+              lineY(
+                [
+                  { date: r.period, value: r.value },
+                  { date: axisEnd, value: placed.get(r.name) ?? r.value },
+                ],
+                { id: `leader-${r.name}`, x: "date", y: "value", stroke: colours.heat3, strokeWidth: 1, strokeOpacity: strength(r.name) },
+              ),
+            ),
+          )
+        : [];
       return [
+        ...leaders,
         decorative(
           text(rows, {
             id: "end-labels",
             x: "date",
             y: "value",
-            text: "region",
+            text: "name",
             anchor: "start",
-            dx: 8,
-            fontSize: colours.label1,
+            dx: alike ? 4 : 8,
+            fontSize,
             fontWeight: 600,
             fill: (row) => row.colour,
           }),
@@ -292,12 +320,12 @@ export function IndicatorChart({
           title: points[0] ? formatPeriod(points[0].xValue as Date, tooltipFrequency) : "",
           rows: points.flatMap((point) => {
             const row = point.datum as Row;
-            const region = figuresOf.get(row.region);
-            if (row.value === null || !region || hiddenRegions.has(row.region)) return [];
+            const line = figuresOf.get(row.line);
+            if (row.value === null || !line || hiddenLines.has(row.line)) return [];
             // A Rebased line shows its value on the chart and its real figure (ADR 0008).
-            const onChart = rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, region.unit, region.decimals);
-            const real = row.real == null ? "" : ` · ${tileFigureInOneLine(row.real, region.unit, region.decimals, percentOf)}`;
-            return [{ label: row.region, value: `${onChart}${real}` }];
+            const onChart = rebasedAt ? formatNumberIn(row.value, unit, decimals) : formatValue(row.value, line.unit, line.decimals);
+            const real = row.real == null ? "" : ` · ${tileFigureInOneLine(row.real, line.unit, line.decimals, percentOf)}`;
+            return [{ label: row.line, value: `${onChart}${real}` }];
           }),
         }),
       },
@@ -311,7 +339,7 @@ export function IndicatorChart({
             text(episodes, {
               x: "start",
               y: () => high,
-              text: (e) => episodeLabel(e, width - 48, start, end),
+              text: (e) => episodeLabel(e, width - (alike ? NAMES_WIDTH : 0) - 48, start, axisEnd),
               anchor: "start",
               dx: 6,
               // Above the plot, so a peak can never run into the name.
@@ -324,29 +352,29 @@ export function IndicatorChart({
           // The index-100 line of a rebased chart: grey, dashed 3/3 (data-visualisation.md, Axes and grid).
           ...(rebasedAt ? [decorative(ruleY([100], { stroke: colours.grey, strokeWidth: 1, strokeDasharray: "3 3" }))] : []),
           crosshair({ x: true, y: false, stroke: colours.black, strokeOpacity: 0.5 }),
-          ...regions.map((r) =>
+          ...lines.map((r) =>
             lineY(
-              r.points.map((p) => ({ region: r.region, date: p.date, value: p.value, real: p.real })),
+              r.points.map((p) => ({ line: r.name, date: p.date, value: p.value, real: p.real })),
               {
-                id: `line-${r.region}`,
+                id: `line-${r.name}`,
                 x: "date",
                 y: "value",
-                z: "region",
-                ...lineStyle(r.region, colours),
-                strokeOpacity: strength(r.region),
+                z: "line",
+                ...strokeOf(r.style),
+                strokeOpacity: strength(r.name),
               },
             ),
           ),
           // The latest point: a 4 px dot in the line's colour (data-visualisation.md, Axes and grid).
-          ...regions.map((r) =>
+          ...lines.map((r) =>
             decorative(
               dot(r.latest && r.latestOnChart !== null ? [{ date: r.latest.period, value: r.latestOnChart }] : [], {
-                id: `latest-${r.region}`,
+                id: `latest-${r.name}`,
                 x: "date",
                 y: "value",
                 r: 2,
-                fill: lineStyle(r.region, colours).stroke,
-                fillOpacity: strength(r.region),
+                fill: strokeOf(r.style).stroke,
+                fillOpacity: strength(r.name),
               }),
             ),
           ),
@@ -354,10 +382,10 @@ export function IndicatorChart({
         ],
         scales: {
           x: {
-            scale: scaleUtc().domain([start, end]),
+            scale: scaleUtc().domain([start, axisEnd]),
             axis: {
               // At most one label a year: a wide chart (a large view) would otherwise repeat a year.
-              ticks: { count: Math.max(2, Math.min(Math.floor(width / 60), yearsBetween(start, end))), format: yearLabel(width) },
+              ticks: { count: Math.max(2, Math.min(Math.floor(width / 60), yearsBetween(start, end))), format: (date: Date) => (date > end ? "" : yearLabel(width)(date)) },
               // label-2 at full strength: the library's default is 10–11 px at 76% opacity.
               tickLabels: { fontSize: colours.label2, fontWeight: 500, opacity: 1 },
             },
@@ -377,13 +405,13 @@ export function IndicatorChart({
         },
       }),
     });
-  }, [regions, rebasedAt, percentOf, unit, decimals, empty, start, end, episodes, tooltipFrequency, focusRegion, hiddenRegions, height]);
+  }, [lines, alike, rebasedAt, percentOf, unit, decimals, empty, start, end, axisEnd, episodes, tooltipFrequency, focusLine, hiddenLines, height]);
 
   const episodeNames = episodes.map((e) => e.name);
   // The y-axis is labelled with its unit once, at its top (data-visualisation.md, Axes and grid); "%" is on every tick.
   // A rebased chart says so there instead of a unit (spec #71, story 29).
   const axisUnit = empty ? null : rebasedAt ? `Index, ${rebasedOn(figures)} = 100` : (mixed ?? unitWords(unit));
-  const regionsShown = regions.filter((r) => !hiddenRegions.has(r.region) && drawsLine(r)).map((r) => r.region);
+  const linesShown = lines.filter((l) => !hiddenLines.has(l.name) && drawsLine(l));
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
       {axisUnit && <span className="text-label-2 text-muted-foreground">{axisUnit}</span>}
@@ -402,11 +430,11 @@ export function IndicatorChart({
         className={cn(
           "min-w-0 font-ui text-label-2 text-muted-foreground",
           "[&_:is(path,circle,text)]:transition-[stroke-opacity,fill-opacity,fill] motion-reduce:[&_:is(path,circle,text)]:transition-none",
-          focusRegion
+          focusLine
             ? "[&_:is(path,circle,text)]:duration-250 [&_:is(path,circle,text)]:ease-out"
             : "[&_:is(path,circle,text)]:duration-150 [&_:is(path,circle,text)]:ease-in-out",
         )}
-        ariaLabel={`${name}, ${empty ? "no values" : regionsShown.join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
+        ariaLabel={`${name}, ${empty ? "no values" : linesShown.map((l) => l.name).join(", ")}, ${formatPeriod(start, "monthly")} to ${formatPeriod(end, "monthly")}`}
         ariaDescription={episodeNames.length ? `Shaded: ${episodeNames.join(", ")}.` : undefined}
         onFocusGroupChange={(points) => {
           pointsAtDate.current = points;
@@ -422,9 +450,9 @@ export function IndicatorChart({
         }}
       />
       {showBreaks && timeAxis && <BreakTicks
-          regions={regions.filter((r) => !hiddenRegions.has(r.region) && drawsLine(r))}
+          lines={linesShown}
           axis={timeAxis}
-          focusRegion={focusRegion}
+          focusLine={focusLine}
         />}
       </div>
     </div>

@@ -38,18 +38,25 @@ export function RegionAndPeriod({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <ToggleGroup
-        type="single"
-        aria-label="Period"
-        value={period}
-        onValueChange={(value: string) => isPeriod(value) && onChange({ period: value === "10Y" ? undefined : value })}
-      >
-        {PERIODS.map((choice) => (
-          <ToggleGroupItem key={choice} value={choice}>
-            {choice}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <PeriodChoice period={period} onChange={onChange} />
     </div>
+  );
+}
+
+/** The Period choice alone, for the large view of a company Indicator, which has no Region to choose (issue #86). */
+export function PeriodChoice({ period, onChange }: { period: Period; onChange: (change: { period?: Period }) => void }) {
+  return (
+    <ToggleGroup
+      type="single"
+      aria-label="Period"
+      value={period}
+      onValueChange={(value: string) => isPeriod(value) && onChange({ period: value === "10Y" ? undefined : value })}
+    >
+      {PERIODS.map((choice) => (
+        <ToggleGroupItem key={choice} value={choice}>
+          {choice}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }

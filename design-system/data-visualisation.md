@@ -9,7 +9,7 @@ Fixed by the product decisions in `schaine/spock` (ADR 0004, starter-indicators 
 3. **Watched relationship charts overlay two or more Indicators** on one time axis. A Divergence is drawn as a **Divergence chart** and a Pattern as a **Pattern chart** (both below).
 4. **Unusual values, Divergences and Patterns are said in words, never marked on the chart**: an Unusual value in a banner above its Indicator's chart on the Data dashboard; a Divergence or a Pattern in the Status grid and behind its card's "i" (Owner, 2026-12-25). The chart does not change when one opens. One exception: the **Pattern chart** draws a bar in `black` when the Pattern's conditions are met, and in grey otherwise, since that is the question its card asks (Owner, 2026-12-25; the earlier exception of 2026-12-19 let it count its Indicators but not mark the Pattern).
 5. **Missing data is left empty, never joined or filled.** A Region with no data says "No data for FR" on the card; one whose last value is older than the period shown keeps it on its tile, with its period, and has no line (see Chart card); why, and any limited coverage, is on the Sources page. Nothing is written under the chart (spec #71).
-6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend.
+6. **Label lines directly at their end** in `label-1`, in the line's colour (EU in black), wherever space allows (480 px of chart and wider), pushed apart so two names never touch; the Region chips above the chart are the legend. Where lines look alike (a total and its companies), names are the only key: they stay at every width, in `label-2`, in one column at the right, each led to by a 1 px `heat-3` line from its last point.
 7. **Charts stay readable on a 375 px phone screen.** Fewer ticks as the chart narrows (about one x-axis label per 60 px), years shortened ("’08") before labels collide, and end-of-line labels dropped for the Region chips when they no longer fit. Check every chart at 375 px wide.
 8. **Motion is feedback, not decoration.** Every chart animation follows **Motion and interaction** below.
 9. **SVG by default, Canvas for dense charts.** Draw marks in SVG. Switch a chart's marks to TanStack Charts' Canvas renderer only when it draws thousands of marks (for example a dense heatmap); axes, labels and tooltips stay in SVG or HTML on top.
@@ -162,6 +162,8 @@ Charts are black, grey and silver, like the reference dashboard. Cyan appears on
 | United States | `--color-series-us` (black) | solid 2 px | black |
 | France | `--color-series-fr` (grey) | solid 2 px | grey |
 | European Union | `--color-series-eu` (silver) | **black, dashed 5/4, 1.5 px** (silver is too faint for a line) | silver |
+| A few companies | first `black`, second `grey`, third `black` dashed 5/4 | as the Regions' lines | — |
+| A total and its companies | total `black`, every company `grey` | total solid 2 px, companies solid 1.5 px | — |
 | Two Indicators, one Region | headline `black`, second `grey` | solid 2 px each | black, silver |
 | The value put forward | `--color-series-highlight` (tertiary) | 6 px dot with a 1.5 px black outline | the bar filled cyan |
 

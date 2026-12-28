@@ -146,4 +146,5 @@ export const PERCENT_OF: Record<number, string> = {
   14: "Chance of more jobless",
   17: "% of banks, net",
   19: "% of loans",
+  26: "% of revenue",
 };

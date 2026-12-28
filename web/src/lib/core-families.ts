@@ -1,7 +1,7 @@
 // Which Indicator cards each Core family tab of the Data dashboard shows, and
 // which Series each card draws in each Region (spec #71, stories 1 to 3, 7,
 // 50 and 52; ticket #78), read as any Visitor (ADR 0002).
-import { cardSeries, comparedCardSeries, type ShownSeries, slugOf } from "@/lib/breakdowns";
+import { cardSeries, companySeries, comparedCardSeries, type ShownSeries, slugOf } from "@/lib/breakdowns";
 import type { Timing } from "@/lib/indicator-notes";
 import { visitorDatabase } from "@/lib/supabase";
 
@@ -26,6 +26,8 @@ export interface DashboardCard {
   slug: string;
   /** Whether the Indicator is Leading or Lagging, for its "i" panel. */
   timing: Timing;
+  /** Whether it is a company Indicator, tied to no Region: it draws the same Series whatever the Region (issue #86). */
+  worldwide: boolean;
   /** The ids of the Series the card draws for one Region chosen, one per Region at most. */
   seriesIds: number[];
   /** Those it draws with All regions. */
@@ -60,9 +62,7 @@ async function loadShownSeries(indicatorNumber?: number): Promise<ShownSeries[]>
     // Every column, not only those used: the preview of a pull request reads Spock's database before
     // its migration adding `for_watched_relationships_only` is applied, at the merge.
     .select("*")
-    .eq("status", "active")
-    // Company Indicators, tied to no Region, come with their own ticket (#86).
-    .not("region_code", "is", null);
+    .eq("status", "active");
   if (indicatorNumber !== undefined) query = query.eq("indicator_number", indicatorNumber);
   const series = await query.overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
@@ -85,7 +85,9 @@ export async function loadDataDashboardCards(): Promise<DataDashboardCards> {
   for (const indicator of indicators.data) {
     const family = CORE_FAMILIES.find((f) => f.name === indicator.core_family);
     const own = shownSeries.filter((s) => s.indicator_number === indicator.number);
-    const shown = cardSeries(own);
+    const companies = companySeries(own);
+    const worldwide = companies.length > 0;
+    const shown = worldwide ? companies : cardSeries(own);
     // An Indicator with no active Series has no card: the grid closes the gap.
     if (family && shown.length > 0) {
       cards[family.slug].push({
@@ -93,8 +95,9 @@ export async function loadDataDashboardCards(): Promise<DataDashboardCards> {
         name: indicator.name,
         slug: slugOf(indicator.name),
         timing: indicator.timing,
+        worldwide,
         seriesIds: shown,
-        comparedSeriesIds: comparedCardSeries(own),
+        comparedSeriesIds: worldwide ? companies : comparedCardSeries(own),
       });
     }
   }

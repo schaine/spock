@@ -19,7 +19,7 @@ test("the page opens on All regions and 10Y", async ({ page }) => {
   await expect(page.getByRole("radiogroup", { name: "Period" }).getByRole("radio", { checked: true })).toHaveText("10Y");
 });
 
-test("choosing FR shows only France on every card in every tab, and the address keeps it", async ({ page }) => {
+test("choosing FR shows only France on every card in every tab but the company ones, and the address keeps it", async ({ page }) => {
   await openData(page);
   await page.getByRole("radio", { name: "FR" }).click();
   await expect(page).toHaveURL("/data?region=FR");
@@ -31,6 +31,8 @@ test("choosing FR shows only France on every card in every tab, and the address 
     await expect(cards(page).first()).toBeVisible();
     await expect(page.getByRole("tabpanel").getByText(/^Loading /)).toHaveCount(0);
     for (const card of await cards(page).all()) {
+      // Company Indicators are tied to no Region: they keep their companies (issue #86, company-indicators.spec.ts).
+      if (/^(Hyperscaler|Revenue of AI)/.test(await card.getByRole("heading", { level: 3 }).innerText())) continue;
       // Either France's tile and line, or the reason there is none. Waits until the
       // card has left All regions, whose tiles can also say "No data for FR".
       const france = card.getByRole("listitem").filter({ hasText: /^France/ });

@@ -1,7 +1,7 @@
 // The Open Unusual values of one Indicator (issue #199, ADR 0007), read as any Visitor (ADR 0002) from the checks'
 // table (supabase/migrations/20261212180000_unusual_values.sql). Only the Data dashboard shows them.
 import { formatPeriod, type Frequency } from "@/lib/format";
-import type { Region, RegionChoice } from "@/lib/indicator-data";
+import type { Region, Scope } from "@/lib/indicator-data";
 import { visitorDatabase } from "@/lib/supabase";
 import { REGIONS_IN_INSIGHTS_ORDER } from "@/lib/watched-relationships";
 
@@ -35,7 +35,7 @@ function openedWords(row: OpeningRow): string {
  * An Indicator's Open Unusual values for the Region chosen, at most one per Region, in the order US, FR, EU.
  * A worldwide one counts whatever the Region.
  */
-export async function loadOpenUnusualValues(indicator: number, regionChoice: RegionChoice): Promise<UnusualValue[]> {
+export async function loadOpenUnusualValues(indicator: number, scope: Scope): Promise<UnusualValue[]> {
   const rows = await visitorDatabase()
     .from("openings")
     .select("region_code, opened_period, sentence, label, indicators(series(region_code, frequency))")
@@ -49,7 +49,7 @@ export async function loadOpenUnusualValues(indicator: number, regionChoice: Reg
     .overrideTypes<OpeningRow[], { merge: false }>();
   if (rows.error) throw rows.error;
   return [null, ...REGIONS_IN_INSIGHTS_ORDER].flatMap((region) => {
-    if (region !== null && regionChoice !== "All regions" && region !== regionChoice) return [];
+    if (region !== null && scope !== "All regions" && region !== scope) return [];
     // Of two Open at once in a Region, the one open the longest, as in the Status grid.
     const row = rows.data.find((r) => r.region_code === region);
     return row ? [{ region, opened: openedWords(row), sentence: row.sentence, foundLabel: row.label }] : [];

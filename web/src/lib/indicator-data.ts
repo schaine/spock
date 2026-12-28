@@ -1,7 +1,8 @@
 // What one Indicator card needs, read as any Visitor (ADR 0002): the Series
-// it draws in each Region (chosen in core-families.ts), their values over the
-// period shown, and when Spock last checked them.
-import { BALANCE, FREQUENCIES, type Frequency } from "@/lib/format";
+// it draws, one per Region or one per company (chosen in core-families.ts), their
+// values over the period shown, and when Spock last checked them.
+import { BALANCE, FREQUENCIES, formatPeriod, type Frequency } from "@/lib/format";
+import type { LineStyle } from "@/lib/line-styles";
 import { visitorDatabase } from "@/lib/supabase";
 
 export const REGIONS = ["US", "EU", "FR"] as const;
@@ -12,13 +13,19 @@ export const REGION_CHOICES = ["All regions", ...REGIONS] as const;
 export type RegionChoice = (typeof REGION_CHOICES)[number];
 export const isRegion = (value: unknown): value is Region => REGIONS.some((r) => r === value);
 
+/**
+ * What a card shows: the Region choice, or, for a company Indicator, tied to no Region, its companies'
+ * worldwide figures whatever that choice (spec #71, story 53).
+ */
+export type Scope = RegionChoice | "Worldwide";
+
 /** The period control (spec #71, story 9). */
 export const PERIODS = ["5Y", "10Y", "30Y", "MAX"] as const;
 export type Period = (typeof PERIODS)[number];
 export const isPeriod = (value: unknown): value is Period => PERIODS.some((p) => p === value);
 export const YEARS_IN: Record<Exclude<Period, "MAX">, number> = { "5Y": 5, "10Y": 10, "30Y": 30 };
 
-/** One point of a Region's line; a null value leaves a gap (spec #71, story 39). */
+/** One point of a line; a null value leaves a gap (spec #71, story 39). */
 export interface LinePoint {
   date: Date;
   value: number | null;
@@ -33,8 +40,15 @@ export interface Break {
   explanation: string;
 }
 
-export interface RegionFigures {
-  region: Region;
+const REGION_STYLE: Record<Region, LineStyle> = { US: "black", EU: "dashed-black", FR: "grey" };
+
+/** One line of an Indicator's chart: a Region's, or a company's. */
+export interface LineFigures {
+  /** The Region ("US"), the company ("Microsoft"), or "Total". */
+  name: string;
+  style: LineStyle;
+  /** Whether it adds up the other lines: the hyperscaler total. */
+  isTotal: boolean;
   unit: string;
   decimals: number;
   frequency: Frequency;
@@ -56,10 +70,10 @@ export interface RegionFigures {
 }
 
 /**
- * Whether the chart draws a line for this Region: it has a value in the period shown. One without a line may still
+ * Whether the chart draws this line: it has a value in the period shown. One without a line may still
  * have an older latest value, which its tile shows with its period.
  */
-export const drawsLine = (r: RegionFigures) => r.points.some((p) => p.value !== null);
+export const drawsLine = (line: LineFigures) => line.points.some((p) => p.value !== null);
 
 export interface IndicatorFigures {
   /** The frequencies of the Series drawn, from the most frequent. */
@@ -68,14 +82,21 @@ export interface IndicatorFigures {
   start: Date;
   /** The day the chart ends: today. */
   end: Date;
-  regions: RegionFigures[];
+  lines: LineFigures[];
+  /**
+   * How far the latest quarter's total is from complete, "Q4 2026: 4 of 7 reported", while some companies have
+   * not reported it (spec #71, story 55); null otherwise.
+   */
+  partialTotal: string | null;
   /** The date every Region is rebased to 100 at, or null when the chart shows real values. */
   rebasedAt: Date | null;
 }
 
 interface SeriesRow {
   id: number;
-  region_code: Region;
+  region_code: Region | null;
+  publisher_series_code: string;
+  name: string | null;
   unit: string;
   decimals: number;
   frequency: Frequency;
@@ -134,13 +155,15 @@ async function outermostPeriod(seriesId: number, which: "first" | "last"): Promi
 /**
  * The first day shown. MAX starts at the latest of the Regions' first dates, so every line covers
  * the same years; a Region with no value is ignored, and one Region alone shows its full history
- * (spec #71, stories 11 to 13).
+ * (spec #71, stories 11 to 13). Companies are not compared from one start: MAX shows every company's full
+ * history, or the latest to be listed would cut the others'.
  */
-async function startOf(period: Period, series: SeriesRow[], today: Date): Promise<Date> {
+async function startOf(period: Period, series: SeriesRow[], scope: Scope, today: Date): Promise<Date> {
   if (period !== "MAX") return periodStart(today, YEARS_IN[period]);
   const firsts = (await Promise.all(series.map((s) => outermostPeriod(s.id, "first")))).filter((d): d is Date => d !== null);
   if (firsts.length === 0) return periodStart(today, YEARS_IN["10Y"]);
-  return new Date(Math.max(...firsts.map((d) => d.getTime())));
+  const times = firsts.map((d) => d.getTime());
+  return new Date(scope === "Worldwide" ? Math.min(...times) : Math.max(...times));
 }
 
 /** The database sends at most this many rows at once (`max_rows` in supabase/config.toml). */
@@ -182,7 +205,7 @@ function shownAsTheyAre(units: string[]): boolean {
  * The chart's first common date: the first date every Region with values has one for. Where
  * frequencies never meet, the latest of the Regions' first dates.
  */
-function firstCommonDate(regions: RegionFigures[]): Date | null {
+function firstCommonDate(regions: LineFigures[]): Date | null {
   const datesWithValues = regions
     .map((r) => r.points.filter((p) => p.value !== null).map((p) => p.date.getTime()))
     .filter((dates) => dates.length > 0);
@@ -201,12 +224,12 @@ function firstCommonDate(regions: RegionFigures[]): Date | null {
  * Rebases each Region to 100 at the chart's first common date: each Region is divided by its own
  * value there, times 100 (spec #71, story 28).
  */
-function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date } | null {
+function rebased(regions: LineFigures[]): { lines: LineFigures[]; at: Date } | null {
   const at = firstCommonDate(regions);
   if (!at) return null;
   return {
     at,
-    regions: regions.map((r) => {
+    lines: regions.map((r) => {
       const base = r.points.find((p) => p.value !== null && p.date >= at)?.value;
       // A Region with no value from that date on, or a zero, cannot be rebased: its line is left empty.
       const onBase = (value: number | null) => (value === null || !base ? null : (value / base) * 100);
@@ -219,41 +242,101 @@ function rebased(regions: RegionFigures[]): { regions: RegionFigures[]; at: Date
   };
 }
 
-/** What one card draws for the Region and period chosen. */
+/** The hyperscaler total's code, as its migration names it: computed by Spock, once all seven companies have reported. */
+const TOTAL_CODE = "hyperscaler_total";
+
+type LineToDraw = Pick<LineFigures, "name" | "style" | "isTotal"> & { series: SeriesRow };
+
+/** One line per Region chosen, in the order US, EU, FR. */
+function regionLines(series: SeriesRow[], regionChoice: RegionChoice): LineToDraw[] {
+  return REGIONS.filter((region) => regionChoice === "All regions" || region === regionChoice).flatMap((region) => {
+    const own = series.find((s) => s.region_code === region);
+    return own ? [{ name: region, style: REGION_STYLE[region], isTotal: false, series: own }] : [];
+  });
+}
+
+/** The styles of a few companies' lines, in order, as the Regions have theirs. */
+const COMPANY_STYLES: LineStyle[] = ["black", "grey", "dashed-black"];
+
+/**
+ * One line per company, in the research note's order, after their total where there is one (spec #71, story 54).
+ * Next to a total, or when there are too many to tell apart by style, companies are thin and grey, each named at its end.
+ */
+function companyLines(series: SeriesRow[]): LineToDraw[] {
+  const total = series.find((s) => s.publisher_series_code === TOTAL_CODE);
+  const companies = series.filter((s) => s !== total).sort((a, b) => a.id - b.id);
+  const alike = total !== undefined || companies.length > COMPANY_STYLES.length;
+  return [
+    ...(total ? [{ name: "Total", style: "black" as const, isTotal: true, series: total }] : []),
+    ...companies.map((s, i) => ({
+      name: s.name ?? "",
+      style: alike ? ("thin-grey" as const) : COMPANY_STYLES[i],
+      isTotal: false,
+      series: s,
+    })),
+  ];
+}
+
+/** Companies' amounts in billions, one decimal: they file in millions, too long to read and to compare on a card. */
+function inBillions(line: LineFigures): LineFigures {
+  if (line.unit !== "million dollars") return line;
+  const scaled = (value: number | null) => (value === null ? null : value / 1000);
+  return {
+    ...line,
+    unit: "billion dollars",
+    decimals: 1,
+    points: line.points.map((p) => ({ ...p, value: scaled(p.value) })),
+    latest: line.latest && { ...line.latest, value: line.latest.value / 1000 },
+    latestOnChart: scaled(line.latestOnChart),
+    yearBefore: scaled(line.yearBefore),
+  };
+}
+
+/** How many hyperscalers have reported the latest quarter, or null once it has its total. */
+async function loadPartialTotal(): Promise<string | null> {
+  const rows = await visitorDatabase()
+    .from("hyperscaler_quarters")
+    .select("period, status, total")
+    .order("period", { ascending: false })
+    .limit(1)
+    .overrideTypes<{ period: string; status: string; total: number | null }[], { merge: false }>();
+  if (rows.error) throw rows.error;
+  const latest = rows.data[0];
+  return latest && latest.total === null ? `${formatPeriod(toDate(latest.period), "quarterly")}: ${latest.status}` : null;
+}
+
+/** What one card draws for the Region, or the companies, and the period chosen. */
 export async function loadIndicatorFigures(
   seriesIds: number[],
-  regionChoice: RegionChoice,
+  scope: Scope,
   period: Period,
 ): Promise<IndicatorFigures> {
   const today = new Date();
   const series = await visitorDatabase()
     .from("series")
-    .select("id, region_code, unit, decimals, frequency, series_checks(not_updated_since)")
+    .select("id, region_code, publisher_series_code, name, unit, decimals, frequency, series_checks(not_updated_since)")
     .in("id", seriesIds)
     .overrideTypes<SeriesRow[], { merge: false }>();
   if (series.error) throw series.error;
 
-  const shown = REGIONS.filter((region) => regionChoice === "All regions" || region === regionChoice).flatMap(
-    (region) => series.data.filter((row) => row.region_code === region),
-  );
-  const start = await startOf(period, shown, today);
-  const real = await Promise.all(
-    REGIONS.flatMap((region) => {
-      const s = shown.find((row) => row.region_code === region);
-      return s ? [regionFigures(region, s, start, today)] : [];
-    }),
-  );
+  const shown = scope === "Worldwide" ? companyLines(series.data) : regionLines(series.data, scope);
+  const start = await startOf(period, shown.map((line) => line.series), scope, today);
+  const [asPublished, partialTotal] = await Promise.all([
+    Promise.all(shown.map((line) => lineFigures(line, start, today))),
+    shown.some((line) => line.isTotal) ? loadPartialTotal() : null,
+  ]);
+  const real = scope === "Worldwide" ? asPublished.map(inBillions) : asPublished;
   // With one Region, or one line drawn, nothing is compared, so nothing is rebased (spec #71, story 30).
   // The scale is decided from every Region's unit, including one with no value in the period shown.
   const linesDrawn = real.filter(drawsLine).length;
   const rebasing =
-    regionChoice === "All regions" && linesDrawn > 1 && !shownAsTheyAre(real.map((r) => r.unit)) ? rebased(real) : null;
-  const regions = rebasing?.regions ?? real;
+    scope === "All regions" && linesDrawn > 1 && !shownAsTheyAre(real.map((r) => r.unit)) ? rebased(real) : null;
+  const lines = rebasing?.lines ?? real;
   // Frequencies in order, from the most frequent: "Quarterly · Yearly".
-  const frequencies = [...new Set(regions.map((r) => r.frequency))].sort(
+  const frequencies = [...new Set(lines.map((l) => l.frequency))].sort(
     (a, b) => FREQUENCIES.indexOf(a) - FREQUENCIES.indexOf(b),
   );
-  return { frequencies, start, end: today, regions, rebasedAt: rebasing?.at ?? null };
+  return { frequencies, start, end: today, lines, partialTotal, rebasedAt: rebasing?.at ?? null };
 }
 
 /** Only major Breaks, and only those inside the chart, so a tick never sits off its axis. */
@@ -280,7 +363,7 @@ async function loadLastYear(seriesId: number): Promise<{ date: Date; value: numb
   return last ? loadValues(seriesId, addMonths(last, -13)) : [];
 }
 
-async function regionFigures(region: Region, s: SeriesRow, start: Date, end: Date): Promise<RegionFigures> {
+async function lineFigures({ name, style, isTotal, series: s }: LineToDraw, start: Date, end: Date): Promise<LineFigures> {
   // The value a year before the first one shown, so the change is known even for a short history.
   const [recent, breaks] = await Promise.all([loadValues(s.id, addMonths(start, -12)), loadMajorBreaks(s.id, start, end)]);
   const inPeriod = recent.filter((v) => v.date >= start);
@@ -288,7 +371,9 @@ async function regionFigures(region: Region, s: SeriesRow, start: Date, end: Dat
   const own = inPeriod.length > 0 ? recent : await loadLastYear(s.id);
   const latest = own.at(-1);
   return {
-    region,
+    name,
+    style,
+    isTotal,
     unit: s.unit,
     decimals: s.decimals,
     frequency: s.frequency,

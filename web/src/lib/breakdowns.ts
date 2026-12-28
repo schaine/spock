@@ -9,7 +9,8 @@ import { REGIONS, type Region } from "@/lib/indicator-data";
 export interface ShownSeries {
   id: number;
   indicator_number: number;
-  region_code: Region;
+  /** Null for a company's Series, tied to no Region. */
+  region_code: Region | null;
   name: string | null;
   frequency: Frequency;
 }
@@ -87,6 +88,12 @@ export function cardSeries(series: ShownSeries[]): number[] {
     return chosen ? [chosen.id] : [];
   });
 }
+
+/**
+ * A company Indicator's Series, tied to no Region (spec #71, stories 53 and 54): its cards and its large view
+ * draw them all, one line each. Empty for the other Indicators.
+ */
+export const companySeries = (series: ShownSeries[]): number[] => series.filter((s) => s.region_code === null).map((s) => s.id);
 
 /**
  * The group a card compares with All regions where the Regions' first groups answer different questions, by
