@@ -2,10 +2,12 @@
 // answers in place of the live Publishers, and a Visitor's view of the result.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import postgres from "npm:postgres@4.1.1";
+import { runNightlyChecks } from "../_shared/checks.ts";
 import { runNightlyCollection } from "../_shared/nightly_collection.ts";
 import { updateProblemIssues } from "../../../problem_issues/series_problem_issues.ts";
 import { updateFirstReportIssues } from "../../../problem_issues/first_report_issues.ts";
 import { openOpeningIssues } from "../../../problem_issues/opening_issues.ts";
+import { updateUnfinishedChecksIssue } from "../../../problem_issues/unfinished_checks_issue.ts";
 import { sendWeeklySummary } from "../../../problem_issues/weekly_summary.ts";
 
 const env = (name: string): string => {
@@ -68,6 +70,9 @@ export async function unrateSeriesId(): Promise<number> {
 }
 
 /** 23:30 in Paris (winter time) on the given day of 2026, as "MM-DD". */
+/** Supabase Cron calls the checks ten minutes after the collection. */
+const CHECKS_AFTER_MS = 10 * 60 * 1000;
+
 export const night = (day: string) => `2026-${day}T22:30:00Z`;
 
 export const FRED_DOWN = { fred: { UNRATE: { status: 503 } } };
@@ -348,7 +353,7 @@ async function answerFor(
 }
 
 /**
- * Runs the nightly collection exactly as in production, at the given moment,
+ * Runs the nightly collection, then the checks ten minutes later, exactly as in production, at the given moment,
  * except that Publishers answer from the saved files in `saved_answers/`,
  * and waiting takes no real time: a stand-in clock moves forward instead.
  * `fred` maps a FRED series code to the saved answer FRED gives tonight;
@@ -388,14 +393,16 @@ export async function runNightAt(
   /**
    * `withoutFredKey`: the FRED_API_KEY setting is missing in Supabase;
    * `withoutSecContact`: the SEC_CONTACT_EMAIL setting is;
-   * `withoutBlsKey`: the BLS_API_KEY setting is.
+   * `withoutBlsKey`: the BLS_API_KEY setting is;
+   * `withoutChecks`: the checks' own call never comes, or is cut off before it records anything.
    */
-  { withoutFredKey = false, withoutSecContact = false, withoutBlsKey = false }: {
+  { withoutFredKey = false, withoutSecContact = false, withoutBlsKey = false, withoutChecks = false }: {
     withoutFredKey?: boolean;
     withoutSecContact?: boolean;
     withoutBlsKey?: boolean;
+    withoutChecks?: boolean;
   } = {},
-): Promise<{ requests: PublisherRequest[] }> {
+): Promise<{ requests: PublisherRequest[]; checksDatabaseRequests: number }> {
   const requests: PublisherRequest[] = [];
   let clock = 0;
   const fakeFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -487,7 +494,20 @@ export async function runNightAt(
       return Promise.resolve();
     },
   });
-  return { requests };
+  let checksDatabaseRequests = 0;
+  if (!withoutChecks) {
+    const db = createClient(url, env("SUPABASE_SECRET_KEY"), {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: (input, init) => {
+          checksDatabaseRequests++;
+          return fetch(input, init);
+        },
+      },
+    });
+    await runNightlyChecks({ db, now: new Date(Date.parse(isoMoment) + CHECKS_AFTER_MS) });
+  }
+  return { requests, checksDatabaseRequests };
 }
 
 /** The requests that asked FRED for one Series. */
@@ -599,4 +619,20 @@ export async function runProblemIssuesJob(
   await updateFirstReportIssues(job);
   await openOpeningIssues(job);
   await sendWeeklySummary({ ...job, now: new Date(isoMoment) });
+}
+
+/**
+ * Runs the part of the morning issues job that tells the Owner the checks
+ * did not finish. Apart from `runProblemIssuesJob`, whose tests let weeks
+ * pass between two nights.
+ */
+export async function runUnfinishedChecksJob(
+  github: ReturnType<typeof fakeGitHub>,
+  isoMoment: string,
+): Promise<void> {
+  await updateUnfinishedChecksIssue({
+    status: visitor,
+    github: { repository: REPO, token: TEST_GITHUB_TOKEN, fetch: github.fetch },
+    now: new Date(isoMoment),
+  });
 }

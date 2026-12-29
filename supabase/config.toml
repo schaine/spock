@@ -433,3 +433,7 @@ enabled = true
 # function checks the key itself (withSupabase, auth "secret").
 [functions.collect]
 verify_jwt = false
+
+# The nightly checks: called and protected the same way.
+[functions.check]
+verify_jwt = false

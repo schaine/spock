@@ -7,6 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { updateFirstReportIssues } from "./first_report_issues.ts";
 import { openOpeningIssues } from "./opening_issues.ts";
 import { updateProblemIssues } from "./series_problem_issues.ts";
+import { updateUnfinishedChecksIssue } from "./unfinished_checks_issue.ts";
 import { sendWeeklySummary } from "./weekly_summary.ts";
 
 function setting(name: string): string {
@@ -27,6 +28,7 @@ for (
   const part of [
     () => updateProblemIssues(job),
     () => updateFirstReportIssues(job),
+    () => updateUnfinishedChecksIssue({ ...job, now: new Date() }),
     () => openOpeningIssues(job),
     () => sendWeeklySummary({ ...job, now: new Date() }),
   ]

@@ -1,12 +1,13 @@
 // The nightly collection: for each Series due tonight, ask its Publisher's
 // collector for the values, then record the check in the database, which
 // stores new values, replaces revised ones (ADR 0005: latest values only),
-// writes the Update log and updates the check status in one transaction.
+// writes the Update log and updates the check status in one transaction. The
+// checks then judge what it stored, in a call of their own (`checks.ts`).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import { collectors } from "./collectors/index.ts";
 import { type CollectorTools, type Observation, PublisherError, type SeriesToCollect } from "./collectors/collector.ts";
 import { computations, type ComputedInput, type InputValues } from "./computed_series.ts";
-import { runChecks } from "./checks.ts";
+import { taskAt } from "./nightly_task.ts";
 
 export interface NightlyRunInput extends CollectorTools {
   /** A database client with the collection's rights (the secret key). */
@@ -28,22 +29,6 @@ interface SeriesRow {
   entered_from: string | null;
   first_report_at: string | null;
   series_checks: { last_success_at: string | null } | null;
-}
-
-type Task = "collect" | "retry" | "nothing";
-
-/**
- * Supabase Cron runs on UTC, so it calls the collection at both UTC times
- * that can be 23:30 or 05:30 in Paris (summer and winter time). Paris time
- * decides what each call does.
- */
-function taskAt(now: Date): Task {
-  const parisHour = Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(now),
-  );
-  if (parisHour === 23) return "collect";
-  if (parisHour === 5) return "retry";
-  return "nothing";
 }
 
 /** At 05:30, a Series is collected again only if it has not succeeded since the evening before. */
@@ -86,9 +71,6 @@ export async function runNightlyCollection({ db, now, fetch, secret, clock, wait
   // After the Series' own lines, so a first load reads "History loaded", then its Breaks.
   const { error: breaksError } = await db.rpc("log_new_breaks", { p_checked_at: now.toISOString() });
   if (breaksError) throw breaksError;
-
-  // Last, once tonight's values, Revisions and Breaks are stored (spec #115).
-  await runChecks(db, now);
 }
 
 /**
