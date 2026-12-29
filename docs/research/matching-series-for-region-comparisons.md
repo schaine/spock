@@ -54,7 +54,7 @@ one point.
 
 ## Job openings (Indicator 3)
 
-### Candidates
+### Candidates: job openings
 
 All are free. Updates arrive monthly for the US, quarterly for Eurostat.
 
@@ -122,7 +122,7 @@ the published US rate in all 311 months, to within rounding. For October
 Eurostat itself says French, Italian and Danish figures are "not strictly
 comparable", and flags every French value "definition differs" [V].
 
-### Side by side
+### Side by side: job openings
 
 | | US | France | EU |
 | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ this is a Break.
 
 ## Labour share of income (Indicator 9)
 
-### Candidates
+### Candidates: labour share
 
 | Region | Publisher and code | Unit, frequency | First to latest | Verdict |
 | --- | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ For the EU it gives 62.75 against 62.82 published; how AMECO combines the
 member states was not found. AMECO's US pay and GDP for 2025 equal BEA's
 ($15,719 billion and $30,861 billion) [V].
 
-### Side by side
+### Side by side: labour share
 
 | | US | France | EU |
 | --- | --- | --- | --- |
@@ -283,7 +283,7 @@ EU already, so it should not wait for the rest.**
 
 Read, not changed.
 
-**Job openings**
+### For job openings
 
 - **The counts must stay**, for W5 only. W5 divides job openings by the number
   of unemployed people (ADR 0007), which needs `JTSJOL` for the US and
@@ -302,7 +302,7 @@ Read, not changed.
 - The unit `percent` already reads "% of jobs" on tiles and passes the Same
   scale test (`measures.ts`), so Level appears without further work.
 
-**Labour share**
+### For the labour share
 
 - One new Series for the US, read by the AMECO collector, with the same unit
   as the others: "percent of GDP at factor cost".
@@ -310,7 +310,7 @@ Read, not changed.
   "quarterly": `breakdowns.ts` strips that word and would treat it as the main
   Series, and prefer it.
 
-**Both**
+### For both
 
 - Unusual values are judged on one Series per Indicator and Region. It should
   be the one the card shows. Past Unusual values of the US and France for job
@@ -335,7 +335,7 @@ Read, not changed.
 
 **Title:** Compare job openings and the labour share on the Same scale
 
-**What to build**
+### What to build
 
 1. Job openings (3): show `JTSJOR` (US) and Eurostat's `JVR`, all firm sizes,
    seasonally adjusted (France, EU). Show the industry groups as rates. Keep
@@ -348,7 +348,7 @@ Read, not changed.
 5. AMECO: never store a year whose figure was published before that year was
    over. **This can be a separate, earlier ticket.**
 
-**Done when**
+### Done when
 
 - [ ] With All regions, both cards open on Level, with one unit for the three
       Regions; Index 100 and 12-month change are still offered.
