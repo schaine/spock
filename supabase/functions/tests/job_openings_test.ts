@@ -48,7 +48,7 @@ Deno.test("job openings are shown as rates in every Region, the total adjusted a
   ]);
 });
 
-Deno.test("Series Spock no longer follows are not collected, and the Update log keeps what it said of them", async () => {
+Deno.test("Series Spock no longer follows are not collected", async () => {
   await resetCollectedData();
   await runNightAt(night("12-01"), EVERY_PUBLISHER);
 

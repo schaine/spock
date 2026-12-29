@@ -119,16 +119,16 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
 };
 
 /**
- * What a Visitor should know before comparing Regions on the Same scale, on the Sources page, where Publishers
- * do not measure quite the same thing (issue #214). Keyed by the Indicator's number.
+ * What a Visitor should know before comparing Regions, on the Sources page (issue #214). Keyed by the
+ * Indicator's number.
  */
 export const COMPARISON_NOTES: Record<number, string> = {
   3:
     "Regions count job openings differently, so compare their moves rather than their sizes. The United States counts " +
     "only jobs that can start within 30 days, and includes government jobs. France leaves out public administration.",
   9:
-    "The European Commission counts each self-employed person as earning an average employee's pay. How far apart " +
-    "Regions are depends on that choice.",
+    "For France and the EU, the European Commission counts each self-employed person as earning an average " +
+    "employee's pay. How far apart they are depends on that choice.",
 };
 
 /** What Leading and Lagging mean, in a few words (GLOSSARY.md). */

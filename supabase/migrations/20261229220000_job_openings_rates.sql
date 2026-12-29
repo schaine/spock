@@ -71,7 +71,10 @@ where d.series_id = unadjusted.id
 --    opens no issue for the Owner, as for any Series judged for the first
 --    time. Those recorded from the counts that the rates do not open are
 --    marked "No longer met after a change to the checks" (ADR 0007).
-delete from public.check_status where kind = 'unusual_value' and indicator_number = 3;
+--    The same goes for W5 in the EU, whose Series changes in step 6.
+delete from public.check_status
+where (kind = 'unusual_value' and indicator_number = 3)
+  or (kind = 'divergence' and watched_relationship_number = 5 and region_code = 'EU');
 
 -- 8. France's change of method in the fourth quarter of 2015 (ADR 0006):
 --    its quality report says that a better correction of missing answers
