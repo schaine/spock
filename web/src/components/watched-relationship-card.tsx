@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { DivergenceFiguresView } from "@/components/divergence-chart";
 import { PatternFiguresView } from "@/components/pattern-chart";
-import { ICON_BUTTON, ICON_BUTTONS_GAP } from "@/components/icon-button";
+import { ICON_BUTTON, ICON_BUTTONS } from "@/components/icon-button";
 import { InfoPanel } from "@/components/info-panel";
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { TEXT_LINK } from "@/components/text-link";
@@ -46,7 +46,7 @@ export function WatchedRelationshipCard({
           <h3 id={titleId} className="font-display text-heading-2">
             {relationship.question}
           </h3>
-          <div className={`flex shrink-0 items-center ${ICON_BUTTONS_GAP}`}>
+          <div className={ICON_BUTTONS}>
             <WatchedRelationshipInfo relationship={relationship} statuses={statuses} past={past} />
             <ExpandLink relationship={relationship} region={region} period={period} />
           </div>

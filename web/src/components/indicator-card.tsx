@@ -6,7 +6,7 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DetectionBanner } from "@/components/detection-banner";
-import { ICON_BUTTON, ICON_BUTTONS_GAP } from "@/components/icon-button";
+import { ICON_BUTTON, ICON_BUTTONS } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { type ChartExplained, IndicatorInfo } from "@/components/indicator-info";
 import { MeasureSwitch } from "@/components/measure-switch";
@@ -120,7 +120,7 @@ export function IndicatorCard({
         <h3 id={titleId} className="min-w-0 font-display text-heading-3">
           {name}
         </h3>
-        <div className={`flex shrink-0 items-center ${ICON_BUTTONS_GAP}`}>
+        <div className={ICON_BUTTONS}>
           <IndicatorInfo {...infoProps(number, name, timing, measured?.figures)} />
           <Link
             to="/data/$indicator"

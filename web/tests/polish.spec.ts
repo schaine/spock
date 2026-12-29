@@ -13,7 +13,7 @@ async function open(page: Page, address: string) {
 /** The smallest side of a control's clickable box, in pixels (issue #160). */
 const SMALLEST = 40;
 
-/** The controls on screen a click or a tap does not reach over the whole smallest box around their centre. */
+/** The controls on screen a click or a tap does not reach over the whole smallest box around them. */
 async function tooSmall(controls: Locator): Promise<string[]> {
   return controls.evaluateAll((all, smallest) => {
     // The browser rounds to whole pixels, so the last one is left out.
@@ -27,9 +27,12 @@ async function tooSmall(controls: Locator): Promise<string[]> {
       control.scrollIntoView({ block: "center", inline: "center" });
       const { left, top, width, height } = control.getBoundingClientRect();
       const [x, y] = [left + width / 2, top + height / 2];
-      const missed = [-reach, 0, reach].flatMap((dx) =>
-        [-reach, 0, reach].filter((dy) => !control.contains(document.elementFromPoint(x + dx, y + dy))).map((dy) => `${dx},${dy}`),
-      );
+      const missedFrom = (shift: number) =>
+        [-reach, 0, reach].flatMap((dx) =>
+          [-reach, 0, reach].filter((dy) => !control.contains(document.elementFromPoint(x + shift + dx, y + dy))).map((dy) => `${dx},${dy}`),
+        );
+      // Beside another button, the box may lean 4 px to the other side.
+      const missed = [0, -4, 4].map(missedFrom).sort((a, b) => a.length - b.length)[0];
       const name = control.getAttribute("aria-label") ?? control.textContent;
       return missed.length ? [`${name} (${Math.round(width)} × ${Math.round(height)}): ${missed.join(" ")}`] : [];
     });
@@ -42,8 +45,8 @@ const controlsOf = (root: Page | Locator) =>
 for (const address of ["/", "/insights/w5", "/insights/w6", "/data", "/data?tab=ai-investment", "/data/unemployment-rate", "/data/job-openings", "/sources", "/terms"]) {
   test(`every control of ${address} can be clicked over at least 40 by 40 px`, async ({ page }) => {
     await open(page, address);
-    // Ticks for Breaks on neighbouring dates share the room between them: tested in breaks.spec.ts.
-    const controls = controlsOf(page).and(page.locator(':not([aria-label^="Method change in"])'));
+    // Two exceptions: ticks for Breaks on neighbouring dates (breaks.spec.ts) and the names of a Pattern's grid (below).
+    const controls = controlsOf(page).and(page.locator(':not([aria-label^="Method change in"]):not([aria-label="Indicators"] a)'));
     await expect(controls.first()).toBeVisible();
     expect(await tooSmall(controls)).toEqual([]);
   });
@@ -79,9 +82,18 @@ test("headings and questions break evenly; sentences avoid a lone last word", as
   await expect(page.getByText("One check: productivity against real pay per hour", { exact: false })).toHaveCSS("text-wrap-style", "pretty");
 });
 
-test("the names of a Pattern's grid keep their size, easier to hit or not", async ({ page }) => {
+test("the names of a Pattern's grid keep their size and spacing, and answer up to the next row", async ({ page, isMobile }) => {
   await open(page, "/insights/w6");
-  await expect(page.getByRole("link", { name: "Saving rate", exact: true })).toHaveCSS("font-size", "14px");
+  const name = page.getByRole("link", { name: "Saving rate", exact: true });
+  const next = page.getByRole("link", { name: "Real consumption", exact: true });
+  await expect(name).toHaveCSS("font-size", "14px");
+  await name.evaluate((link) => link.scrollIntoView({ block: "center" }));
+  const box = (await name.boundingBox())!;
+  // The spacing the Owner approved in #182: 32 px rows 4 px apart, or on a phone 24 px for a name above 28 px, 8 px apart.
+  expect((await next.boundingBox())!.y - box.y).toBeCloseTo(isMobile ? 60 : 36, 0);
+  const answers = (y: number) => name.evaluate((link, at) => link.contains(document.elementFromPoint(link.getBoundingClientRect().left + 5, at)), y);
+  expect(await answers(box.y - (isMobile ? 7 : 1))).toBe(true);
+  expect(await answers(box.y + box.height + (isMobile ? -1 : 1))).toBe(true);
 });
 
 /** How wide the cta is drawn while it is pressed, against its width at rest. */

@@ -49,9 +49,8 @@ interface GridLayout {
   /** The room left of the plot. */
   left: number;
 }
-// At least 40 px from one name to the next, or above a row, so each name is a link easy to hit (design-system/README.md, Polish).
-const GRID_ON_COMPUTER: GridLayout = { nameHeight: 0, cellHeight: 32, gap: 8, left: 264 };
-const GRID_ON_PHONE: GridLayout = { nameHeight: 40, cellHeight: 28, gap: 0, left: MARGIN.left };
+const GRID_ON_COMPUTER: GridLayout = { nameHeight: 0, cellHeight: 32, gap: 4, left: 264 };
+const GRID_ON_PHONE: GridLayout = { nameHeight: 24, cellHeight: 28, gap: 8, left: MARGIN.left };
 
 const rowHeight = ({ nameHeight, cellHeight, gap }: GridLayout) => nameHeight + cellHeight + gap;
 /** The top of a row's cells, from the top of the plot. */
@@ -404,7 +403,7 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
       {rows.map((r, row) => (
         <li
           key={r.indicator}
-          className={cn("absolute flex whitespace-pre text-label-2 font-semibold text-foreground", beside ? "items-center" : "items-end [&>*]:pb-1")}
+          className="absolute flex items-center whitespace-pre text-label-2 font-semibold text-foreground"
           style={{
             left: beside ? 0 : grid.left,
             top: MARGIN.top + cellTop(grid, row) - grid.nameHeight,
@@ -416,14 +415,15 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
             search={dataChoicesFor(region, period)}
             hash={r.slug}
             className={cn(
-              "relative flex h-full underline-offset-4 hover:underline active:text-muted-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              // The gap between two rows, on a computer.
-              beside ? "hit-area items-center" : "items-end",
+              "relative flex h-full items-center underline-offset-4 hover:underline active:text-muted-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              // It answers over the gap between two rows too, never over the cells, which have their own tooltips.
+              "after:absolute after:inset-x-0",
+              beside ? "after:-inset-y-0.5" : "after:-top-2 after:bottom-0",
             )}
           >
             {nameWords(r)}
           </Link>
-          <span>{` · ${r.watched}`}</span>
+          {` · ${r.watched}`}
         </li>
       ))}
     </ul>

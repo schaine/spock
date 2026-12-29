@@ -8,7 +8,7 @@ The card for one Watched relationship on the Insights dashboard: its question an
 
 Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a Pattern's bars (#185), the "i" (#153) and its Past list (#154) are built.
 
-- **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, 32 px round, each in a 40 px hit area (44 px on a phone; README, Polish), `gap-2` apart (`gap-3` on a phone).
+- **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, 32 px round, each in a 40 px hit area (44 px on a phone; README, Polish), `gap-2` apart (`gap-1` on a phone, each hit area leaning away from the other button).
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
 - **Nothing else above the chart:** no id or kind chip, no status line and no Detection banner. One exception: W9 keeps its "Worldwide" chip on the card, since it explains why the Region choice does not change its chart; it sits at the right of the "Linked to" line, as on its Large view.
 - **"i" panel**, opened by a click, a tap or the keyboard, never by hover (a `Popover` on a computer, a `Sheet` from the bottom on a phone, as on the Chart card). In this order:
@@ -32,6 +32,6 @@ The Expand button opens one Watched relationship on its own page, with its own a
 
 **When it cannot load,** the Large view says "Couldn't load this Watched relationship", with "Reload data".
 
-**Hit areas and states** (README, Polish): "Linked to [X] Indicators" answers over 40 px in height, 44 px on a phone; so does each line of its list, and each name in a Pattern's grid over 40 px. While pressed, "Linked to" turns `foreground`, a line of the list `bg-chip` and a name in the grid `muted-foreground`.
+**Hit areas and states** (README, Polish): "Linked to [X] Indicators" answers over 40 px in height, 44 px on a phone; so does each line of its list, but each name in a Pattern's grid only over its row and the gap beside it, 36 px (32 px on a phone). While pressed, "Linked to" turns `foreground`, a line of the list `bg-chip` and a name in the grid `muted-foreground`.
 
 The preview still shows the earlier version.
