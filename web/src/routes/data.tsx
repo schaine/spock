@@ -1,9 +1,9 @@
-import { createFileRoute, type ErrorComponentProps, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { IndicatorCard } from "@/components/indicator-card";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { Page } from "@/components/page";
-import { Cta } from "@/components/ui/cta";
+import { PageFailed, PageLoading } from "@/components/page-states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   CORE_FAMILIES,
@@ -24,7 +24,8 @@ export const Route = createFileRoute("/data")({
   loader: () => loadDataDashboardCards(),
   staleTime: Number.POSITIVE_INFINITY,
   component: DataDashboard,
-  errorComponent: DataDashboardError,
+  pendingComponent: () => <PageLoading title="Data" />,
+  errorComponent: ({ error }) => <PageFailed title="Data" what="the Data dashboard" error={error} />,
 });
 
 function DataDashboard() {
@@ -111,21 +112,4 @@ function useOpenOnLinkedCard(cards: DataDashboardCards, tab: CoreFamilySlug) {
     handled.current = true;
     document.getElementById(slug)?.scrollIntoView({ block: "start" });
   }, [cards, tab, navigate]);
-}
-
-/** When the list of cards cannot be read, the page says so calmly and offers to try again. */
-function DataDashboardError({ error }: ErrorComponentProps) {
-  const router = useRouter();
-  // The reason goes to the browser's console, for diagnosis; the page stays calm.
-  useEffect(() => console.error("Couldn't load the Data dashboard:", error), [error]);
-  return (
-    <Page title="Data">
-      <div className="mt-8 flex flex-col items-start gap-4">
-        <p className="text-label-1 text-muted-foreground">Couldn't load the Data dashboard</p>
-        <Cta variant="secondary" onClick={() => router.invalidate()}>
-          Reload data
-        </Cta>
-      </div>
-    </Page>
-  );
 }

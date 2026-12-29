@@ -80,8 +80,11 @@ test("on a 375 px phone, a rebased chart's tooltip fits the screen, each Region'
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   for (const region of ["US", "EU", "FR"]) {
-    const name = (await values.getByText(region, { exact: true }).boundingBox())!;
-    expect(name.height).toBeLessThan(24);
+    // The chart draws the tooltip a second time just after the key press: a name replaced meanwhile is measured again.
+    await expect(async () => {
+      const name = await values.getByText(region, { exact: true }).boundingBox();
+      expect(name?.height).toBeLessThan(24);
+    }).toPass({ timeout: 5000 });
   }
 });
 

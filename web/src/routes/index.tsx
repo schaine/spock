@@ -1,9 +1,9 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/components/page";
+import { LoadFailed, PageLoading } from "@/components/page-states";
 import { RegionAndPeriod } from "@/components/region-and-period";
 import { SectionHeader } from "@/components/section-header";
 import { StatusGrid } from "@/components/status-grid";
-import { Cta } from "@/components/ui/cta";
 import { WatchedRelationshipCard } from "@/components/watched-relationship-card";
 import { insightsChoicesFrom } from "@/lib/dashboard-choices";
 import type { Region } from "@/lib/indicator-data";
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/")({
         return null;
       }),
   staleTime: Number.POSITIVE_INFINITY,
+  pendingComponent: () => <PageLoading title="Insights" />,
   component: InsightsDashboard,
 });
 
@@ -43,7 +44,6 @@ function InsightsDashboard() {
       }))
     : [];
   const navigate = Route.useNavigate();
-  const router = useRouter();
   // A cell of the Status grid chooses its Region for the charts, kept in the address, then brings its card into view.
   // W8's and W9's cell covers every Region, so it leaves the Region alone (null).
   const choose = async (relationship: number, chosen: Region | null) => {
@@ -70,14 +70,7 @@ function InsightsDashboard() {
           onChange={(change) => navigate({ search: (previous) => ({ ...previous, ...change }) })}
         />
       </div>
-      {!loaded && (
-        <div className="mt-8 flex flex-col items-start gap-4">
-          <p className="text-label-1 text-muted-foreground">Couldn't load the Watched relationships</p>
-          <Cta variant="secondary" onClick={() => router.invalidate()}>
-            Reload data
-          </Cta>
-        </div>
-      )}
+      {!loaded && <LoadFailed what="the Watched relationships" />}
       <div className="mt-8 flex flex-col gap-16">
         {SECTIONS.map((section) => (
           <section key={section.number} aria-labelledby={`section-${section.number}`} className="flex flex-col gap-8">

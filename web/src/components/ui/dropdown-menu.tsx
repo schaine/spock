@@ -44,7 +44,7 @@ function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof D
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "flex cursor-pointer select-none items-center rounded-sm px-3 py-2.5 text-label-1 outline-hidden data-[highlighted]:bg-muted",
+        "flex min-h-(--hit-area) cursor-pointer select-none items-center rounded-sm px-3 py-2.5 text-label-1 outline-hidden data-[highlighted]:bg-muted data-[highlighted]:active:bg-chip",
         className,
       )}
       {...props}

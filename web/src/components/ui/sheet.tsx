@@ -4,6 +4,7 @@
 import { X } from "@phosphor-icons/react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type * as React from "react";
+import { ICON_BUTTON } from "@/components/icon-button";
 import { cn } from "@/lib/utils";
 
 function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -46,7 +47,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-        <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <SheetPrimitive.Close className={cn(ICON_BUTTON, "absolute top-4 right-4")}>
           <X size={20} weight="bold" aria-hidden="true" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>

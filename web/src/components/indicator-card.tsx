@@ -6,7 +6,7 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DetectionBanner } from "@/components/detection-banner";
-import { ICON_BUTTON } from "@/components/icon-button";
+import { ICON_BUTTON, ICON_BUTTONS } from "@/components/icon-button";
 import { CHART_HEIGHT, IndicatorChart, rebasedOn } from "@/components/indicator-chart";
 import { type ChartExplained, IndicatorInfo } from "@/components/indicator-info";
 import { MeasureSwitch } from "@/components/measure-switch";
@@ -120,7 +120,7 @@ export function IndicatorCard({
         <h3 id={titleId} className="min-w-0 font-display text-heading-3">
           {name}
         </h3>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={ICON_BUTTONS}>
           <IndicatorInfo {...infoProps(number, name, timing, measured?.figures)} />
           <Link
             to="/data/$indicator"
@@ -348,7 +348,7 @@ function TotalAndCompanies({
       <li className="mb-1 flex w-full min-w-0">
         <Tile
           {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
-          className={cn(TILE, "flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
+          className={cn(TILE, "flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5", onToggle && [TILE_BUTTON, pressed(shown)], shown ? TILE_ON : TILE_OFF)}
         >
           <span className="flex items-center gap-2 whitespace-nowrap">
             <LineSample style={total.style} />
@@ -366,8 +366,8 @@ function TotalAndCompanies({
         const { shown = true, onToggle } = toggling(company);
         return (
           <li key={company.name}>
-            {/* Two rows of chips: 36 px each, so their hit areas never overlap. */}
-            <Toggle className="h-9" pressed={shown} onPressedChange={onToggle} disabled={!onToggle}>
+            {/* Several rows of chips: 40 px each, so their hit areas never overlap. */}
+            <Toggle className="h-10" pressed={shown} onPressedChange={onToggle} disabled={!onToggle}>
               {company.name}
               <span className="text-muted-foreground">
                 {tileFigure(company.latest.value, company.unit, company.decimals).figure}
@@ -383,9 +383,11 @@ function TotalAndCompanies({
 }
 
 const TILE = "flex w-full min-w-0 rounded-md border bg-white px-4 text-left transition-opacity duration-150 motion-reduce:transition-none";
-const TILE_BUTTON = "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const TILE_BUTTON = "cursor-pointer hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const TILE_ON = "border-muted";
 const TILE_OFF = "border-dashed border-border opacity-55";
+/** Pressing fades a tile, a hidden one from its own 55%. */
+const pressed = (shown: boolean) => (shown ? "active:opacity-70" : "active:opacity-40");
 
 /** A latest value, with its change over a year in a pill where it is known. */
 function FigureAndChange({ line, figure, value }: { line: LineFigures; figure: string; value: number }) {
@@ -433,7 +435,7 @@ function LatestValue({
     <li className="flex min-w-0">
       <Tile
         {...(onToggle && { type: "button" as const, "aria-pressed": shown, onClick: onToggle })}
-        className={cn(TILE, "flex-col items-start gap-2.5 py-3.5", onToggle && TILE_BUTTON, shown ? TILE_ON : TILE_OFF)}
+        className={cn(TILE, "flex-col items-start gap-2.5 py-3.5", onToggle && [TILE_BUTTON, pressed(shown)], shown ? TILE_ON : TILE_OFF)}
       >
         {/* On a phone the name and the value share one line, so the stacked tiles stay short. */}
         <span className="flex w-full min-w-0 flex-col items-start gap-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-3">
@@ -468,8 +470,7 @@ function OneLine({ text, className }: { text: string; className?: string }) {
   return (
     <Tooltip open={open && cut} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        {/* Not cn(): it takes text-label-2 (a size) and text-muted-foreground (a colour) for one another. */}
-        <span ref={line} className={`w-full truncate ${className ?? ""}`}>
+        <span ref={line} className={cn("w-full truncate", className)}>
           {text}
         </span>
       </TooltipTrigger>

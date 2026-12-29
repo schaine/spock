@@ -43,3 +43,21 @@ test("a Region not shown shows none of its Breaks", async ({ page }) => {
   await expect(card.getByRole("img", { name: /Unemployment rate, US/ })).toBeVisible();
   await expect(card.getByRole("button", { name: /^Method change/ })).toHaveCount(0);
 });
+
+test("a tick can be hit over at least 40 by 40 px, and never over its neighbour", async ({ page }) => {
+  await openData(page);
+  const ticks = page.getByRole("button", { name: /^Method change in/ });
+  await expect(unemployment(page).getByRole("button", { name: /^Method change in FR/ })).toBeVisible();
+  await expect(page.getByText(/^Loading /)).toHaveCount(0);
+  const boxes = (await Promise.all((await ticks.all()).map((tick) => tick.boundingBox()))).map((box) => box!);
+  // The unemployment rate's one tick has no neighbour.
+  const alone = (await unemployment(page).getByRole("button", { name: /^Method change in FR/ }).boundingBox())!;
+  expect(Math.round(alone.width)).toBe(40);
+  expect(Math.round(alone.height)).toBe(40);
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart = a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart).toBe(true);
+    }
+  }
+});

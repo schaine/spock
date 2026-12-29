@@ -414,7 +414,12 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
             to="/data"
             search={dataChoicesFor(region, period)}
             hash={r.slug}
-            className="flex h-full items-center underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(
+              "relative flex h-full items-center underline-offset-4 hover:underline active:text-muted-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              // It answers over the gap between two rows too, never over the cells, which have their own tooltips.
+              "after:absolute after:inset-x-0",
+              beside ? "after:-inset-y-0.5" : "after:-top-2 after:bottom-0",
+            )}
           >
             {nameWords(r)}
           </Link>

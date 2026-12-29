@@ -48,6 +48,16 @@ Three **kind colours** mark the kind of a detection: one for Unusual value, one 
 
 **Charts.** Monochrome: black, grey and silver, dashed gridlines, pale episode bands. Cyan only for the one value put forward. Details in `data-visualisation.md`.
 
+## Polish
+
+Small details that hold on every screen (Owner, 2026-12-11, issue #160). The global part is in `code/app.css`.
+
+1. **Tabular numbers.** The metric text styles (`text-metric-0`, `text-metric-1`, `text-metric-2`) carry `tabular-nums`: digits of one width, so a value does not jiggle when it changes. They are in Newsreader, which has such digits. **Urbanist has none**, so its numbers (axis labels, tooltips, Status grid, dates) keep their natural widths; do not add `tabular-nums` to them, it would do nothing.
+2. **Text wrapping.** Headings break evenly (`text-wrap: balance` on `h1` to `h6`; `text-balance` on a question that is not a heading, as in the Status grid). Paragraphs avoid a lone last word (`text-wrap: pretty` on `p`; `text-pretty` on prose in another element). Never on metric values.
+3. **Hit areas.** Every control answers over at least 40 × 40 px, 44 × 44 px on a phone where the layout allows. When it looks smaller, add `relative hit-area`: an invisible area around it, `--hit-area` wide and high. Nothing around the control may cut what overflows it (`overflow-hidden`, `overflow-x-auto`). Two hit areas never overlap: leave 8 px between two 32 px buttons (`gap-2`); in a card's header on a phone, where the title needs the room, 4 px (`gap-1`), each hit area leaning 4 px away from the other button. Three exceptions: a link inside a sentence keeps its line's height; Break ticks close together share the room between them; a name in a Pattern's grid answers over its row and the gap beside it only (36 px, 32 px on a phone), so the grid keeps its spacing (Owner, 2026-12-29).
+4. **States are not optional.** Every control has default, hover, pressed and focus, and disabled where it can be disabled. On a grey or white fill, hover is one step darker and pressed one more (`muted`, `chip`, `hairline`); a chip and a tile fade to 70% while pressed (a hidden tile, from 55% to 40%); a link is underlined on hover and turns `foreground` while pressed (`muted-foreground` where it is black already). Every block that shows data has a loading state (Loading skeleton), an empty one ("No data for FR") and an error one ("Couldn't load [what]" with a secondary cta "Reload data").
+5. **Reduced motion.** When the device asks for it (`prefers-reduced-motion: reduce`), `code/app.css` stops every animation and transition. A change of size or place on press is written with `motion-safe:`, as the cta's 90%, so it does not happen at all. Colour and opacity may still change, at once.
+
 ## Iconography
 
 Almost none. Spock speaks in numbers and words. Icons come from Phosphor (`@phosphor-icons/react`), always `currentColor` so they match their label: bold 14 px in a cta (default `ArrowClockwise`, swappable, can be hidden); bold 20 px in the navigation dock (`Lightbulb` Insights, `Table` Data, `BookOpenText` Sources, `Notepad` Notes). No emoji, no warning icons, and the detection banner never carries an icon. No logo file yet: the wordmark is "Spock" set in Newsreader 600 at `heading-2` size. The navigation dock does not carry it.

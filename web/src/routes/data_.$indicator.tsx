@@ -9,6 +9,7 @@ import { frequencyWords, IndicatorFiguresView, infoProps, useIndicatorFigures, u
 import { CHART_HEIGHT } from "@/components/indicator-chart";
 import { IndicatorInfo } from "@/components/indicator-info";
 import { Page } from "@/components/page";
+import { PageFailed, PageLoading } from "@/components/page-states";
 import { PeriodChoice, RegionAndPeriod } from "@/components/region-and-period";
 import { BackTo, TitleTrail } from "@/components/title-trail";
 import { Card } from "@/components/ui/card";
@@ -51,6 +52,8 @@ export const Route = createFileRoute("/data_/$indicator")({
   },
   staleTime: Number.POSITIVE_INFINITY,
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Data"} · Spock` }] }),
+  pendingComponent: () => <PageLoading title="Data" />,
+  errorComponent: ({ error }) => <PageFailed title="Data" what="this Indicator" error={error} />,
   component: LargeView,
 });
 
