@@ -64,6 +64,10 @@ jobs:
           deno check supabase/functions/ problem_issues/
           deno lint supabase/functions/ problem_issues/
           deno fmt --check supabase/functions/ problem_issues/
+      - name: Keep the test database's ports free
+        # Linux may give them to any outgoing connection, a download for example,
+        # and the database then cannot start ("address already in use").
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the test database
         run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Run this group's tests
@@ -86,6 +90,9 @@ jobs:
         with:
           # Keep the same version as the data-tests job.
           version: 3.3.0
+      - name: Keep the test database's ports free
+        # As in the data-tests job.
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start the test database
         run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - uses: actions/setup-node@v7.1.0
