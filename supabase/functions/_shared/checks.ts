@@ -1,4 +1,4 @@
-// The checks (spec #115, ADR 0007): at the end of each nightly run, judge
+// The checks (spec #115, ADR 0007): ten minutes after each collection, judge
 // each judged Series (one per Indicator and Region; ticket #118) on its level
 // or its change over a year, and each Divergence's gap (tickets #124, #125) on its
 // change over a year, against its own history, or by the rule the Owner set
@@ -7,7 +7,12 @@
 // Patterns, Breadth and check status. The whole history is judged every night, each release
 // only against the releases before it, then the result is reconciled with
 // what is already recorded, so a night run twice records nothing twice.
+//
+// A run has 2 s of computing (Supabase's limit), and each database request
+// costs some: everything is read at the start and written in groups, never
+// one request per Series or per subject.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
+import { taskAt } from "./nightly_task.ts";
 
 /** ADR 0007: the Usual range leaves out the top and bottom 5% of the history. */
 const USUAL_SHARE = 0.95;
@@ -130,49 +135,140 @@ const usualRangeFound = (
 
 type CheckStatus = "checked" | "too_little_history" | "missing_data";
 
-export async function runChecks(db: SupabaseClient, now: Date): Promise<void> {
-  const { data, error } = await db
-    .from("series")
-    .select("id, indicator_number, region_code, frequency, decimals, unit, label, indicators(judged_on, owner_rule)")
-    .eq("judged", true)
-    .order("id");
+/** What the checks read once, at the start of the run. */
+interface Night {
+  db: SupabaseClient;
+  now: Date;
+  /** Tonight's day in Paris. */
+  foundOn: string;
+  /** Every value of each Series judged or compared, oldest first. */
+  values: Map<number, Value[]>;
+  /** The first periods measured the new way, by Series. */
+  majorBreaks: Map<number, string[]>;
+  /** Each subject's check status as the checks last left it, by subject. */
+  lastStatus: Map<string, { status: CheckStatus; checked_at: string }>;
+  regions: { code: string; name: string }[];
+}
+
+/** What tonight's checks say of one subject. */
+interface Judged {
+  subject: Subject;
+  status: CheckStatus;
+  /** Null when its data is missing, so that what is recorded is left as it is. */
+  found: Found[] | null;
+  /** The Series judged, whose Revisions explain one no longer met. */
+  seriesIds: number[];
+  /** For a Pattern only. */
+  patterns?: FoundPattern[];
+}
+
+/** Judges tonight's values, if this call falls at 23:40 or 05:40 in Paris. */
+export async function runNightlyChecks({ db, now }: { db: SupabaseClient; now: Date }): Promise<void> {
+  if (taskAt(now) === "nothing") return;
+
+  const [judgedSeries, divergences, compared, patterns, night] = await Promise.all([
+    readJudgedSeries(db),
+    readDivergences(db),
+    readComparedSeries(db),
+    readPatterns(db),
+    readNight(db, now),
+  ]);
+
+  // Unusual values first: the Divergences' sentences name them, and the Patterns are built from them.
+  const unusualValues = judgedSeries.map((series) => judgeSeries(night, series));
+  await record(night, unusualValues);
+  const recorded = await readUnusualValues(db);
+  const others = [
+    ...divergences.flatMap((divergence) => judgeDivergence(night, divergence, compared, recorded)),
+    ...patterns.flatMap((pattern) => judgePattern(night, pattern, judgedSeries, unusualValues, recorded)),
+  ];
+  await record(night, others);
+  await recordBreadths(night, others);
+  // Last, so that a check status dated tonight means that everything above is recorded.
+  await recordStatuses(night, [...unusualValues, ...others]);
+}
+
+/** The rows of a query, or its error thrown. */
+async function rowsOf<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const { data, error } = await query;
   if (error) throw error;
+  return data as T[];
+}
 
-  const foundOn = parisDate(now);
-  const judgedSeries = data as unknown as JudgedSeries[];
-
-  for (const series of judgedSeries) {
-    const subject: Subject = {
-      kind: "unusual_value",
-      indicator_number: series.indicator_number,
-      watched_relationship_number: null,
-      region_code: series.region_code,
-      compared_region_code: null,
-    };
-    const firstRun = await isFirstRun(db, subject);
-    const frequency = judgedFrequency(series.frequency);
-    const values = frequency === series.frequency
-      ? await valuesOf(db, series.id)
-      : averagedByMonth(await valuesOf(db, series.id));
-    const judged = judgedOn(series);
-    const releases = judge(values, judged, await majorBreaksOf(db, [series.id], frequency));
-    const found = runsOutside(releases, values, releasesInARow(frequency)).map((run) =>
-      usualRangeFound(
-        run,
-        sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
-        basedOn,
-        frequency,
-      )
-    );
-    const ownerRule = series.indicators.owner_rule;
-    const ownerReleases = ownerRule === null ? [] : judgeByOwnerRule(ownerRule, values, releases, series);
-    found.push(...ownerRuleRuns(ownerReleases, releases, values, frequency));
-    await record(db, subject, found, { foundOn, firstRun, seriesIds: [series.id] });
-    await recordStatus(db, subject, statusOf(values, releases, ownerReleases), now);
+/** Every row of a table that grows, read in pages: the API returns at most 1,000 rows at once. */
+async function allRowsOf<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[]> {
+  const pageSize = 1000;
+  const rows: T[] = [];
+  for (let from = 0;; from += pageSize) {
+    const read = await rowsOf<T>(page(from, from + pageSize - 1));
+    rows.push(...read);
+    if (read.length < pageSize) return rows;
   }
+}
 
-  await runDivergenceChecks(db, { now, foundOn });
-  await runPatternChecks(db, { now, foundOn });
+const readJudgedSeries = (db: SupabaseClient) =>
+  rowsOf<JudgedSeries>(
+    db.from("series")
+      .select("id, indicator_number, region_code, frequency, decimals, unit, label, indicators(judged_on, owner_rule)")
+      .eq("judged", true)
+      .order("id"),
+  );
+
+async function readNight(db: SupabaseClient, now: Date): Promise<Night> {
+  const [values, breaks, statuses, regions] = await Promise.all([
+    // Every value Visitors see: the Publisher's, or else a figure entered from its document (Anthropic's prospectus).
+    rowsOf<{ series_id: number; periods: string[]; figures: number[] }>(
+      db.from("values_to_judge").select("series_id, periods, figures"),
+    ),
+    rowsOf<{ series_id: number; period: string }>(
+      db.from("breaks").select("series_id, period").eq("importance", "major"),
+    ),
+    rowsOf<Subject & { status: CheckStatus; checked_at: string }>(
+      db.from("check_status").select(`${SUBJECT_COLUMNS}, status, checked_at`),
+    ),
+    rowsOf<{ code: string; name: string }>(db.from("regions").select("code, name").order("code")),
+  ]);
+  const majorBreaks = new Map<number, string[]>();
+  for (const { series_id, period } of breaks) {
+    majorBreaks.set(series_id, [...majorBreaks.get(series_id) ?? [], period]);
+  }
+  return {
+    db,
+    now,
+    foundOn: parisDate(now),
+    values: new Map(
+      values.map((v) => [v.series_id, v.periods.map((period, i) => ({ period, value: Number(v.figures[i]) }))]),
+    ),
+    majorBreaks,
+    lastStatus: new Map(statuses.map((s) => [keyOf(s), s])),
+    regions,
+  };
+}
+
+function judgeSeries(night: Night, series: JudgedSeries): Judged {
+  const frequency = judgedFrequency(series.frequency);
+  const published = night.values.get(series.id) ?? [];
+  const values = frequency === series.frequency ? published : averagedByMonth(published);
+  const releases = judge(values, judgedOn(series), majorBreaksOf(night, [series.id], frequency));
+  const found = runsOutside(releases, values, releasesInARow(frequency)).map((run) =>
+    usualRangeFound(
+      run,
+      sentence(run.direction, run.opened, releases.slice(0, run.index), values[0].period, series),
+      basedOn,
+      frequency,
+    )
+  );
+  const ownerRule = series.indicators.owner_rule;
+  const ownerReleases = ownerRule === null ? [] : judgeByOwnerRule(ownerRule, values, releases, series);
+  found.push(...ownerRuleRuns(ownerReleases, releases, values, frequency));
+  return {
+    subject: unusualValueOf(series),
+    status: statusOf(values, releases, ownerReleases),
+    found,
+    seriesIds: [series.id],
+  };
 }
 
 /**
@@ -190,52 +286,27 @@ interface Subject {
   compared_region_code: string | null;
 }
 
-/** Narrows a query on openings or check status to one subject. */
-// deno-lint-ignore no-explicit-any
-function ofSubject<Q extends { eq: any; is: any }>(query: Q, subject: Subject): Q {
-  let q = query.eq("kind", subject.kind);
-  q = subject.indicator_number === null
-    ? q.is("indicator_number", null)
-    : q.eq("indicator_number", subject.indicator_number);
-  q = subject.watched_relationship_number === null
-    ? q.is("watched_relationship_number", null)
-    : q.eq("watched_relationship_number", subject.watched_relationship_number);
-  q = subject.region_code === null ? q.is("region_code", null) : q.eq("region_code", subject.region_code);
-  return subject.compared_region_code === null
-    ? q.is("compared_region_code", null)
-    : q.eq("compared_region_code", subject.compared_region_code);
-}
+const unusualValueOf = (series: JudgedSeries): Subject => ({
+  kind: "unusual_value",
+  indicator_number: series.indicator_number,
+  watched_relationship_number: null,
+  region_code: series.region_code,
+  compared_region_code: null,
+});
+
+const SUBJECT_COLUMNS = "kind, indicator_number, watched_relationship_number, region_code, compared_region_code";
+
+/** One subject's key, the same for a row of openings or check status that names it. */
+const keyOf = (s: Subject) =>
+  [s.kind, s.indicator_number, s.watched_relationship_number, s.region_code, s.compared_region_code].join("/");
 
 /**
  * The first night the checks judge this subject with values to judge, so
  * that a subject judged later (#118, #124) has its past labelled too and
  * gives the Owner no issues.
  */
-async function isFirstRun(db: SupabaseClient, subject: Subject): Promise<boolean> {
-  const { count, error } = await ofSubject(
-    db.from("check_status").select("kind", { count: "exact", head: true }),
-    subject,
-  ).neq("status", "missing_data");
-  if (error) throw error;
-  return count === 0;
-}
-
-/**
- * Every value of a Series that Visitors see, oldest first: the Publisher's,
- * or else a figure entered from its document (Anthropic's prospectus), read
- * in pages (the API returns at most 1,000 rows at once).
- */
-async function valuesOf(db: SupabaseClient, seriesId: number): Promise<Value[]> {
-  const pageSize = 1000;
-  const values: Value[] = [];
-  for (let from = 0;; from += pageSize) {
-    const { data, error } = await db.from("values_shown").select("period, value").eq("series_id", seriesId)
-      .order("period").range(from, from + pageSize - 1);
-    if (error) throw error;
-    values.push(...data.map((v) => ({ period: v.period as string, value: Number(v.value) })));
-    if (data.length < pageSize) return values;
-  }
-}
+const isFirstRun = ({ lastStatus }: Night, subject: Subject) =>
+  (lastStatus.get(keyOf(subject))?.status ?? "missing_data") === "missing_data";
 
 /**
  * A Series faster than monthly (financial stress, every day; firms using AI
@@ -272,6 +343,7 @@ function judge(values: Value[], judged: JudgedOn, majorBreaks: string[]): Releas
   const byPeriod = new Map(values.map((v) => [v.period, v.value]));
   const firstPeriod = values[0]?.period;
   const releases: Release[] = [];
+  /** The figures before each release, kept sorted. */
   const past: number[] = [];
   for (const { period, value } of values) {
     const yearEarlier = byPeriod.get(yearBefore(period));
@@ -296,9 +368,21 @@ function judge(values: Value[], judged: JudgedOn, majorBreaks: string[]): Releas
       figure,
       judged: enoughHistory ? judgedAgainst(figure, past) : null,
     });
-    past.push(figure);
+    insertSorted(past, figure);
   }
   return releases;
+}
+
+/** Adds a figure at its place: sorting the whole past again at each release took most of the checks' computing. */
+function insertSorted(sorted: number[], figure: number): void {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] <= figure) low = middle + 1;
+    else high = middle;
+  }
+  sorted.splice(low, 0, figure);
 }
 
 const yearsBetween = (from: string, to: string) => {
@@ -312,8 +396,7 @@ const yearsBetween = (from: string, to: string) => {
  * with k = ceil(95% of n): a level or change above it is bigger than at
  * least 95% of the past, one below it smaller than at least 95% of the past.
  */
-function judgedAgainst(figure: number, past: number[]): NonNullable<Release["judged"]> {
-  const sorted = [...past].sort((a, b) => a - b);
+function judgedAgainst(figure: number, sorted: number[]): NonNullable<Release["judged"]> {
   const k = Math.ceil(USUAL_SHARE * sorted.length);
   const low = sorted[sorted.length - k];
   const high = sorted[k - 1];
@@ -622,7 +705,7 @@ function parisDate(now: Date): string {
     .format(now);
 }
 
-interface RecordedOpening {
+interface RecordedOpening extends Subject {
   id: number;
   opened_period: string;
   ended_period: string | null;
@@ -637,67 +720,76 @@ interface RecordedOpening {
  * the one recorded when the kind, the subject, the Region and the period it
  * opened match.
  */
-async function record(
-  db: SupabaseClient,
-  subject: Subject,
-  found: Found[],
-  { foundOn, firstRun, seriesIds }: { foundOn: string; firstRun: boolean; seriesIds: number[] },
-): Promise<void> {
-  const { data, error } = await ofSubject(
-    db.from("openings").select("id, opened_period, ended_period, no_longer_met_on, sentence"),
-    subject,
+async function record(night: Night, judged: Judged[]): Promise<void> {
+  const { db, foundOn } = night;
+  const openings = await allRowsOf<RecordedOpening>((from, to) =>
+    db.from("openings").select(`id, ${SUBJECT_COLUMNS}, opened_period, ended_period, no_longer_met_on, sentence`)
+      .in("kind", [...new Set(judged.map((j) => j.subject.kind))]).order("id").range(from, to)
   );
-  if (error) throw error;
-  const recorded = new Map((data as RecordedOpening[]).map((o) => [o.opened_period, o]));
+  const openingsOf = Map.groupBy(openings, keyOf);
+  const results = judged.flatMap(({ subject, found, seriesIds }) =>
+    found === null ? [] : [{
+      subject,
+      found,
+      seriesIds,
+      recorded: new Map((openingsOf.get(keyOf(subject)) ?? []).map((o) => [o.opened_period, o])),
+    }]
+  );
 
   // A past period a Revision or a change to the checks now opens is recorded like any other found tonight: dated the
   // day Spock found it, not labelled as found on the first run.
-  const added = found.filter((f) => !recorded.has(f.openedPeriod)).map((f) => ({
-    ...subject,
-    direction: f.direction,
-    basis: f.basis,
-    opened_period: f.openedPeriod,
-    found_on: foundOn,
-    found_on_first_run: firstRun,
-    label: firstRun ? `Found on ${formatDay(foundOn)}, from today's figures` : null,
-    ended_period: f.endedPeriod,
-    no_longer_open_on: f.endedPeriod === null ? null : foundOn,
-    based_on: f.basedOn,
-    usual_range_low: f.usualRange?.low ?? null,
-    usual_range_high: f.usualRange?.high ?? null,
-    sentence: f.sentence + (f.endedSentence ?? ""),
-  }));
-  if (added.length > 0) {
-    const { error: insertError } = await db.from("openings").insert(added);
-    if (insertError) throw insertError;
-  }
-
-  for (const f of found) {
-    const opening = recorded.get(f.openedPeriod);
-    // One no longer met keeps the sentence it had when it was marked.
-    if (!opening || opening.ended_period !== null || opening.no_longer_met_on !== null || f.endedPeriod === null) {
-      continue;
-    }
-    const { error: updateError } = await db.from("openings").update({
+  const added = results.flatMap(({ subject, found, recorded }) => {
+    const firstRun = isFirstRun(night, subject);
+    return found.filter((f) => !recorded.has(f.openedPeriod)).map((f) => ({
+      ...subject,
+      direction: f.direction,
+      basis: f.basis,
+      opened_period: f.openedPeriod,
+      found_on: foundOn,
+      found_on_first_run: firstRun,
+      label: firstRun ? `Found on ${formatDay(foundOn)}, from today's figures` : null,
       ended_period: f.endedPeriod,
-      no_longer_open_on: foundOn,
-      sentence: opening.sentence + f.endedSentence,
-    }).eq("id", opening.id);
-    if (updateError) throw updateError;
+      no_longer_open_on: f.endedPeriod === null ? null : foundOn,
+      based_on: f.basedOn,
+      usual_range_low: f.usualRange?.low ?? null,
+      usual_range_high: f.usualRange?.high ?? null,
+      sentence: f.sentence + (f.endedSentence ?? ""),
+    }));
+  });
+  if (added.length > 0) {
+    const { error } = await db.from("openings").insert(added);
+    if (error) throw error;
   }
 
-  const foundPeriods = new Set(found.map((f) => f.openedPeriod));
-  const noLongerMet = [...recorded.values()].filter((o) =>
-    !foundPeriods.has(o.opened_period) && o.no_longer_met_on === null
-  );
-  if (noLongerMet.length === 0) return;
-  const mark = await noLongerMetMark(db, subject, seriesIds, foundOn);
-  const { error: markError } = await db.from("openings").update(mark).in("id", noLongerMet.map((o) => o.id));
-  if (markError) throw markError;
-  // Those still Open until tonight; one that had ended keeps the day its end was found.
-  const { error: closeError } = await db.from("openings").update({ no_longer_open_on: foundOn })
-    .in("id", noLongerMet.filter((o) => o.ended_period === null).map((o) => o.id));
-  if (closeError) throw closeError;
+  // Few on any night: what ended or is no longer met since the night before.
+  for (const { subject, found, seriesIds, recorded } of results) {
+    for (const f of found) {
+      const opening = recorded.get(f.openedPeriod);
+      // One no longer met keeps the sentence it had when it was marked.
+      if (!opening || opening.ended_period !== null || opening.no_longer_met_on !== null || f.endedPeriod === null) {
+        continue;
+      }
+      const { error } = await db.from("openings").update({
+        ended_period: f.endedPeriod,
+        no_longer_open_on: foundOn,
+        sentence: opening.sentence + f.endedSentence,
+      }).eq("id", opening.id);
+      if (error) throw error;
+    }
+
+    const foundPeriods = new Set(found.map((f) => f.openedPeriod));
+    const noLongerMet = [...recorded.values()].filter((o) =>
+      !foundPeriods.has(o.opened_period) && o.no_longer_met_on === null
+    );
+    if (noLongerMet.length === 0) continue;
+    const mark = await noLongerMetMark(night, subject, seriesIds);
+    const { error: markError } = await db.from("openings").update(mark).in("id", noLongerMet.map((o) => o.id));
+    if (markError) throw markError;
+    // Those still Open until tonight; one that had ended keeps the day its end was found.
+    const { error: closeError } = await db.from("openings").update({ no_longer_open_on: foundOn })
+      .in("id", noLongerMet.filter((o) => o.ended_period === null).map((o) => o.id));
+    if (closeError) throw closeError;
+  }
 }
 
 /**
@@ -707,25 +799,18 @@ async function record(
  * Series), dated tonight. The Owner's words, 2026-12-13 (#120).
  */
 async function noLongerMetMark(
-  db: SupabaseClient,
+  { db, foundOn, lastStatus }: Night,
   subject: Subject,
   seriesIds: number[],
-  foundOn: string,
 ): Promise<{ no_longer_met_on: string; no_longer_met_mark: string }> {
-  // Read before tonight's check status is written: the last night the checks judged this subject.
-  const { data: status, error: statusError } = await ofSubject(
-    db.from("check_status").select("checked_at"),
-    subject,
-  ).maybeSingle();
-  if (statusError) throw statusError;
+  const lastChecked = lastStatus.get(keyOf(subject))?.checked_at;
   // `series_ids`, not `series_id`: a daily Series' Revisions share one line per night with no single Series.
   let revisions = db.from("update_log").select("logged_at").eq("kind", "revision").overlaps("series_ids", seriesIds);
-  if (status) revisions = revisions.gt("logged_at", status.checked_at);
-  const { data: latest, error: revisionError } = await revisions.order("logged_at", { ascending: false }).limit(1);
-  if (revisionError) throw revisionError;
-  if (latest.length > 0) {
-    const night = parisDate(new Date(latest[0].logged_at));
-    return { no_longer_met_on: night, no_longer_met_mark: `No longer met after the Revision of ${formatDay(night)}` };
+  if (lastChecked !== undefined) revisions = revisions.gt("logged_at", lastChecked);
+  const [latest] = await rowsOf<{ logged_at: string }>(revisions.order("logged_at", { ascending: false }).limit(1));
+  if (latest) {
+    const day = parisDate(new Date(latest.logged_at));
+    return { no_longer_met_on: day, no_longer_met_mark: `No longer met after the Revision of ${formatDay(day)}` };
   }
   return {
     no_longer_met_on: foundOn,
@@ -744,14 +829,11 @@ function statusOf(values: Value[], releases: Release[], ownerReleases: OwnerRule
   return "too_little_history";
 }
 
-async function recordStatus(db: SupabaseClient, subject: Subject, status: CheckStatus, now: Date): Promise<void> {
-  const { error } = await db.from("check_status").upsert({
-    ...subject,
-    status,
-    checked_at: now.toISOString(),
-  }, {
-    onConflict: "kind,indicator_number,watched_relationship_number,region_code,compared_region_code",
-  });
+async function recordStatuses({ db, now }: Night, judged: Judged[]): Promise<void> {
+  const { error } = await db.from("check_status").upsert(
+    judged.map(({ subject, status }) => ({ ...subject, status, checked_at: now.toISOString() })),
+    { onConflict: "kind,indicator_number,watched_relationship_number,region_code,compared_region_code" },
+  );
   if (error) throw error;
 }
 
@@ -794,7 +876,7 @@ interface Side {
 }
 
 /**
- * Judges each Divergence in each subject the reference data names (a
+ * Judges a Divergence in each subject the reference data names (a
  * Region, a pair of Regions for W8, or worldwide for W9; ADR 0007): the gap
  * between its two sides, for each period both have, judged on its change
  * over a year like an Unusual value. Two sides of different frequencies are
@@ -802,110 +884,105 @@ interface Side {
  * over a year that spans a major Break of any Series compared is never
  * judged.
  */
-async function runDivergenceChecks(db: SupabaseClient, { now, foundOn }: { now: Date; foundOn: string }) {
-  const { data, error } = await db.from("watched_relationships")
-    .select("number, gap, gap_name, watched_relationship_indicators(indicator_number, position, indicators(name))")
-    .eq("kind", "divergence").not("gap", "is", null)
-    .eq("watched_relationship_indicators.role", "supporting")
-    .order("number");
-  if (error) throw error;
-  const { data: rows, error: rowsError } = await db.from("divergence_series")
-    .select(
-      "watched_relationship_number, region_code, compared_region_code, side, " +
-        "series(id, indicator_number, region_code, frequency, decimals, unit)",
-    )
-    .order("series_id");
-  if (rowsError) throw rowsError;
-  const { data: regions, error: regionsError } = await db.from("regions").select("code, name");
-  if (regionsError) throw regionsError;
-  const regionName = new Map((regions as { code: string; name: string }[]).map((r) => [r.code, r.name]));
-  const compared = rows as unknown as DivergenceSeriesRow[];
-
-  for (const divergence of data as unknown as DivergenceToJudge[]) {
-    const ofDivergence = compared.filter((r) => r.watched_relationship_number === divergence.number);
-    const subjects = new Map(ofDivergence.map((r) => [`${r.region_code}-${r.compared_region_code}`, r]));
-    for (const { region_code, compared_region_code } of subjects.values()) {
-      const subject: Subject = {
-        kind: "divergence",
-        indicator_number: null,
-        watched_relationship_number: divergence.number,
-        region_code,
-        compared_region_code,
-      };
-      const ofSubjectRows = ofDivergence.filter((r) =>
-        r.region_code === region_code && r.compared_region_code === compared_region_code
-      );
-      const sides = [
-        await sideOf(db, ofSubjectRows.filter((r) => r.side === 1).map((r) => r.series), compared_region_code !== null),
-        await sideOf(db, ofSubjectRows.filter((r) => r.side === 2).map((r) => r.series), compared_region_code !== null),
-      ];
-      if (sides[0] === null || sides[1] === null) {
-        await recordStatus(db, subject, "missing_data", now);
-        continue;
-      }
-      const [first, second] = sides as [Side, Side];
-      const frequency = slower(first.frequency, second.frequency);
-      const [valuesA, valuesB] = [averagedOver(first, frequency), averagedOver(second, frequency)];
-      const byPeriodA = new Map(valuesA.map((v) => [v.period, v.value]));
-      const byPeriodB = new Map(valuesB.map((v) => [v.period, v.value]));
-      const gaps = gapsBetween(divergence.gap, valuesA, byPeriodB, first.scale / second.scale);
-      const judged: JudgedOn = divergence.gap === "difference_in_points" ? "change_in_points" : "change_in_per_cent";
-      const seriesIds = ofSubjectRows.map((r) => r.series.id);
-      const breaks = await majorBreaksOf(db, seriesIds, frequency);
-      const releases = judge(gaps, judged, breaks);
-      const where = region_code === null
-        ? "worldwide"
-        : compared_region_code === null
-        ? regionName.get(region_code)!
-        : `${regionName.get(region_code)} against ${regionName.get(compared_region_code)}`;
-      const decimals = Math.max(...ofSubjectRows.map((r) => r.series.decimals));
-      const supporting = await supportingUnusualValues(db, divergence, [region_code, compared_region_code]);
-      // ADR 0007 gives the single yearly release to Unusual values only: a Divergence always needs two.
-      const found = runsOutside(releases, gaps, RELEASES_IN_A_ROW).map((run) =>
-        usualRangeFound(
-          run,
-          changeSentence(
-            `${divergence.gap_name}, ${where}`,
-            run.direction,
-            run.opened,
-            lastAsFarSince(run.direction, run.opened, releases.slice(0, run.index), gaps[0].period, frequency),
-            gaps[0].period,
-            frequency,
-            judged,
-            decimals,
-          ) + openAtTheSameTime(supporting, run.opened.period, compared_region_code !== null, regionName),
-          ({ period, value, yearEarlier, figure }: Release) => ({
-            period,
-            values: { [first.key]: byPeriodA.get(period), [second.key]: byPeriodB.get(period) },
-            gap: value,
-            gap_a_year_earlier: yearEarlier,
-            change: figure,
-          }),
+function judgeDivergence(
+  night: Night,
+  divergence: DivergenceToJudge,
+  compared: DivergenceSeriesRow[],
+  unusualValues: RecordedUnusualValue[],
+): Judged[] {
+  const regionName = new Map(night.regions.map((r) => [r.code, r.name]));
+  const ofDivergence = compared.filter((r) => r.watched_relationship_number === divergence.number);
+  const subjects = new Map(ofDivergence.map((r) => [`${r.region_code}-${r.compared_region_code}`, r]));
+  return [...subjects.values()].map(({ region_code, compared_region_code }) => {
+    const subject: Subject = {
+      kind: "divergence",
+      indicator_number: null,
+      watched_relationship_number: divergence.number,
+      region_code,
+      compared_region_code,
+    };
+    const ofSubjectRows = ofDivergence.filter((r) =>
+      r.region_code === region_code && r.compared_region_code === compared_region_code
+    );
+    const seriesIds = ofSubjectRows.map((r) => r.series.id);
+    const pair = compared_region_code !== null;
+    const first = sideOf(night, ofSubjectRows.filter((r) => r.side === 1).map((r) => r.series), pair);
+    const second = sideOf(night, ofSubjectRows.filter((r) => r.side === 2).map((r) => r.series), pair);
+    if (first === null || second === null) return { subject, status: "missing_data", found: null, seriesIds };
+    const frequency = slower(first.frequency, second.frequency);
+    const [valuesA, valuesB] = [averagedOver(first, frequency), averagedOver(second, frequency)];
+    const byPeriodA = new Map(valuesA.map((v) => [v.period, v.value]));
+    const byPeriodB = new Map(valuesB.map((v) => [v.period, v.value]));
+    const gaps = gapsBetween(divergence.gap, valuesA, byPeriodB, first.scale / second.scale);
+    const judged: JudgedOn = divergence.gap === "difference_in_points" ? "change_in_points" : "change_in_per_cent";
+    const releases = judge(gaps, judged, majorBreaksOf(night, seriesIds, frequency));
+    const where = region_code === null
+      ? "worldwide"
+      : compared_region_code === null
+      ? regionName.get(region_code)!
+      : `${regionName.get(region_code)} against ${regionName.get(compared_region_code)}`;
+    const decimals = Math.max(...ofSubjectRows.map((r) => r.series.decimals));
+    const supporting = supportingUnusualValues(unusualValues, divergence, [region_code, compared_region_code]);
+    // ADR 0007 gives the single yearly release to Unusual values only: a Divergence always needs two.
+    const found = runsOutside(releases, gaps, RELEASES_IN_A_ROW).map((run) =>
+      usualRangeFound(
+        run,
+        changeSentence(
+          `${divergence.gap_name}, ${where}`,
+          run.direction,
+          run.opened,
+          lastAsFarSince(run.direction, run.opened, releases.slice(0, run.index), gaps[0].period, frequency),
+          gaps[0].period,
           frequency,
-        )
-      );
-      await record(db, subject, found, { foundOn, firstRun: await isFirstRun(db, subject), seriesIds });
-      await recordStatus(db, subject, statusOf(gaps, releases), now);
-    }
-  }
+          judged,
+          decimals,
+        ) + openAtTheSameTime(supporting, run.opened.period, pair, regionName),
+        ({ period, value, yearEarlier, figure }: Release) => ({
+          period,
+          values: { [first.key]: byPeriodA.get(period), [second.key]: byPeriodB.get(period) },
+          gap: value,
+          gap_a_year_earlier: yearEarlier,
+          change: figure,
+        }),
+        frequency,
+      )
+    );
+    return { subject, status: statusOf(gaps, releases), found, seriesIds };
+  });
 }
+
+const readDivergences = (db: SupabaseClient) =>
+  rowsOf<DivergenceToJudge>(
+    db.from("watched_relationships")
+      .select("number, gap, gap_name, watched_relationship_indicators(indicator_number, position, indicators(name))")
+      .eq("kind", "divergence").not("gap", "is", null)
+      .eq("watched_relationship_indicators.role", "supporting")
+      .order("number"),
+  );
+
+const readComparedSeries = (db: SupabaseClient) =>
+  rowsOf<DivergenceSeriesRow>(
+    db.from("divergence_series")
+      .select(
+        "watched_relationship_number, region_code, compared_region_code, side, " +
+          "series(id, indicator_number, region_code, frequency, decimals, unit)",
+      )
+      .order("series_id"),
+  );
 
 /**
  * One side of a Divergence: its Series' values, several added up period by
  * period on the periods every one has; a Series with no values yet is left
  * out. Null when no Series has values: the Divergence has missing data.
  */
-async function sideOf(
-  db: SupabaseClient,
+function sideOf(
+  night: Night,
   series: ComparedSeries[],
   /** True for W8, whose two sides are one Indicator in two Regions. */
   keyedByRegion: boolean,
-): Promise<Side | null> {
-  const withValues: { series: ComparedSeries; values: Value[] }[] = [];
-  for (const s of series) {
-    const values = await valuesOf(db, s.id);
-    if (values.length > 0) withValues.push({ series: s, values });
-  }
+): Side | null {
+  const withValues = series.map((s) => ({ series: s, values: night.values.get(s.id) ?? [] }))
+    .filter(({ values }) => values.length > 0);
   if (withValues.length === 0) return null;
   const { series: one } = withValues[0];
   const frequency = judgedFrequency(one.frequency);
@@ -976,7 +1053,7 @@ function gapsBetween(gap: Gap, valuesA: Value[], byPeriodB: Map<string, number>,
   }));
 }
 
-interface SupportingUnusualValue {
+interface RecordedUnusualValue {
   indicator_number: number;
   region_code: string | null;
   direction: Direction;
@@ -984,30 +1061,30 @@ interface SupportingUnusualValue {
   ended_period: string | null;
 }
 
+/** Every Unusual value recorded, tonight's included, leaving out those no longer met. */
+const readUnusualValues = (db: SupabaseClient) =>
+  allRowsOf<RecordedUnusualValue>((from, to) =>
+    db.from("openings").select("indicator_number, region_code, direction, opened_period, ended_period")
+      .eq("kind", "unusual_value").is("no_longer_met_on", null).order("id").range(from, to)
+  );
+
+/** An Unusual value of an Indicator a Divergence's sentence names. */
+type SupportingUnusualValue = RecordedUnusualValue & { name: string; position: number };
+
 /**
- * The Unusual values tonight's checks have recorded for the Indicators a
- * Divergence's sentence names (ADR 0007: labour share and inequality for W1,
- * firms using AI and IT investment for W8, the margin for W9), in its
- * Regions or worldwide, leaving out those no longer met.
+ * The Unusual values of the Indicators a Divergence's sentence names (ADR
+ * 0007: labour share and inequality for W1, firms using AI and IT investment
+ * for W8, the margin for W9), in its Regions or worldwide.
  */
-async function supportingUnusualValues(
-  db: SupabaseClient,
+function supportingUnusualValues(
+  unusualValues: RecordedUnusualValue[],
   divergence: DivergenceToJudge,
   regions: (string | null)[],
-): Promise<(SupportingUnusualValue & { name: string; position: number })[]> {
-  const supporting = divergence.watched_relationship_indicators;
-  if (supporting.length === 0) return [];
-  const { data, error } = await db.from("openings")
-    .select("indicator_number, region_code, direction, opened_period, ended_period")
-    .eq("kind", "unusual_value").is("no_longer_met_on", null)
-    .in("indicator_number", supporting.map((s) => s.indicator_number));
-  if (error) throw error;
-  return (data as SupportingUnusualValue[])
-    .filter((o) => o.region_code === null || regions.includes(o.region_code))
-    .map((o) => {
-      const s = supporting.find((s) => s.indicator_number === o.indicator_number)!;
-      return { ...o, name: s.indicators.name, position: s.position };
-    });
+): SupportingUnusualValue[] {
+  return unusualValues.filter((o) => o.region_code === null || regions.includes(o.region_code)).flatMap((o) => {
+    const named = divergence.watched_relationship_indicators.find((s) => s.indicator_number === o.indicator_number);
+    return named ? [{ ...o, name: named.indicators.name, position: named.position }] : [];
+  });
 }
 
 /**
@@ -1017,7 +1094,7 @@ async function supportingUnusualValues(
  * Regions, each names its Region: "share of firms using AI, France, up".
  */
 function openAtTheSameTime(
-  supporting: (SupportingUnusualValue & { name: string; position: number })[],
+  supporting: SupportingUnusualValue[],
   period: string,
   pair: boolean,
   regionName: Map<string, string>,
@@ -1033,7 +1110,7 @@ function openAtTheSameTime(
 }
 
 /** An Unusual value is open from the period it opened until the period it ended. */
-const isOpenIn = (o: SupportingUnusualValue, period: string) =>
+const isOpenIn = (o: RecordedUnusualValue, period: string) =>
   o.opened_period <= period && (o.ended_period === null || o.ended_period > period);
 
 /** "Labour share of income" as it reads inside a sentence. */
@@ -1044,13 +1121,8 @@ const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1
  * Series; for a Series averaged over a month or a quarter, the period of
  * the Break, the first measured the new way.
  */
-async function majorBreaksOf(db: SupabaseClient, seriesIds: number[], frequency?: Frequency): Promise<string[]> {
-  const { data, error } = await db.from("breaks").select("period").in("series_id", seriesIds)
-    .eq("importance", "major");
-  if (error) throw error;
-  const periods = data.map((b) => b.period as string);
-  return frequency === undefined ? periods : periods.map((p) => periodStart(p, frequency));
-}
+const majorBreaksOf = ({ majorBreaks }: Night, seriesIds: number[], frequency: Frequency): string[] =>
+  seriesIds.flatMap((id) => majorBreaks.get(id) ?? []).map((period) => periodStart(period, frequency));
 
 interface PatternToJudge {
   number: number;
@@ -1078,7 +1150,7 @@ interface PatternMember extends PatternIndicator {
 }
 
 /** An Unusual value of one of a Pattern's Indicators in its worrying direction, at its Series' frequency. */
-interface WorryingUnusualValue extends SupportingUnusualValue {
+interface WorryingUnusualValue extends RecordedUnusualValue {
   frequency: Frequency;
 }
 
@@ -1097,7 +1169,7 @@ interface FoundPattern {
 }
 
 /**
- * Judges each Pattern in each Region (ADR 0007): an Indicator points the
+ * Judges a Pattern in each Region (ADR 0007): an Indicator points the
  * worrying way while it has an Unusual value open in the Pattern's worrying
  * direction (one no longer met does not count). The Pattern opens on the
  * period enough of them point that way at once, and ends on the period they
@@ -1106,79 +1178,70 @@ interface FoundPattern {
  * A worldwide Series counts for every Region. A Region that can never reach
  * the count has missing data, and the Patterns it had are no longer met.
  */
-async function runPatternChecks(db: SupabaseClient, { now, foundOn }: { now: Date; foundOn: string }) {
-  const { data: patterns, error } = await db.from("watched_relationships")
-    .select(
-      "number, pattern_count, pattern_name, watched_relationship_indicators(indicator_number, position, " +
-        "worrying_direction, worrying_words, required, indicators(name))",
-    )
-    .eq("kind", "pattern").not("pattern_count", "is", null)
-    .order("number");
-  if (error) throw error;
-  const { data: regions, error: regionsError } = await db.from("regions").select("code, name").order("code");
-  if (regionsError) throw regionsError;
-  const { data: judgedSeries, error: seriesError } = await db.from("series")
-    .select("id, indicator_number, region_code, frequency").eq("judged", true);
-  if (seriesError) throw seriesError;
-  const { data: statuses, error: statusError } = await db.from("check_status")
-    .select("indicator_number, region_code, status").eq("kind", "unusual_value");
-  if (statusError) throw statusError;
-  const { data: openings, error: openingsError } = await db.from("openings")
-    .select("indicator_number, region_code, direction, opened_period, ended_period")
-    .eq("kind", "unusual_value").is("no_longer_met_on", null);
-  if (openingsError) throw openingsError;
-
-  for (const pattern of patterns as unknown as PatternToJudge[]) {
-    for (const region of regions as { code: string; name: string }[]) {
-      const subject: Subject = {
+function judgePattern(
+  night: Night,
+  pattern: PatternToJudge,
+  judgedSeries: JudgedSeries[],
+  unusualValuesTonight: Judged[],
+  recorded: RecordedUnusualValue[],
+): Judged[] {
+  const checked = new Set(
+    unusualValuesTonight.filter((j) => j.status === "checked").map((j) => keyOf(j.subject)),
+  );
+  return night.regions.map((region) => {
+    const members: PatternMember[] = [...pattern.watched_relationship_indicators]
+      .sort((a, b) => a.position - b.position)
+      .map((indicator) => {
+        const series = judgedSeries.find((candidate) =>
+          candidate.indicator_number === indicator.indicator_number &&
+          (candidate.region_code === region.code || candidate.region_code === null)
+        );
+        return {
+          ...indicator,
+          series: series
+            ? { id: series.id, region_code: series.region_code, frequency: judgedFrequency(series.frequency) }
+            : null,
+          judged: series !== undefined && checked.has(keyOf(unusualValueOf(series))),
+        };
+      });
+    const judgedMembers = members.filter((m) => m.judged);
+    const canReach = members.every((m) => !m.required || m.judged) &&
+      judgedMembers.filter((m) => !m.required).length >= pattern.pattern_count;
+    const worrying: WorryingUnusualValue[] = judgedMembers.flatMap((m) =>
+      recorded
+        .filter((o) =>
+          o.indicator_number === m.indicator_number && o.region_code === m.series!.region_code &&
+          o.direction === m.worrying_direction
+        )
+        .map((o) => ({ ...o, frequency: m.series!.frequency }))
+    );
+    const patterns = canReach ? patternsOver(pattern, members, worrying, region.name) : [];
+    return {
+      subject: {
         kind: "pattern",
         indicator_number: null,
         watched_relationship_number: pattern.number,
         region_code: region.code,
         compared_region_code: null,
-      };
-      const members: PatternMember[] = [...pattern.watched_relationship_indicators]
-        .sort((a, b) => a.position - b.position)
-        .map((indicator) => {
-          const series = judgedSeries.find((candidate) =>
-            candidate.indicator_number === indicator.indicator_number &&
-            (candidate.region_code === region.code || candidate.region_code === null)
-          );
-          const judged = series !== undefined &&
-            statuses.some((status) =>
-              status.indicator_number === indicator.indicator_number && status.region_code === series.region_code &&
-              status.status === "checked"
-            );
-          return {
-            ...indicator,
-            series: series
-              ? { id: series.id, region_code: series.region_code, frequency: judgedFrequency(series.frequency) }
-              : null,
-            judged,
-          };
-        });
-      const judgedMembers = members.filter((m) => m.judged);
-      const canReach = members.every((m) => !m.required || m.judged) &&
-        judgedMembers.filter((m) => !m.required).length >= pattern.pattern_count;
-      const worrying: WorryingUnusualValue[] = judgedMembers.flatMap((m) =>
-        (openings as SupportingUnusualValue[])
-          .filter((o) =>
-            o.indicator_number === m.indicator_number && o.region_code === m.series!.region_code &&
-            o.direction === m.worrying_direction
-          )
-          .map((o) => ({ ...o, frequency: m.series!.frequency }))
-      );
-      const found = canReach ? patternsOver(pattern, members, worrying, region.name) : [];
-      await record(db, subject, found.map((f) => f.found), {
-        foundOn,
-        firstRun: await isFirstRun(db, subject),
-        seriesIds: members.flatMap((m) => m.series ? [m.series.id] : []),
-      });
-      await recordBreadths(db, subject, found, foundOn);
-      await recordStatus(db, subject, canReach ? "checked" : "missing_data", now);
-    }
-  }
+      },
+      status: canReach ? "checked" : "missing_data",
+      found: patterns.map((p) => p.found),
+      seriesIds: members.flatMap((m) => m.series ? [m.series.id] : []),
+      patterns,
+    };
+  });
 }
+
+const readPatterns = (db: SupabaseClient) =>
+  rowsOf<PatternToJudge>(
+    db.from("watched_relationships")
+      .select(
+        "number, pattern_count, pattern_name, watched_relationship_indicators(indicator_number, position, " +
+          "worrying_direction, worrying_words, required, indicators(name))",
+      )
+      .eq("kind", "pattern").not("pattern_count", "is", null)
+      .order("number"),
+  );
 
 /** Each Pattern the Unusual values open at once give, oldest first, with its Breadth over time. */
 function patternsOver(
@@ -1283,37 +1346,34 @@ function patternSentence(
  * period, so that the one found last for the latest period is always right.
  * None for a Pattern no longer met.
  */
-async function recordBreadths(
-  db: SupabaseClient,
-  subject: Subject,
-  found: FoundPattern[],
-  foundOn: string,
-): Promise<void> {
-  if (found.length === 0) return;
-  const { data, error } = await ofSubject(
-    db.from("openings").select("id, opened_period, breadths(period, pointing, out_of, found_on)"),
-    subject,
-  ).is("no_longer_met_on", null);
-  if (error) throw error;
+async function recordBreadths({ db, foundOn }: Night, judged: Judged[]): Promise<void> {
   type RecordedBreadth = { period: string; pointing: number; out_of: number; found_on: string };
-  const recorded = data as { id: number; opened_period: string; breadths: RecordedBreadth[] }[];
-  const added = found.flatMap((pattern) => {
-    const opening = recorded.find((o) => o.opened_period === pattern.found.openedPeriod);
-    if (!opening) return [];
-    const missing = pattern.breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period))
-      .map((b) => ({ period: b.period, pointing: b.pointing, out_of: b.outOf, found_on: foundOn }));
-    const latest = [...opening.breadths, ...missing]
-      .sort((a, b) => a.period.localeCompare(b.period) || a.found_on.localeCompare(b.found_on)).at(-1)!;
-    const now = pattern.breadths.at(-1)!;
-    const outOfDate = pattern.found.endedPeriod === null &&
-      (latest.pointing !== now.pointing || latest.out_of !== now.outOf);
-    const corrected = outOfDate
-      ? [{ period: latest.period, pointing: now.pointing, out_of: now.outOf, found_on: foundOn }]
-      : [];
-    return [...missing, ...corrected].map((b) => ({ opening_id: opening.id, ...b }));
+  const openings = await allRowsOf<
+    Subject & { id: number; opened_period: string; breadths: RecordedBreadth[] }
+  >((from, to) =>
+    db.from("openings").select(`id, ${SUBJECT_COLUMNS}, opened_period, breadths(period, pointing, out_of, found_on)`)
+      .eq("kind", "pattern").is("no_longer_met_on", null).order("id").range(from, to)
+  );
+  const added = judged.flatMap(({ subject, patterns = [] }) => {
+    const recorded = openings.filter((o) => keyOf(o) === keyOf(subject));
+    return patterns.flatMap((pattern) => {
+      const opening = recorded.find((o) => o.opened_period === pattern.found.openedPeriod);
+      if (!opening) return [];
+      const missing = pattern.breadths.filter((b) => !opening.breadths.some((r) => r.period === b.period))
+        .map((b) => ({ period: b.period, pointing: b.pointing, out_of: b.outOf, found_on: foundOn }));
+      const latest = [...opening.breadths, ...missing]
+        .sort((a, b) => a.period.localeCompare(b.period) || a.found_on.localeCompare(b.found_on)).at(-1)!;
+      const now = pattern.breadths.at(-1)!;
+      const outOfDate = pattern.found.endedPeriod === null &&
+        (latest.pointing !== now.pointing || latest.out_of !== now.outOf);
+      const corrected = outOfDate
+        ? [{ period: latest.period, pointing: now.pointing, out_of: now.outOf, found_on: foundOn }]
+        : [];
+      return [...missing, ...corrected].map((b) => ({ opening_id: opening.id, ...b }));
+    });
   });
   if (added.length === 0) return;
   // A second run the same day replaces the first's: one Breadth a day for a period.
-  const { error: addError } = await db.from("breadths").upsert(added, { onConflict: "opening_id,period,found_on" });
-  if (addError) throw addError;
+  const { error } = await db.from("breadths").upsert(added, { onConflict: "opening_id,period,found_on" });
+  if (error) throw error;
 }

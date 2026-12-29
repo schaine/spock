@@ -40,15 +40,17 @@ jobs:
         run: supabase functions deploy --use-api --yes
       - name: Check what was published
         run: scripts/publish-check.sh scripts/publish_checks/after_publish.sql
-      - name: Check that collect refuses calls without the secret key
+      - name: Check that collect and check refuse calls without the secret key
         run: |
-          # A function just published can take a few seconds to answer.
-          for attempt in 1 2 3 4 5; do
-            status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
-              "https://$PROJECT_REF.supabase.co/functions/v1/collect" || true)
-            if [ "$status" = 401 ]; then exit 0; fi
-            echo "Attempt $attempt: collect answered $status."
-            sleep 10
+          for name in collect check; do
+            # A function just published can take a few seconds to answer.
+            for attempt in 1 2 3 4 5; do
+              status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+                "https://$PROJECT_REF.supabase.co/functions/v1/$name" || true)
+              if [ "$status" = 401 ]; then continue 2; fi
+              echo "Attempt $attempt: $name answered $status."
+              sleep 10
+            done
+            echo "::error::$name answered $status without the secret key; expected 401."
+            exit 1
           done
-          echo "::error::collect answered $status without the secret key; expected 401."
-          exit 1

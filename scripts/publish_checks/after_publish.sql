@@ -3,7 +3,7 @@
 -- FRED, 72 Eurostat (plus the 2 Series of real pay per hour Spock computes
 -- from Eurostat's figures), 5 ECB and 8 SEC Series collected every night (the
 -- seven hyperscalers and their total), the two industries, the hyperscaler
--- quarters' status and the two Cron jobs of the nightly collection.
+-- quarters' status and the four Cron jobs of the nightly collection and checks.
 do $$
 declare
   missing text[] := '{}';
@@ -54,7 +54,9 @@ begin
   if to_regclass('cron.job') is null then
     missing := missing || 'Supabase Cron'::text;
   else
-    foreach job_name in array array['nightly-collection', 'nightly-collection-retry'] loop
+    foreach job_name in array array[
+      'nightly-collection', 'nightly-collection-retry', 'nightly-checks', 'nightly-checks-retry'
+    ] loop
       if not exists (select 1 from cron.job where jobname = job_name and active) then
         missing := missing || ('Cron job ' || job_name);
       end if;
