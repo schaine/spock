@@ -1,7 +1,7 @@
 // Labour share of income (Indicator 9) for France and the European Union,
 // from the European Commission's AMECO database (ticket #27). AMECO's latest
-// years are the Commission's forecasts: Spock keeps only years before the
-// current one (decision 20). Tested as a whole: what a Visitor reads, and
+// years are the Commission's forecasts: Spock keeps only years that were over
+// at AMECO's last update (decision 20). Tested as a whole: what a Visitor reads, and
 // nightly runs fed with saved AMECO answers.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { AMECO_FULL_HISTORIES, owner, resetCollectedData, runNightAt, visitor } from "./harness.ts";
@@ -73,22 +73,64 @@ async function lastLineId(): Promise<number> {
   return data?.[0]?.id ?? 0;
 }
 
-Deno.test("a year's labour share arrives once the year is over, as a new value, not on New Year's Eve", async () => {
+/** AMECO's saved answers (updated on 24 November 2026), given as if it had last updated them on another date. */
+async function answersUpdatedOn(updated: string) {
+  const answers: Record<string, { body: string }> = {};
+  for (const [name, file] of Object.entries(AMECO_FULL_HISTORIES)) {
+    const saved = await Deno.readTextFile(new URL(`./saved_answers/ameco/${file}`, import.meta.url));
+    answers[name] = { body: JSON.stringify({ ...JSON.parse(saved), updated }) };
+  }
+  return answers;
+}
+
+Deno.test("AMECO's autumn forecast for a year stays out once that year is over", async () => {
   await resetCollectedData();
   await runNightAt(parisNight("2026-12-06"), { fred: {}, ameco: AMECO_FULL_HISTORIES });
   const before = await lastLineId();
 
-  await runNightAt(parisNight("2026-12-31"), { fred: {}, ameco: AMECO_FULL_HISTORIES });
+  // 2026 is over, but AMECO's answer still dates from November 2026.
+  await runNightAt(parisNight("2027-01-05"), { fred: {}, ameco: AMECO_FULL_HISTORIES });
   assertEquals(await sentencesAfter(before), []);
 
-  await runNightAt(parisNight("2027-01-01"), { fred: {}, ameco: AMECO_FULL_HISTORIES });
-  // The Commission's figures for 2026 in its answer of 2026-12-06; 2027 and 2028 stay out.
+  // The same figures put back online in January are still November's forecasts.
+  await runNightAt(parisNight("2027-01-06"), { fred: {}, ameco: await answersUpdatedOn("2027-01-04T09:00:00+0100") });
+  assertEquals(await sentencesAfter(before), []);
+  const [france] = await amecoSeries();
+  assertEquals((await valuesOf(france.id)).at(-1), ["2025", 67.17467]);
+});
+
+Deno.test("a year's labour share arrives with AMECO's spring update of the next year, as a new value", async () => {
+  await resetCollectedData();
+  await runNightAt(parisNight("2026-12-06"), { fred: {}, ameco: AMECO_FULL_HISTORIES });
+  const before = await lastLineId();
+
+  // 23:30 in Paris, in summer time.
+  await runNightAt("2027-05-20T21:30:00Z", { fred: {}, ameco: await answersUpdatedOn("2027-05-19T11:00:00+0200") });
+
+  // 2027 and 2028 stay out.
   assertEquals(await sentencesAfter(before), [
     "New value from European Commission (AMECO): Labour share of income, France, 2026: 67.45606 percent of GDP at factor cost",
     "New value from European Commission (AMECO): Labour share of income, European Union, 2026: 62.7795 percent of GDP at factor cost",
   ]);
   const [france] = await amecoSeries();
   assertEquals((await valuesOf(france.id)).at(-1), ["2026", 67.45606]);
+});
+
+Deno.test("an AMECO answer that does not say when it was updated is refused, since its forecasts cannot be told apart", async () => {
+  await resetCollectedData();
+  const undated = JSON.parse(
+    await Deno.readTextFile(new URL(`./saved_answers/ameco/${AMECO_FULL_HISTORIES[FRANCE]}`, import.meta.url)),
+  );
+  delete undated.updated;
+
+  await runNightAt(parisNight("2026-12-06"), { fred: {}, ameco: { [FRANCE]: { body: JSON.stringify(undated) } } });
+
+  const check = await franceCheck();
+  assertEquals([check.failure_reason, check.values], [
+    "European Commission (AMECO)'s answer had an unexpected shape",
+    0,
+  ]);
+  assert(check.last_error?.includes("updated"), `The Owner is not told why: ${check.last_error}`);
 });
 
 Deno.test("France's and the EU's labour share are collected, yearly, in percent of GDP at factor cost", async () => {

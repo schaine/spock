@@ -8,6 +8,8 @@
 import { type Observation, PublisherError } from "./collector.ts";
 
 interface JsonStatAnswer {
+  /** When the Publisher last updated the dataset, in its own time: "2026-11-24T11:29:51+0100". */
+  updated?: string;
   id: string[];
   size: number[];
   dimension: Record<string, { category: { index: Record<string, number> } }>;
@@ -30,11 +32,17 @@ export interface JsonStatRequest {
  */
 const CLOSED_PAGE = "https://ec.europa.eu/temporaryshutdown";
 
+export interface JsonStatSeries {
+  observations: Observation[];
+  /** When the Publisher says it last updated the dataset, if it does, such as "2026-11-24T11:29:51+0100". */
+  updated?: string;
+}
+
 /** Every value of the one Series the request picks; throws a `PublisherError` when it cannot be read. */
 export async function fetchJsonStatSeries(
   { publisher, url, timeDimension }: JsonStatRequest,
   fetch: typeof globalThis.fetch,
-): Promise<Observation[]> {
+): Promise<JsonStatSeries> {
   const request = url.pathname.split("/").at(-1) + url.search;
   let response: Response;
   try {
@@ -58,22 +66,22 @@ export async function fetchJsonStatSeries(
       `${publisher} answered ${response.status} for ${request}: ${text.slice(0, 300)}`,
     );
   }
-  const observations = readAnswer(text, timeDimension);
-  if (typeof observations === "string") {
-    throw new PublisherError({ kind: "unexpected_answer" }, `${publisher}'s answer for ${request} ${observations}.`);
+  const answer = readAnswer(text, timeDimension);
+  if (typeof answer === "string") {
+    throw new PublisherError({ kind: "unexpected_answer" }, `${publisher}'s answer for ${request} ${answer}.`);
   }
-  return observations;
+  return answer;
 }
 
 /** The Series' values, or why the answer cannot be read. */
-function readAnswer(text: string, timeDimension: string): Observation[] | string {
+function readAnswer(text: string, timeDimension: string): JsonStatSeries | string {
   let answer: Partial<JsonStatAnswer> | null;
   try {
     answer = JSON.parse(text);
   } catch {
     return "is not JSON";
   }
-  const { id, size, dimension, value } = answer ?? {};
+  const { id, size, dimension, value, updated } = answer ?? {};
   if (
     !Array.isArray(id) || !Array.isArray(size) || id.length !== size.length || !dimension || !value ||
     typeof value !== "object" || id.at(-1) !== timeDimension
@@ -100,7 +108,7 @@ function readAnswer(text: string, timeDimension: string): Observation[] | string
     if (typeof figure !== "number" || !Number.isFinite(figure) || !period) return "had an unexpected shape";
     observations.push({ period, value: figure });
   }
-  return observations.sort((a, b) => a.period.localeCompare(b.period));
+  return { observations: observations.sort((a, b) => a.period.localeCompare(b.period)), updated };
 }
 
 /** First day of a period: "2026-10" (month), "2026-Q3" (quarter) or "2025" (year). */

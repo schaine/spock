@@ -24,4 +24,5 @@ so that it stays quiet.
 
 Some tests also give AMECO answers that are not in this folder: an error status with the explanation AMECO sends along
 (copied from a real one, for a dimension the dataset does not have), or AMECO out of reach. They stand for AMECO going
-wrong, so there is no real answer to save.
+wrong, so there is no real answer to save. Others give the saved answers with another `updated` date (January or May
+2027), or without it, to stand for AMECO's later updates, which do not exist yet.

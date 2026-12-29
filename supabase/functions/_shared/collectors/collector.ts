@@ -25,7 +25,7 @@ export interface Observation {
 
 export interface CollectorTools {
   fetch: typeof fetch;
-  /** When the run started, for a Publisher whose answer depends on the date (AMECO's forecasts). */
+  /** When the run started, for a Publisher whose requests depend on the date (US Courts' files, BLS's years). */
   now: Date;
   /** Reads a private setting (an Edge Function secret), such as `FRED_API_KEY`. */
   secret: (name: string) => string | undefined;

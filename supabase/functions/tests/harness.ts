@@ -157,6 +157,7 @@ function noJsonStatValues(url: URL, timeDimension = "time"): string {
   return JSON.stringify({
     version: "2.0",
     class: "dataset",
+    updated: "2026-11-24T11:29:51+0100",
     value: {},
     id: [...options.map(([k]) => k), timeDimension],
     size: [...options.map(() => 1), 0],

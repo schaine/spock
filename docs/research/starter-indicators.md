@@ -355,7 +355,8 @@ share falls.
 
 **Corrections:** the EU total starts in 1995, not 1960 [V]. AMECO's latest
 years are the Commission's **forecasts** (in November 2026 it showed values
-for 2026 and 2027) [V]; Spock keeps only past years (decision 20).
+for 2026 and 2027) [V]; Spock keeps only years that were over at AMECO's last
+update (decision 20).
 
 A quarterly French and EU version can be computed from Eurostat national
 accounts (compensation of employees divided by value added), but it ignores
@@ -1316,6 +1317,10 @@ questions.
     is not widened to separately reported segments.
 20. **AMECO forecasts** (2026-11-22, during the grill on the daily data
     collection; its other decisions are in `GLOSSARY.md` and ADR 0005): Spock keeps past years only for labour share (9).
+    Made precise on 2026-12-29: a year counts as past only if it was over
+    when AMECO was last updated. AMECO is updated in spring and autumn, so
+    in January its figure for the year just ended is still the autumn's
+    forecast; the first real figure comes with the spring update.
 21. **Two possible sources**: financial stress (18) uses the ECB's index in
     all three Regions; elsewhere, where this note offers two frequencies
     (12, 15, 16, 21), both are collected.
