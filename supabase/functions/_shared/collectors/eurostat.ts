@@ -15,6 +15,7 @@ export const eurostatCollector: Collector = {
     // enough to read well within the Edge Function's CPU limit, however
     // large the dataset.
     for (const [option, value] of Object.entries(series.publisherOptions)) url.searchParams.set(option, String(value));
-    return await fetchJsonStatSeries({ publisher: "Eurostat", url, timeDimension: "time" }, fetch);
+    const { observations } = await fetchJsonStatSeries({ publisher: "Eurostat", url, timeDimension: "time" }, fetch);
+    return observations;
   },
 };
