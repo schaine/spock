@@ -207,6 +207,8 @@ export async function loadSources(): Promise<IndicatorSources[]> {
           "series_checks(last_success_at), entered_from_document:documents!entered_from(label, title, link), " +
           "past_years_document:documents!past_years_from(label, title, link)",
       )
+      // One Spock no longer follows is on no screen.
+      .neq("status", "retired")
       // In the order Series were entered: the research note's.
       .order("id")
       .overrideTypes<SeriesRow[], { merge: false }>(),

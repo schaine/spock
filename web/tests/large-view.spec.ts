@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { JOB_VACANCIES_FR_PUBLISHING_LATEST, MAJOR_BREAK_DATE, TODAY } from "./test-database";
+import { JOB_OPENINGS_FR_PUBLISHING_LATEST, MAJOR_BREAK_DATE, TODAY } from "./test-database";
 
 // The large view of one Indicator (issue #85; spec #71, stories 44 to 51): a full
 // page with its own address, opened by a card's Expand button, with its own Region
@@ -48,11 +48,8 @@ test("Expand on job openings opens its page; an industry group shows France's gr
 
   const view = largeView(page, "Job openings");
   const tags = view.getByRole("listitem");
-  // 4,210 job vacancies, moved up the scale like every count on a tile.
-  await expect(tags.filter({ hasText: /^France/ })).toContainText(
-    `${(JOB_VACANCIES_FR_PUBLISHING_LATEST / 1000).toFixed(1)}`,
-  );
-  await expect(tags.filter({ hasText: /^France/ })).toContainText("thousand vacancies");
+  await expect(tags.filter({ hasText: /^France/ })).toContainText(`${JOB_OPENINGS_FR_PUBLISHING_LATEST}`);
+  await expect(tags.filter({ hasText: /^France/ })).toContainText("% of jobs");
   await expect(view.getByText("No data for US", { exact: true })).toBeVisible();
   await expect(view.getByRole("img", { name: /^Job openings, FR, / })).toBeVisible();
 

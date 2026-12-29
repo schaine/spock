@@ -14,12 +14,13 @@ import {
   visitor,
 } from "./harness.ts";
 
-/** Every Eurostat Series, with the name of its saved answer (dataset, then options in alphabetical order). */
+/** Every Eurostat Series Spock follows, with the name of its saved answer (dataset, then options in alphabetical order). */
 async function eurostatSeries() {
   const { data, error } = await visitor
     .from("series")
     .select("id, indicator_number, publisher_series_code, publisher_options, region_code, label, status, industry_code")
     .eq("publisher_code", "EUROSTAT")
+    .neq("status", "retired")
     .order("id");
   if (error) throw error;
   return data.map((s) => ({
@@ -58,7 +59,8 @@ Deno.test("the first run loads every Eurostat Series' full history and writes on
     "namq_10_pe.geo=FR.na_item=EMP_DC.s_adj=SA.unit=THS_PER": history("1980 Q1 to 2026 Q3"),
     "namq_10_pe.geo=EU27_2020.na_item=EMP_DC.s_adj=SCA.unit=THS_PER": history("1995 Q1 to 2026 Q3"),
     "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=B-T.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
-    "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=B-T.s_adj=NSA.sizeclas=TOTAL": history("2010 Q1 to 2026 Q3"),
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=B-T.s_adj=SA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
+    "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=B-T.s_adj=SA.sizeclas=TOTAL": history("2010 Q1 to 2026 Q3"),
     "une_rt_m.age=Y_LT25.geo=FR.s_adj=SA.sex=T.unit=PC_ACT": history("January 1983 to September 2026"),
     "une_rt_m.age=Y_LT25.geo=EU27_2020.s_adj=SA.sex=T.unit=PC_ACT": history("January 2000 to September 2026"),
     "lfsa_egai2d.age=Y15-74.geo=FR.isco08=OC41.sex=T.unit=THS_PER": history("2011 to 2025"),
@@ -109,9 +111,9 @@ Deno.test("the first run loads every Eurostat Series' full history and writes on
     ),
     "namq_10_a10.geo=FR.na_item=B1G.nace_r2=J.s_adj=SCA.unit=CLV20_MEUR": history("1980 Q1 to 2026 Q3"),
     "namq_10_a10.geo=EU27_2020.na_item=B1G.nace_r2=J.s_adj=SCA.unit=CLV20_MEUR": history("1995 Q1 to 2026 Q2"),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": history("2011 Q2 to 2026 Q3"),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": history("2012 Q1 to 2026 Q3"),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": history("2012 Q1 to 2026 Q3"),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": history("2012 Q1 to 2026 Q3"),
@@ -173,10 +175,11 @@ Deno.test("the next night, each Eurostat Series' new value is stored with a line
       "Total employment, European Union, 2026 Q3: 221447.94 thousand people",
     ),
     "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=B-T.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings, France, 2026 Q3: 449213 job vacancies",
+      "Job openings (number of job openings), France, 2026 Q3: 449213 job vacancies",
     ),
-    "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=B-T.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (vacancy rate), European Union, 2026 Q3: 1.9%",
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=B-T.s_adj=SA.sizeclas=TOTAL": line("Job openings, France, 2026 Q3: 2.4%"),
+    "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=B-T.s_adj=SA.sizeclas=TOTAL": line(
+      "Job openings, European Union, 2026 Q3: 1.9%",
     ),
     "une_rt_m.age=Y_LT25.geo=FR.s_adj=SA.sex=T.unit=PC_ACT": line(
       "Youth unemployment rate, France, September 2026: 21.9%",
@@ -310,23 +313,23 @@ Deno.test("the next night, each Eurostat Series' new value is stored with a line
     "namq_10_a10.geo=EU27_2020.na_item=B1G.nace_r2=J.s_adj=SCA.unit=CLV20_MEUR": line(
       "Output of the information and communication industry, European Union, 2026 Q2: 225382.9 million euros at 2020 prices",
     ),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (publishing, broadcasting and content), France, 2026 Q3: 3279 job vacancies",
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": line(
+      "Job openings (publishing, broadcasting and content), France, 2026 Q3: 1.6%",
     ),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (telecoms, IT and information services), France, 2026 Q3: 15173 job vacancies",
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": line(
+      "Job openings (telecoms, IT and information services), France, 2026 Q3: 2.5%",
     ),
-    "jvs_q_r21.geo=FR.indic_em=JOBVAC.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (professional, scientific, technical, administrative and support services), France, 2026 Q3: 60191 job vacancies",
+    "jvs_q_r21.geo=FR.indic_em=JVR.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": line(
+      "Job openings (professional, scientific, technical, administrative and support services), France, 2026 Q3: 2.0%",
     ),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=J.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (vacancy rate, publishing, broadcasting and content), European Union, 2026 Q3: 1.2%",
+      "Job openings (publishing, broadcasting and content), European Union, 2026 Q3: 1.2%",
     ),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=K.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (vacancy rate, telecoms, IT and information services), European Union, 2026 Q3: 2.3%",
+      "Job openings (telecoms, IT and information services), European Union, 2026 Q3: 2.3%",
     ),
     "jvs_q_r21.geo=EU27_2020.indic_em=JVR.nace_r2_1=N_O.s_adj=NSA.sizeclas=TOTAL": line(
-      "Job openings (vacancy rate, professional, scientific, technical, administrative and support services), European Union, 2026 Q3: 2.5%",
+      "Job openings (professional, scientific, technical, administrative and support services), European Union, 2026 Q3: 2.5%",
     ),
     "sts_rb_q.geo=FR.indic_bt=BKRT.nace_r2=J.s_adj=SCA.unit=I21": line(
       "Business failures (information and communication, quarterly), France, 2026 Q3: 240.7 index (2021 = 100)",
@@ -460,7 +463,7 @@ Deno.test("every Eurostat Series is collected, real pay per hour included, which
   const series = await eurostatSeries();
 
   assertEquals(series.filter((s) => s.status !== "active").map((s) => s.label), []);
-  assertEquals(series.length, 74);
+  assertEquals(series.length, 75);
   assert(series.every((s) => s.region_code === "FR" || s.region_code === "EU"));
   assert(
     series.every((s) =>

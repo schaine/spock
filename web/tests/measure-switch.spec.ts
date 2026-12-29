@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { TODAY } from "./test-database";
+import { JOB_OPENINGS_LATEST, TODAY } from "./test-database";
 
 // The Measure switch on each Chart card (issue #134; ADR 0008): Level, 12-month
 // change or Index 100. The choice belongs to one card and is never in the address.
@@ -48,6 +48,24 @@ test("unemployment with All regions opens on Level, and its 12-month change is i
   await expect(values(page, "Dec 2016")).toContainText("US−0.7 pts · 4.1% of labour force");
   // The tiles keep the real figures.
   await expect(unemployment.getByRole("listitem").filter({ hasText: /^United States/ })).toContainText("4.4%");
+});
+
+test("job openings with All regions open on Level, as a rate in every Region (issue #214)", async ({ page }) => {
+  await openData(page);
+  const openings = card(page, "Job openings");
+  await expect(measures(openings)).toHaveText(["Level", "12-month change", "Index 100"]);
+  await expect(measure(openings, "Level")).toBeChecked();
+  for (const [region, latest] of [
+    [/^United States/, JOB_OPENINGS_LATEST.US],
+    [/^France/, JOB_OPENINGS_LATEST.FR],
+    [/^European Union/, JOB_OPENINGS_LATEST.EU],
+  ] as const) {
+    const tile = openings.getByRole("listitem").filter({ hasText: region });
+    await expect(tile).toContainText(`${latest}%`);
+    await expect(tile).toContainText("% of jobs");
+  }
+  await measure(openings, "12-month change").click();
+  await expect(openings.getByText("12-month change, points", { exact: true })).toBeVisible();
 });
 
 test("a missing month leaves the 12-month change empty that month and a year later", async ({ page }) => {

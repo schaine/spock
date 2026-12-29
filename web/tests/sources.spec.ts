@@ -63,6 +63,20 @@ test("the income inequality section says the US figure was multiplied by 100", a
   await expect(section.getByText("The Publisher's figure is multiplied by 100, to be on the same scale as the other Regions'.")).toHaveCount(1);
 });
 
+test("the job openings and labour share sections say what to know before comparing Regions (issue #214)", async ({ page }) => {
+  await page.goto("/sources");
+  const openings = page.getByRole("region", { name: "Job openings" });
+  await expect(openings.getByText("Comparing Regions")).toBeVisible();
+  await expect(openings.getByText(/^Regions count job openings differently.*France leaves out public administration\.$/)).toBeVisible();
+  // Rates only: neither the counts W5 uses nor the Series Spock no longer follows.
+  await expect(openings.getByRole("link", { name: "JTSJOR" })).toBeVisible();
+  await expect(openings.getByText(/· percent ·/)).toHaveCount(10);
+  await expect(openings.getByText(/vacancies ·|thousand job openings/)).toHaveCount(0);
+
+  const share = page.getByRole("region", { name: "Labour share of income" });
+  await expect(share.getByText(/counts each self-employed person as earning an average employee's pay/)).toBeVisible();
+});
+
 test("the financial stress section says its EU figures cover only the euro members, and credits the ECB", async ({ page }) => {
   await page.goto("/sources");
   const section = page.getByRole("region", { name: "Financial stress index" });

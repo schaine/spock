@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CORE_FAMILIES } from "@/lib/core-families";
 import { FRED_NOTICE, FRED_TERMS_URL } from "@/lib/fred";
 import type { Region } from "@/lib/indicator-data";
-import { INDICATOR_NOTES, sourcesAnchor } from "@/lib/indicator-notes";
+import { COMPARISON_NOTES, INDICATOR_NOTES, sourcesAnchor } from "@/lib/indicator-notes";
 import { NY_FED_SCE_INDICATOR, NY_FED_SCE_NOTICE, NY_FED_SCE_URL, NY_FED_TERMS_URL } from "@/lib/ny-fed";
 import { loadSources, type IndicatorSources, type SeriesSource } from "@/lib/sources";
 
@@ -128,6 +128,7 @@ function HowChartsCompareRegions() {
 function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
   const anchor = sourcesAnchor(indicator.name);
   const missing = indicator.regionsWithoutSeries;
+  const comparison = COMPARISON_NOTES[indicator.number];
   return (
     <Card id={anchor} role="region" aria-labelledby={`${anchor}-title`} className="scroll-mt-8 max-md:p-5">
       <h3 id={`${anchor}-title`} className="font-display text-heading-3">
@@ -140,6 +141,12 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
           <SeriesEntry key={s.id} series={s} />
         ))}
       </ul>
+
+      {comparison && (
+        <Notices>
+          <Notice label="Comparing Regions">{comparison}</Notice>
+        </Notices>
+      )}
 
       {/* Known gaps, one line per Region, so a "No data" on a card has its explanation here (spec #71, story 63). */}
       {missing.length > 0 && (

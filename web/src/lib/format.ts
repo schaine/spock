@@ -60,7 +60,6 @@ const SHORT_UNIT: Record<string, string> = {
   "euros per hour at 2020 prices": "€/hour, 2020 prices",
   "business bankruptcy filings": "filings",
   "business applications": "applications",
-  "job vacancies": "vacancies",
   "Gini coefficient (0 to 100)": "Gini, 0 to 100",
   "index (0 to 1)": "scale, 0 to 1",
 };

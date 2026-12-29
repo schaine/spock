@@ -44,6 +44,8 @@ stopped that survey.
 How the `_2026-11-29` answers were made, on 2026-11-29: the same way, from FRED's public file of each code
 (`fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS`), with `realtime_start` and `realtime_end` set to that day and an
 empty cell written `.`. They are not trimmed, so that the tests load each Series' full history: about 1.2 MB in all.
+`JTSJOR` and `JTU5100JOR` (issue #214) were made on 2026-12-29 from ALFRED, FRED's archive, as FRED gave them on 29
+November 2026 (`alfred.stlouisfed.org/graph/alfredgraph.csv?id=JTSJOR&vintage_date=2026-11-29`).
 
 How the `UNRATE_vintage_` answers were made, on 2026-11-28 (and the `PAYEMS_vintage_` ones, the same way, on
 2026-12-13): the values are FRED's own past answers, downloaded from

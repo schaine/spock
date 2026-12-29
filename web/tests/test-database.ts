@@ -96,7 +96,9 @@ const PRODUCTIVITY_LATEST_US = 127.82;
  *   add up to their total in every quarter to Q3 2026, and four of them have reported Q4 2026, so it has no total yet.
  * - France's number of unemployed people, monthly to Oct 2026 (W5).
  * - Youth unemployment in the United States, monthly to Oct 2026 (YOUTH_UNEMPLOYMENT_US).
- * - Job openings: the US total, monthly, and France's total and one industry group, quarterly (JOB_VACANCIES_FR).
+ * - Job openings: the rate in every Region, monthly in the United States and quarterly in France and the EU
+ *   (JOB_OPENINGS_LATEST), and one industry group in France (JOB_OPENINGS_FR_PUBLISHING_LATEST). The counts W5 uses,
+ *   in the United States and France.
  * - Lending standards and household arrears in the United States, quarterly, and household arrears in the EU,
  *   yearly (W7's Pattern chart).
  * - Software developers, yearly, and the saving rate, monthly, in the United States (W2's and W6's Pattern charts).
@@ -123,16 +125,21 @@ export const REAL_PAY_LATEST_US = "112.4";
 export const TOTAL_EMPLOYMENT_LATEST_US = "165,300";
 
 /**
- * Job openings in France (issue #85): the total, and one industry group the United States does not have,
- * "publishing, broadcasting and content". Both quarterly to Q3 2026.
+ * Job openings at Eurostat (issues #85 and #214), quarterly to Q3 2026: the rate in France and the EU, the rate of
+ * one industry group the United States does not have, "publishing, broadcasting and content", and the count W5 uses.
  */
-const JOB_VACANCIES_FR = {
-  total: { geo: "FR", s_adj: "NSA", indic_em: "JOBVAC", sizeclas: "TOTAL", nace_r2_1: "B-T" },
-  publishing: { geo: "FR", s_adj: "NSA", indic_em: "JOBVAC", sizeclas: "TOTAL", nace_r2_1: "J" },
+const JOB_OPENINGS_EUROSTAT = {
+  rateFrance: { geo: "FR", s_adj: "SA", indic_em: "JVR", sizeclas: "TOTAL", nace_r2_1: "B-T" },
+  rateEu: { geo: "EU27_2020", s_adj: "SA", indic_em: "JVR", sizeclas: "TOTAL", nace_r2_1: "B-T" },
+  publishingFrance: { geo: "FR", s_adj: "NSA", indic_em: "JVR", sizeclas: "TOTAL", nace_r2_1: "J" },
+  countFrance: { geo: "FR", s_adj: "NSA", indic_em: "JOBVAC", sizeclas: "TOTAL", nace_r2_1: "B-T" },
 };
 
-/** France's latest job vacancies in publishing, broadcasting and content, Q3 2026. */
-export const JOB_VACANCIES_FR_PUBLISHING_LATEST = 4_210;
+/** Each Region's latest job openings, in percent of jobs. */
+export const JOB_OPENINGS_LATEST = { US: 4.6, FR: 2.4, EU: 1.9 };
+
+/** France's latest job openings in publishing, broadcasting and content, Q3 2026, in percent of jobs. */
+export const JOB_OPENINGS_FR_PUBLISHING_LATEST = 1.7;
 
 /** The same values, the last one replaced by `last`. */
 function endingOn(values: Map<string, number>, last: number): Map<string, number> {
@@ -320,11 +327,22 @@ const OTHER_SERIES: { code: string; options: Record<string, string | number>; va
     options: { freq: "A", unit: "0", dataset: "AMECO_CHAPTER07-06", ref_area: "EU27", reference: "0", agg_method: "0", transformation: "1" },
     values: flatValues("2005-01-01", "2021-01-01", 12, 61.7),
   },
-  { code: "jvs_q_r21", options: JOB_VACANCIES_FR.total, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
+  { code: "JTSJOR", options: {}, values: endingOn(flatValues("2014-01-01", "2026-10-01", 1, 4.4), JOB_OPENINGS_LATEST.US) },
   {
     code: "jvs_q_r21",
-    options: JOB_VACANCIES_FR.publishing,
-    values: flatValues("2014-01-01", "2026-07-01", 3, JOB_VACANCIES_FR_PUBLISHING_LATEST),
+    options: JOB_OPENINGS_EUROSTAT.rateFrance,
+    values: endingOn(flatValues("2014-01-01", "2026-07-01", 3, 2.3), JOB_OPENINGS_LATEST.FR),
+  },
+  {
+    code: "jvs_q_r21",
+    options: JOB_OPENINGS_EUROSTAT.rateEu,
+    values: endingOn(flatValues("2014-01-01", "2026-07-01", 3, 2), JOB_OPENINGS_LATEST.EU),
+  },
+  { code: "jvs_q_r21", options: JOB_OPENINGS_EUROSTAT.countFrance, values: flatValues("2014-01-01", "2026-07-01", 3, 350_000) },
+  {
+    code: "jvs_q_r21",
+    options: JOB_OPENINGS_EUROSTAT.publishingFrance,
+    values: flatValues("2014-01-01", "2026-07-01", 3, JOB_OPENINGS_FR_PUBLISHING_LATEST),
   },
 ];
 

@@ -21,7 +21,7 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
     whyItMatters: "Next to output and productivity, it shows whether the economy grows while employing fewer people.",
   },
   3: {
-    measures: "Number or share of jobs employers are trying to fill.",
+    measures: "Share of all jobs, filled or not, that employers are trying to fill.",
     whyItMatters: "If AI lets firms do more with the same staff, openings may fall before unemployment rises.",
   },
   4: {
@@ -116,6 +116,19 @@ export const INDICATOR_NOTES: Record<number, IndicatorNote> = {
     measures: "Operating profit of the same companies as a share of their revenue.",
     whyItMatters: "It shows whether selling AI makes money: revenue can grow while each sale loses money.",
   },
+};
+
+/**
+ * What a Visitor should know before comparing Regions on the Same scale, on the Sources page, where Publishers
+ * do not measure quite the same thing (issue #214). Keyed by the Indicator's number.
+ */
+export const COMPARISON_NOTES: Record<number, string> = {
+  3:
+    "Regions count job openings differently, so compare their moves rather than their sizes. The United States counts " +
+    "only jobs that can start within 30 days, and includes government jobs. France leaves out public administration.",
+  9:
+    "The European Commission counts each self-employed person as earning an average employee's pay. How far apart " +
+    "Regions are depends on that choice.",
 };
 
 /** What Leading and Lagging mean, in a few words (GLOSSARY.md). */

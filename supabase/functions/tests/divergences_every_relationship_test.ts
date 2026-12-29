@@ -186,14 +186,15 @@ Deno.test("W5 compares job openings with unemployment: per unemployed person in 
       "The largest since April 2020. Ended in October 2020, after two releases back in its Usual range.",
   );
 
-  // The EU's quarterly vacancy rate against its monthly unemployment rate, averaged over each quarter:
+  // The EU's quarterly rate of job openings against its monthly unemployment rate, averaged over each quarter:
   // 6.8%, 7.0% and 7.4% make 7.07% for 2020 Q2.
   const eu = await divergences(5, "EU");
   assertEquals(eu.map((o) => [o.opened_period, o.direction, o.ended_period]), [
+    ["2017-07-01", "up", "2018-04-01"],
     ["2020-07-01", "down", "2021-01-01"],
-    ["2021-10-01", "up", "2022-10-01"],
+    ["2021-10-01", "up", "2022-07-01"],
   ]);
-  assertEquals(eu[0].based_on[0], {
+  assertEquals(eu[1].based_on[0], {
     period: "2020-04-01",
     values: { "3": 1.7, "1": 7.0666666667 },
     gap: 0.2405660377,

@@ -187,7 +187,7 @@ professional services, public services, other services) [V].
 
 #### 3. Job openings (vacancies)
 
-Number or share of jobs employers are trying to fill. If AI lets firms do
+Share of all jobs, filled or not, that employers are trying to fill. If AI lets firms do
 more with the same staff, openings fall before unemployment rises.
 
 - Core family: Jobs and labour markets
@@ -195,9 +195,17 @@ more with the same staff, openings fall before unemployment rises.
 
 | Region | Publisher | Publisher code | Frequency | Since | Before 1995? | Free API |
 | --- | --- | --- | --- | --- | --- | --- |
-| United States | BLS (JOLTS survey), via FRED | `JTSJOL` [V] (BLS `JTS000000000000000JOL` [U]) | Monthly [V] | December 2000 [V] | No | FRED API |
-| France | Eurostat job vacancy statistics (data from DARES) | `jvs_q_r21`, geo `FR`, all industries `B-T`, all firm sizes `TOTAL` [V] | Quarterly [V] | 2011 Q2 for all firm sizes; 2003 Q2 for firms with 10 or more employees [V] | No | Eurostat API |
-| European Union | Eurostat | `jvs_q_r21`, geo `EU27_2020`, `B-T`; only the vacancy rate (`JVR`) is published for the EU total, not a count [V] | Quarterly [V] | 2010 Q1 [V] | No | Eurostat API |
+| United States | BLS (JOLTS survey), via FRED | `JTSJOR`, rate, seasonally adjusted [V] | Monthly [V] | December 2000 [V] | No | FRED API |
+| France | Eurostat job vacancy statistics (data from DARES) | `jvs_q_r21`, geo `FR`, rate `JVR`, all industries `B-T`, all firm sizes `TOTAL`, seasonally adjusted `SA` [V] | Quarterly [V] | 2011 Q2 for all firm sizes; 2003 Q2 for firms with 10 or more employees [V] | No | Eurostat API |
+| European Union | Eurostat | `jvs_q_r21`, geo `EU27_2020`, `JVR`, `B-T`, `TOTAL`, `SA`; no count is published for the EU total [V] | Quarterly [V] | 2010 Q1 [V] | No | Eurostat API |
+
+**Changed on 2026-12-29 (issue #214):** every Region now shows a rate, so the
+three are on the Same scale (ADR 0008). Before, the US and France showed
+counts: `JTSJOL`, and `JOBVAC` in `jvs_q_r21`. Both counts are still
+collected, for W5 only. Regions count openings differently: see
+[the comparison](matching-series-for-region-comparisons.md#do-the-definitions-match).
+France's survey changed its method in the fourth quarter of 2015, recorded as
+a Break: minor for the total, major for the three industry groups.
 
 **Correction:** the first pass named `jvs_q_nace2`. Eurostat closed it with
 data up to the end of 2025; its replacement, by NACE version 2.1, is
@@ -214,7 +222,7 @@ France's survey covered workplaces with 10 or more employees from 2003 Q2 to
 ([Eurostat metadata for France](https://ec.europa.eu/eurostat/cache/metadata/EN/jvs_esqrs_fr.htm)).
 
 Industry breakdown: United States, JOLTS by industry (for example
-`JTU5100JOL`, information, from December 2000, not seasonally adjusted) [V];
+`JTU5100JOR`, a rate, information, from December 2000, not seasonally adjusted) [V];
 France and European Union, 33 industry groups by NACE version 2.1 [V].
 
 #### 4. Youth unemployment rate (under 25)
@@ -362,6 +370,11 @@ A quarterly French and EU version can be computed from Eurostat national
 accounts (compensation of employees divided by value added), but it ignores
 the self-employed [U]. The BLS figure is an index of labour's share of
 business output, not a percentage of GDP [V].
+
+**Planned (issue #214):** the US will move to AMECO's `ALCD2` too, yearly, so
+that the three Regions are on the Same scale. AMECO's service is closed until
+4 January 2027, and the US code can only be checked after that.
+`PRS85006173` will stay as a choice in the Large view.
 
 Note: labour share moves roughly as real pay divided by productivity
 (Indicators 8 and 7), which is why it supports Watched relationship W1.

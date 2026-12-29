@@ -29,4 +29,10 @@ The consumer confidence card (Indicator 14) draws confidence only with All regio
 
 A survey balance is never Rebased, since it can be zero or negative. So the Large view's "Unemployment expectations", a US percentage next to French and EU balances, is the one chart that shows two units as they are; its axis names both. This exception is a consequence of the rule, not a separate decision of the Owner.
 
+## Amended on 2026-12-29
+
+Matching Series were found for job openings (Indicator 3), so the second consequence above no longer holds for them: every Region shows the vacancy rate, the share of all jobs, filled or not, that employers are trying to fill. The three Regions are on the Same scale and the card opens on Level. The counts stay in the United States and France for W5 only, which divides them by the number of unemployed people (ADR 0007), and are not on the Data dashboard. Regions do not count openings in quite the same way, so their moves compare better than their sizes: the Sources page says so. Approved by the Owner, `schaine`, on 2026-12-29 (issue #214, `docs/research/matching-series-for-region-comparisons.md`).
+
+The labour share (Indicator 9) follows in the same issue: the Owner approved a yearly US share from the European Commission's AMECO database, on the scale France and the European Union already use. Until AMECO's service reopens on 4 January 2027 and that Series can be checked, the labour share stays Rebased.
+
 Note of 2026-12-26: the "Signals dashboard" is now called the **Insights dashboard**, and an "Insight" is now called a **Note** (`GLOSSARY.md`, issue #191). This record keeps the words used at the time.

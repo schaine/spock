@@ -43,28 +43,9 @@ export const slugOf = (words: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/**
- * Each Series' group in its Region, null for the total. Where a Region has no unnamed Series but its
- * first one names what the others break down ("vacancy rate", then "vacancy rate, publishing, …":
- * the EU counts job openings as a rate, not a number), that first one is the Region's total and the
- * others belong to the group after the comma, as in the other Regions.
- */
-function groupsOf(series: ShownSeries[]): Map<number, string | null> {
-  const groups = new Map<number, string | null>();
-  for (const region of REGIONS) {
-    const inRegion = series.filter((s) => s.region_code === region).sort((a, b) => a.id - b.id);
-    const named = inRegion.map((s) => ({ id: s.id, group: withoutFrequency(s) }));
-    const first = named[0]?.group;
-    const totalNamed =
-      first && named.every((s) => s.group !== null) && named.some((s) => s.group?.startsWith(`${first}, `)) ? first : null;
-    for (const { id, group } of named) {
-      if (totalNamed && group === totalNamed) groups.set(id, null);
-      else if (totalNamed && group?.startsWith(`${totalNamed}, `)) groups.set(id, group.slice(totalNamed.length + 2));
-      else groups.set(id, group);
-    }
-  }
-  return groups;
-}
+/** Each Series' group, null for the total. A company's Series has none: its name is the company, not a breakdown. */
+const groupsOf = (series: ShownSeries[]): Map<number, string | null> =>
+  new Map(series.filter((s) => s.region_code !== null).map((s) => [s.id, withoutFrequency(s)]));
 
 /** The quarterly Series where a group comes in both frequencies (story 50), unless the Visitor chose another. */
 function seriesOfFrequency(inGroup: ShownSeries[], frequency: SwitchableFrequency): ShownSeries | undefined {
