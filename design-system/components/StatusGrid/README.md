@@ -14,7 +14,7 @@ The grid at the top of the Insights dashboard, titled "What's open now?": for ea
 - Only Divergences and Patterns. Unusual values live on the Data dashboard.
 - Tapping a cell chooses that Region for the charts and scrolls to its card. Tapping W8's or W9's wide cell only scrolls: the Region stays as it was.
 
-**Phone:** the three columns stay. Each cell shows its marker and a short word ("Divergence", "Pattern 3/4", "—" for nothing detected, "n/a" for not checked); a tap opens the full words. The two wide cells have the room for their full words, which wrap between two parts, never inside one; a tap goes straight to the card.
+**Phone:** the three columns stay. Each cell shows its marker and a short word ("Divergence", "Pattern 3/4", "—" for nothing detected, "n/a" for not checked); a tap opens the full words. For a screen reader or voice control, a cell's name is its full words, then the short ones when they differ ("Not checked: missing data, n/a"). The two wide cells have the room for their full words, which wrap between two parts, never inside one; a tap goes straight to the card.
 
 **Rules:** no icon, no pulse, no interpretation. The words always name the kind, so colour is never the only clue.
 

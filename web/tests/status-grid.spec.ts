@@ -32,20 +32,23 @@ const W7 = "Is the financial system turning against firms and households?";
 const W8 = "Is AI adoption showing up in productivity, and where first?";
 const W9 = "Is the AI boom paying for itself?";
 
-/** Every status the test database's findings give, cell by cell, in full words. */
-const EXPECTED = [
+/**
+ * Every status the test database's findings give, cell by cell, in full words; `onPhone`, the short words on screen
+ * that the full ones do not hold.
+ */
+const EXPECTED: { question: string; region: "US" | "FR" | "EU"; words: string; onPhone?: string }[] = [
   { question: W1, region: "US", words: "Divergence detected since Apr 2026" },
-  { question: W1, region: "FR", words: "Not checked: missing data" },
-  { question: W1, region: "EU", words: "Not checked: missing data" },
+  { question: W1, region: "FR", words: "Not checked: missing data", onPhone: "n/a" },
+  { question: W1, region: "EU", words: "Not checked: missing data", onPhone: "n/a" },
   { question: W4, region: "US", words: "Nothing detected" },
   { question: W4, region: "FR", words: "Divergence detected since Mar 2026" },
-  { question: W4, region: "EU", words: "Too little history to check yet" },
-  { question: W5, region: "US", words: "Not checked yet" },
-  { question: W6, region: "US", words: "Pattern detected, 2 of 4 Indicators, since Aug 2026" },
+  { question: W4, region: "EU", words: "Too little history to check yet", onPhone: "n/a" },
+  { question: W5, region: "US", words: "Not checked yet", onPhone: "n/a" },
+  { question: W6, region: "US", words: "Pattern detected since Aug 2026, 2 of 4 Indicators", onPhone: "Pattern 2/4" },
   { question: W6, region: "FR", words: "Nothing detected" },
-  { question: W6, region: "EU", words: "Not checked yet" },
-  { question: W7, region: "FR", words: "Pattern detected, 4 of 5 Indicators, since Jun 2026" },
-] as const;
+  { question: W6, region: "EU", words: "Not checked yet", onPhone: "n/a" },
+  { question: W7, region: "FR", words: "Pattern detected since Jun 2026, 4 of 5 Indicators", onPhone: "Pattern 4/5" },
+];
 
 test("the Status grid sits under the title, with the day the checks last ran, its columns and its rows by section", async ({ page }) => {
   await openInsights(page);
@@ -68,10 +71,12 @@ test("the Status grid sits under the title, with the day the checks last ran, it
   }
 });
 
-test("each cell shows exactly one status, and an ended Divergence no longer shows as Open", async ({ page }) => {
+test("each cell shows exactly one status, and an ended Divergence no longer shows as Open", async ({ page, isMobile }) => {
   await openInsights(page);
-  for (const { question, region, words } of EXPECTED) {
-    await expect(cell(page, question, region).getByRole("button")).toHaveAccessibleName(words);
+  for (const { question, region, words, onPhone } of EXPECTED) {
+    // The name holds the words on screen too, for a Visitor who speaks to their phone (WCAG 2.5.3, Label in Name).
+    const name = isMobile && onPhone ? `${words}, ${onPhone}` : words;
+    await expect(cell(page, question, region).getByRole("button")).toHaveAccessibleName(name);
   }
   // On a computer, the full words are on screen.
   if (test.info().project.name === "computer") {
@@ -100,7 +105,7 @@ test("W8's row is one cell across the columns, naming each pair of Regions with 
   const [above, below] = [(await first.boundingBox())!, (await second.boundingBox())!];
   expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
   await expect(wideCell(page, W8).getByRole("button")).toHaveAccessibleName(
-    "Divergence detected · US against FR · since Apr 2026, Divergence detected · US against EU · since Jan 2026",
+    "Divergence detected · US against FR · since Apr 2026 Divergence detected · US against EU · since Jan 2026",
   );
 });
 
