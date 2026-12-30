@@ -147,6 +147,8 @@ job against a stand-in GitHub.
 - *When:* a `ready-for-agent` ticket whose blockers are closed.
 - *How:* new session, `/implement` + ticket link. One ticket per session.
 - *I get:* a pull request with tests, a summary and screenshots.
+  Claude opens it without asking me, unless something is unclear, it has a
+  question, or an unexpected problem came up.
 - *Then:* check and merge it (see "Day to day").
 
 **`/implement-spec`**

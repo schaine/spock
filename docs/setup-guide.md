@@ -303,6 +303,9 @@ Use this template. Replace `<…>`. Keep it under 50 lines.
 - Never merge a pull request. The owner merges.
 - All changes go through a branch and a pull request, squash-merged; the
   branch is deleted after the merge.
+- After implementing an issue, open its pull request without asking: this is
+  the owner's standing, explicit request. Ask first only if something is
+  unclear, you have a question, or an unexpected problem came up.
 - When the first application code is added, follow
   `docs/agents/when-code-arrives.md` in the same pull request.
 - Before choosing or drawing a chart, read `docs/agents/charts.md`. Its
@@ -697,6 +700,8 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request.
 - *When:* a `ready-for-agent` ticket whose blockers are closed.
 - *How:* new session, `/implement` + ticket link. One ticket per session.
 - *I get:* a pull request with tests, a summary and screenshots.
+  Claude opens it without asking me, unless something is unclear, it has a
+  question, or an unexpected problem came up.
 - *Then:* check and merge it (see "Day to day").
 
 **`/implement-spec`**
