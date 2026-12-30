@@ -30,6 +30,11 @@ in `docs/adr/`. Nothing reaches `main` until I merge a pull request
   do not merge: ask Claude to fix it.
 - **Spock online:** each merge into `main` publishes Spock at its address
   (see "Spock online" below) within a few minutes. Nothing to do.
+- **Accessibility is checked for me:** on every pull request, a free tool
+  called axe looks for what would stop someone with a disability from using
+  the pages, such as text that is hard to read or a button a screen reader
+  cannot name. A problem turns a check red (❌). It cannot find everything, so
+  I still try new screens myself.
 - **Series problems:** every morning, a GitHub job opens an issue assigned
   to me when a Series has failed 3 nights in a row or is late, keeps it up
   to date, and closes it with a "back to normal" comment when it recovers.

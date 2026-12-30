@@ -18,14 +18,31 @@ this in the same pull request as that code.
    enforces. Start short; `/retro` adds rules over time.
 5. Add a pointer to it in `CLAUDE.md`: "Before writing or reviewing code, read
    `docs/agents/coding-standards.md`."
-6. If the project has a visible interface, every PR that changes it shows
+6. If the project has web pages, add an automatic accessibility check with
+   axe (`@axe-core/playwright`, free, only used by the tests). It needs
+   Playwright browser tests: if step 2 chose another tool, add Playwright for
+   this.
+   - One test per page, on a computer and on a phone, plus one per kind of
+     panel, menu or list that opens. Wait until the page has finished
+     loading. The test fails on any violation, with no rule turned off. For
+     what opens over a page, limit the check to it (`include`).
+   - It runs in the `test` job, so a pull request that adds a problem gets a
+     red check.
+   - Write in `coding-standards.md` that a new page gets its line in this
+     test, and that a problem is fixed, never hidden.
+   - axe finds only part of the problems: also try each page with the
+     keyboard alone.
+   - A mobile app (Expo) cannot use axe: look for the current equivalent and
+     propose it to the owner.
+7. If the project has a visible interface, every PR that changes it shows
    before/after screenshots in its body (the `/pr` skill does this). The
    screenshots show the project's real data, never made-up test figures. If
    you could not open the PR's preview link yourself, say so plainly in the
    PR body and in your message, so the owner opens it before merging.
-7. Hosting and releases are technical decisions: follow
+8. Hosting and releases are technical decisions: follow
    `docs/agents/decisions.md`, and prefer a setup where a merge to `main`
    publishes the new version and every PR gets a preview link the owner can
    open.
-8. Tell the owner, in plain English, what changed in their routine (for
-   example: "a red cross on a PR now means a test failed; do not merge").
+9. Tell the owner, in plain English, what changed in their routine (for
+   example: "a red cross on a PR now means a test or the accessibility check
+   failed; do not merge").

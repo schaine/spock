@@ -135,21 +135,28 @@ const CELL_BUTTON =
   "relative hit-area flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1";
 const inkOf = (status: WatchedRelationshipStatus) => (status.status === "open" ? "text-foreground" : "text-muted-foreground");
 
-/** One cell: the full words on a computer, short words on a phone; its name is always the full words. */
+/**
+ * One cell: the full words on a computer, short words on a phone. Its name is always the full words, and holds the
+ * words on screen as they are, so a Visitor who speaks to their device can say what they see.
+ */
 function StatusCell({ status, onClick }: { status: WatchedRelationshipStatus; onClick: () => void }) {
   const { words, since } = statusWords(status);
   const breadth = breadthOf(status);
-  const name = breadth ? `${words}, ${breadthWords(breadth)},` : words;
+  const isPhone = useIsPhone();
+  const fullWords = [since ? `${words} ${since}` : words, breadth && breadthWords(breadth)].filter(Boolean).join(", ");
+  const shortWords = shortStatusWords(status);
+  // "—" is not a word to say, and "Divergence" is already in the full words.
+  const namesShortWords = isPhone && shortWords !== "—" && !fullWords.includes(shortWords);
   return (
     <button
       type="button"
-      aria-label={since ? `${name} ${since}` : name}
+      aria-label={namesShortWords ? `${fullWords}, ${shortWords}` : fullWords}
       onClick={onClick}
       className={`${CELL_BUTTON} ${inkOf(status)}`}
     >
       <span className="whitespace-nowrap md:hidden">
         <KindMarker status={status} />
-        {shortStatusWords(status)}
+        {shortWords}
       </span>
       <span className="flex flex-col gap-0.5 max-md:hidden">
         <FullWords status={status} />
@@ -169,7 +176,7 @@ function WideStatusCell({ label, statuses, onClick }: { label?: string; statuses
     return { status, words, since, parts, text: parts.join(" · ") };
   });
   return (
-    <button type="button" aria-label={lines.map((l) => l.text).join(", ")} onClick={onClick} className={`${CELL_BUTTON} gap-1.5`}>
+    <button type="button" onClick={onClick} className={`${CELL_BUTTON} gap-1.5`}>
       {lines.map(({ status, words, since, parts, text }) => (
         <span key={text} className={inkOf(status)}>
           {parts.map((part, i) => (

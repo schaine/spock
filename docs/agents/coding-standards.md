@@ -75,6 +75,13 @@ The conventions `/code-review` enforces. Start short; `/retro` adds rules.
 - Browser tests use the seam approved by the Owner (spec #71): Spock in a real
   browser (Playwright), checking only what a Visitor sees, on a computer and on
   a phone. Find elements by role and visible text, never by CSS class.
+- Every public page, and each kind of panel, menu or list that opens on one,
+  has a line in `web/tests/accessibility.spec.ts`, which runs axe
+  (`@axe-core/playwright`), an automatic accessibility check. When it fails,
+  fix the page; never turn a rule off or leave an element out without the
+  Owner's agreement. If the fix changes what a Visitor sees, ask the Owner
+  first. axe finds only part of the problems: also use a new control with the
+  keyboard alone, and check contrast by hand where text sits over a chart.
 - Spock runs on Cloudflare Workers. `web/wrangler.jsonc` holds its Worker
   settings; Cloudflare's GitHub connection builds and publishes it (ADR 0003).
   `vite dev` and `vite preview` run in Cloudflare's own runtime, so the
