@@ -101,19 +101,21 @@ Deno.test("a rate's change over a year is in points and a count's in per cent, i
   await resetCollectedData();
   await runNightAt(night("12-01"), EVERY_PUBLISHER);
 
-  // Youth unemployment is a rate; job openings are a count in the US and France, a rate in the EU.
+  // Youth unemployment and job openings are rates; total employment is a count.
   for (const region of ["US", "FR", "EU"]) {
     const youth = await unusualValues(4, region);
     assert(youth.length > 0, `no Unusual value of youth unemployment in ${region}`);
     assert(youth.every((o) => / (up|down) [\d.]+ points over the year to /.test(o.sentence)), region);
   }
-  for (const [region, unit] of [["US", "%"], ["FR", "%"], ["EU", " points"]]) {
-    const openings = await unusualValues(3, region);
-    assert(openings.length > 0, `no Unusual value of job openings in ${region}`);
-    assert(
-      openings.every((o) => o.sentence.match(/ (?:up|down) [\d.]+(%| points) over the year to /)?.[1] === unit),
-      region,
-    );
+  for (const region of ["US", "FR", "EU"]) {
+    for (const [indicator, unit] of [[3, " points"], [2, "%"]] as const) {
+      const found = await unusualValues(indicator, region);
+      assert(found.length > 0, `no Unusual value of Indicator ${indicator} in ${region}`);
+      assert(
+        found.every((o) => o.sentence.match(/ (?:up|down) [\d.]+(%| points) over the year to /)?.[1] === unit),
+        `${indicator} ${region}`,
+      );
+    }
   }
 });
 
@@ -139,13 +141,15 @@ Deno.test("a level-based Indicator opens on its level, with the level sentence: 
 Deno.test("the slower Series of an Indicator collected twice, and industry breakdowns, open nothing", async () => {
   await resetCollectedData();
   // Only the slower or the industry Series have values: US consumption each quarter, French business
-  // failures each quarter, and US job openings and new businesses in the information industry.
+  // failures each quarter, US job openings and new businesses in the information industry, and the number of US
+  // job openings, which only W5 uses.
   const quarterlyFailuresFrance = "sts_rb_q.geo=FR.indic_bt=BKRT.nace_r2=B-S_X_O_S94.s_adj=SCA.unit=I21";
   const informationFailuresFrance = "sts_rb_m.geo=FR.indic_bt=BKRT.nace_r2=J.s_adj=SCA.unit=I21";
   await runNightAt(night("12-01"), {
     fred: {
       PCECC96: FRED_FULL_HISTORIES.PCECC96,
-      JTU5100JOL: FRED_FULL_HISTORIES.JTU5100JOL,
+      JTSJOL: FRED_FULL_HISTORIES.JTSJOL,
+      JTU5100JOR: FRED_FULL_HISTORIES.JTU5100JOR,
       BABANAICS51SAUS: FRED_FULL_HISTORIES.BABANAICS51SAUS,
     },
     eurostat: {

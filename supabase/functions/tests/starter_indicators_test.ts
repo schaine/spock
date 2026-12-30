@@ -17,6 +17,8 @@ async function listedSeries() {
     .select(
       "id, indicator_number, publisher_code, publisher_series_code, region_code, label, wave, status, computed_from",
     )
+    // Series Spock no longer follows stay for the Update log only.
+    .neq("status", "retired")
     .order("id");
   if (error) throw error;
   return data;
@@ -40,7 +42,8 @@ const FRED_CODES = [
   "UNEMPLOY",
   "PAYEMS",
   "JTSJOL",
-  "JTU5100JOL",
+  "JTSJOR",
+  "JTU5100JOR",
   "LNS14024887",
   "USINFO",
   "CES6054000001",
@@ -186,7 +189,8 @@ Deno.test("the first run loads every FRED Series' full history and writes one Hi
     UNEMPLOY: ["History loaded: January 1948 to October 2026"],
     PAYEMS: ["History loaded: January 1939 to October 2026"],
     JTSJOL: ["History loaded: December 2000 to September 2026"],
-    JTU5100JOL: ["History loaded: December 2000 to September 2026"],
+    JTSJOR: ["History loaded: December 2000 to September 2026"],
+    JTU5100JOR: ["History loaded: December 2000 to September 2026"],
     LNS14024887: ["History loaded: January 1948 to October 2026"],
     USINFO: ["History loaded: January 1939 to October 2026"],
     CES6054000001: ["History loaded: January 1990 to October 2026"],
@@ -235,8 +239,9 @@ Deno.test("the next night, each FRED Series' new value is stored with a line tha
       "Unemployment rate (number of unemployed people), United States, October 2026: 7068 thousand people",
     ),
     PAYEMS: line("Total employment, United States, October 2026: 159293 thousand people"),
-    JTSJOL: line("Job openings, United States, September 2026: 7523 thousand job openings"),
-    JTU5100JOL: line("Job openings (information), United States, September 2026: 122 thousand job openings"),
+    JTSJOL: line("Job openings (number of job openings), United States, September 2026: 7523 thousand job openings"),
+    JTSJOR: line("Job openings, United States, September 2026: 4.5%"),
+    JTU5100JOR: line("Job openings (information), United States, September 2026: 4.3%"),
     LNS14024887: line("Youth unemployment rate, United States, October 2026: 9.3%"),
     USINFO: line(
       "Employment in the information and professional-services industries (information), United States, " +

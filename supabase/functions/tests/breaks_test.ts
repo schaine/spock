@@ -96,8 +96,8 @@ Deno.test("every Break falls inside its Series' history, with values before and 
   // Bureau (ticket #65), 32 of FRED's from BEA and the Federal Reserve (ticket #67), and 26 of FRED's
   // from BLS (ticket #69), the Census Bureau's AI question reworded (ticket #29), and the 2005 US
   // bankruptcy law in US Courts' business filings (ticket #30), and 16 in BLS's employment in AI-exposed
-  // occupations (ticket #32).
-  assertEquals(breaks.length, 133);
+  // occupations (ticket #32), and 5 in France's job openings (ticket #214).
+  assertEquals(breaks.length, 138);
   for (const { series_id, period } of breaks) {
     const before = await visitor.from("series_values").select("period", { count: "exact", head: true })
       .eq("series_id", series_id).lt("period", period);
@@ -268,8 +268,41 @@ Deno.test("the BLS Series carry the yearly population updates and the changes of
   assertEquals(await fredBreaks("OPHNFB"), ["1989-01-01 minor", "2006-04-01 minor"]);
   assertEquals(await fredBreaks("COMPRNFB"), ["1978-01-01 major", "1989-01-01 minor", "2006-04-01 major"]);
   // BLS carried every other change back over these Series' whole history.
-  for (const code of ["PAYEMS", "USINFO", "CES6054000001", "CES6054150001", "JTSJOL", "JTU5100JOL", "PRS85006173"]) {
+  for (
+    const code of [
+      "PAYEMS",
+      "USINFO",
+      "CES6054000001",
+      "CES6054150001",
+      "JTSJOL",
+      "JTSJOR",
+      "JTU5100JOR",
+      "PRS85006173",
+    ]
+  ) {
     assertEquals(await fredBreaks(code), [], code);
+  }
+});
+
+Deno.test("France's job openings carry the survey's change of method of 2015: major only where the step is large", async () => {
+  const importance = async (indicator: string, industry: string, adjustment: string) => {
+    const id = await eurostatSeriesId("jvs_q_r21", {
+      nace_r2_1: industry,
+      sizeclas: "TOTAL",
+      s_adj: adjustment,
+      indic_em: indicator,
+      geo: "FR",
+    });
+    const { data, error } = await visitor.from("breaks").select("period, importance").eq("series_id", id);
+    if (error) throw error;
+    return data.map((b) => `${b.period} ${b.importance}`);
+  };
+  // The rate of all industries went from 1.1% to 1.2%, its usual move, and the count W5 uses rose by 1.9 times its own.
+  assertEquals(await importance("JVR", "B-T", "SA"), ["2015-10-01 minor"]);
+  assertEquals(await importance("JOBVAC", "B-T", "NSA"), ["2015-10-01 minor"]);
+  // 1.1% to 2.0%, 1.8% to 3.2% and 1.1% to 1.4%: three to five times their usual moves.
+  for (const industry of ["J", "K", "N_O"]) {
+    assertEquals(await importance("JVR", industry, "NSA"), ["2015-10-01 major"], industry);
   }
 });
 

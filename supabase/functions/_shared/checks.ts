@@ -266,7 +266,8 @@ function judgeSeries(night: Night, series: JudgedSeries): Judged {
   return {
     subject: unusualValueOf(series),
     status: statusOf(values, releases, ownerReleases),
-    found,
+    // An Indicator moved to a new Series that failed its first night has no values yet: that says nothing of its past.
+    found: values.length === 0 ? null : found,
     seriesIds: [series.id],
   };
 }

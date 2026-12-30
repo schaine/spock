@@ -55,12 +55,12 @@ const DIVERGENCE_LINES: Record<number, LineSpec[]> = {
     { indicator: 4, name: always("Under 25"), series: total },
     { indicator: 1, name: always("Everyone"), series: total },
   ],
-  // The EU counts job openings only as a rate, so there both lines are rates; elsewhere both count people.
+  // Eurostat gives the EU's job openings only as a rate, so there both lines are rates; elsewhere both count people.
   5: [
     {
       indicator: 3,
       name: (region) => (region === "EU" ? "Vacancy rate" : "Job openings"),
-      series: (rows, region) => (region === "EU" ? rows.filter((s) => s.name === "vacancy rate") : total(rows)),
+      series: (rows, region) => (region === "EU" ? total(rows) : named("number of job openings")(rows)),
     },
     {
       indicator: 1,
