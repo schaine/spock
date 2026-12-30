@@ -1,6 +1,6 @@
 -- Fails the publish run if what the migrations should have created is not
--- in the Spock project: the collection tables, the 26 Indicators, the 25
--- FRED, 72 Eurostat (plus the 2 Series of real pay per hour Spock computes
+-- in the Spock project: the collection tables, the 26 Indicators, the 26
+-- FRED, 73 Eurostat (plus the 2 Series of real pay per hour Spock computes
 -- from Eurostat's figures), 5 ECB and 8 SEC Series collected every night (the
 -- seven hyperscalers and their total), the two industries, the hyperscaler
 -- quarters' status and the four Cron jobs of the nightly collection and checks.
@@ -31,12 +31,12 @@ begin
     if (select count(*) from public.indicators) <> 26 then
       missing := missing || 'some of the 26 Indicators'::text;
     end if;
-    if (select count(*) from public.series where publisher_code = 'FRED' and status = 'active') <> 25 then
-      missing := missing || 'some of the 25 FRED Series'::text;
+    if (select count(*) from public.series where publisher_code = 'FRED' and status = 'active') <> 26 then
+      missing := missing || 'some of the 26 FRED Series'::text;
     end if;
     if (select count(*) from public.series
-        where publisher_code = 'EUROSTAT' and status = 'active' and computed_from is null) <> 72 then
-      missing := missing || 'some of the 72 Eurostat Series'::text;
+        where publisher_code = 'EUROSTAT' and status = 'active' and computed_from is null) <> 73 then
+      missing := missing || 'some of the 73 Eurostat Series'::text;
     end if;
     if (select count(*) from public.series
         where publisher_code = 'EUROSTAT' and status = 'active' and computed_from is not null) <> 2 then
