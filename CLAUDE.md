@@ -17,6 +17,11 @@ Spock is a macroeconomic intelligence platform that monitors key economic indica
 - Never merge a pull request. The owner merges.
 - All changes go through a branch and a pull request, squash-merged; the
   branch is deleted after the merge.
+- When you implement an issue, open its pull request yourself once the work is
+  complete, checked and pushed. This is the owner's standing, explicit request
+  for that pull request, in every session: do not ask again. Ask first only if
+  something is unclear, you have a question for the owner, or an unexpected
+  problem came up (for example a check you cannot fix).
 - Before writing or reviewing code, read `docs/agents/coding-standards.md`.
 - Every UI change must follow the design system in `design-system/`; read
   `design-system/README.md` first.
