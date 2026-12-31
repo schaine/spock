@@ -130,13 +130,13 @@ function BreakTick({ tick, bottom, faded }: { tick: Tick; bottom: number; faded:
         // Pointing must not move the keyboard's place on the page.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <h4 id={titleId} className="text-label-1 font-semibold">
+        <h4 id={titleId} className="text-heading-3">
           Method change
         </h4>
         <p className="text-label-2 text-muted-foreground">
           {tick.line} · {tick.date}
         </p>
-        <p className="text-p-md">{tick.explanation}</p>
+        <p className="text-body">{tick.explanation}</p>
       </PopoverContent>
     </Popover>
   );

@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
 export const cta = cva(
-  "relative hit-area inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-button px-4 py-2 font-ui text-base font-medium leading-none tracking-normal " +
+  "relative hit-area inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-button px-4 py-2 font-ui text-label-1 leading-none tracking-normal " +
     "transition-[background-color,box-shadow,transform] duration-120 ease-[ease] " +
     "motion-safe:enabled:active:scale-90 motion-safe:enabled:active:after:scale-[calc(1/0.9)] disabled:cursor-not-allowed " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +

@@ -14,7 +14,7 @@ function TermsPage() {
     <Page title="Terms">
       <Card className="mt-8 max-w-3xl max-md:p-5">
         <CardContent>
-          <p className="text-p-md">
+          <p className="text-body">
             By using Spock, you agree to be bound by the{" "}
             <ExternalLink href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>.
           </p>

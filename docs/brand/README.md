@@ -72,12 +72,12 @@ The `symbol-accent.svg` file uses `#17E5E5` and is intended for use on dark (`#0
 
 | Typeface | Role | Weights used |
 | --- | --- | --- |
-| Newsreader (Google Fonts) | Display / wordmark | Regular 400, SemiBold 600 |
-| Urbanist (Google Fonts) | UI / body | Light 300, Medium 500 |
+| Newsreader (Google Fonts) | Display / wordmark | SemiBold 600 |
+| Urbanist (Google Fonts) | UI / body | Regular 400, Medium 500, SemiBold 600 |
 
 **Wordmark** (navigation, lockups): Newsreader SemiBold 600, letter-spacing −2%.
-**Headings**: Newsreader Regular 400 (Heading-1/3) or SemiBold 600 (Heading-2).
-**Body and labels**: Urbanist Light 300 (paragraphs) or Medium 500 (labels).
+**Headings**: Newsreader SemiBold 600 for pages and sections, Urbanist SemiBold 600 for cards. Sizes: `design-system/README.md`, Type.
+**Body and labels**: Urbanist Regular 400 (paragraphs) or Medium 500 (labels).
 
 ## Mark geometry (for reproduction)
 

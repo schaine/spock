@@ -43,7 +43,7 @@ function mixedUnits({ lines, measure }: MeasuredFigures): string | null {
 /** Below this, a chart is too short to read; the card's latest values never take that much room. */
 export const MIN_CHART_HEIGHT = 160;
 
-// The tooltip looks like Spock's other pop-overs: paper, the overlay shadow, 12 px radius, label-2.
+// The tooltip looks like Spock's other pop-overs: paper, the overlay shadow, 12 px radius, label-1.
 export const TOOLTIP_STYLE = {
   "--ts-chart-tooltip-background": "var(--color-popover)",
   "--ts-chart-tooltip-color": "var(--color-popover-foreground)",
@@ -51,7 +51,7 @@ export const TOOLTIP_STYLE = {
   "--ts-chart-tooltip-border-radius": "var(--radius-md)",
   "--ts-chart-tooltip-shadow": "var(--shadow-overlay)",
   "--ts-chart-tooltip-padding": "8px 12px",
-  "--ts-chart-tooltip-font": "var(--text-label-2--font-weight) var(--text-label-2)/var(--text-label-2--line-height) var(--font-ui)",
+  "--ts-chart-tooltip-font": "var(--text-label-1--font-weight) var(--text-label-1)/var(--text-label-1--line-height) var(--font-ui)",
 } as React.CSSProperties;
 
 /**

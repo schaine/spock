@@ -373,7 +373,7 @@ function PatternChart({
 /** A bar's tooltip. The library's own rows squeeze a name to one letter a line on a phone: here a long value goes under it. */
 function BarTooltip({ content }: { content: ChartTooltipContent }) {
   return (
-    <div className="rounded-md bg-popover px-3 py-2 text-label-2 text-popover-foreground shadow-overlay">
+    <div className="rounded-md bg-popover px-3 py-2 text-label-1 text-popover-foreground shadow-overlay">
       <p className="font-semibold">{content.title}</p>
       {content.rows.map((row) => (
         <p key={row.label} className="mt-1 flex flex-wrap justify-between gap-x-3">
@@ -388,7 +388,7 @@ function BarTooltip({ content }: { content: ChartTooltipContent }) {
 /** A cell's tooltip, one sentence: "Saving rate · Q2 2020: unusual rise, 3 of 3 months. +11.2 points over a year". */
 function CellTooltip({ content }: { content: ChartTooltipContent }) {
   return (
-    <p className="max-w-72 rounded-md bg-popover px-3 py-2 text-label-2 text-popover-foreground shadow-overlay">
+    <p className="max-w-72 rounded-md bg-popover px-3 py-2 text-label-1 text-popover-foreground shadow-overlay">
       <span className="font-semibold">{content.title}</span>{" "}
       {content.rows.map(({ label, value }) => `${label} ${value}`.trim())}
     </p>
@@ -403,7 +403,7 @@ function IndicatorNames({ rows, region, period, grid }: { rows: GridRow[]; regio
       {rows.map((r, row) => (
         <li
           key={r.indicator}
-          className="absolute flex items-center whitespace-pre text-label-2 font-semibold text-foreground"
+          className="absolute flex items-center whitespace-pre text-label-1 font-semibold text-foreground"
           style={{
             left: beside ? 0 : grid.left,
             top: MARGIN.top + cellTop(grid, row) - grid.nameHeight,

@@ -18,7 +18,7 @@ export function DetectionBanner({ unusualValues, scope }: { unusualValues: Unusu
       trigger={
         <button
           type="button"
-          className="relative hit-area flex w-full shrink-0 cursor-pointer items-baseline gap-3 rounded-md bg-background px-4 py-3 text-left text-label-2 text-foreground hover:bg-muted active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="relative hit-area flex w-full shrink-0 cursor-pointer items-baseline gap-3 rounded-md bg-background px-4 py-3 text-left text-label-1 text-foreground hover:bg-muted active:bg-chip focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {/* A diamond: each kind has its own shape, so it stands apart without its colour. */}
           <span aria-hidden="true" className="size-2.5 shrink-0 rotate-45 rounded-[1px] bg-kind-unusual-value max-md:size-2" />
@@ -29,10 +29,10 @@ export function DetectionBanner({ unusualValues, scope }: { unusualValues: Unusu
       <ul className="flex flex-col gap-5">
         {unusualValues.map((value) => (
           <li key={placeOf(value)} className="flex flex-col gap-2">
-            <p className="text-label-2">
+            <p className="text-label-1">
               {placeOf(value)} <span className="text-muted-foreground">· since {value.opened}</span>
             </p>
-            <p className="text-label-1 leading-[1.3]">{value.sentence}</p>
+            <p className="text-body font-medium">{value.sentence}</p>
             {value.foundLabel && <p className="text-label-2 text-muted-foreground">{value.foundLabel}</p>}
           </li>
         ))}

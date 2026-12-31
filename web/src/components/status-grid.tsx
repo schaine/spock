@@ -72,7 +72,7 @@ export function StatusGrid({
               .filter((r) => r.section === section.number)
               .map((relationship) => (
                 <div key={relationship.number} role="row" className={`${ROW} py-1 max-md:gap-y-1 max-md:pt-3`}>
-                  <span role="rowheader" className="text-label-1 text-balance max-md:col-span-3">
+                  <span role="rowheader" className="text-body font-medium text-balance max-md:col-span-3">
                     {relationship.question}
                   </span>
                   {sameInEveryRegion(relationship) ? (
@@ -131,8 +131,9 @@ export function StatusGrid({
 const statusIn = (statuses: WatchedRelationshipStatuses, relationship: WatchedRelationship, region: Region) =>
   statusesOf(statuses, relationship.number, region)[0];
 
+// At least 36 px high, so with the space between two rows their hit areas never overlap.
 const CELL_BUTTON =
-  "relative hit-area flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left text-label-2 hover:bg-background active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1";
+  "relative hit-area flex min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-md px-3 py-2 text-left text-label-1 hover:bg-background active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:px-1";
 const inkOf = (status: WatchedRelationshipStatus) => (status.status === "open" ? "text-foreground" : "text-muted-foreground");
 
 /**

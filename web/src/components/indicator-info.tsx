@@ -47,7 +47,7 @@ function PanelBody({ number, name, timing, chart, notUpdated }: PanelProps) {
   const note = INDICATOR_NOTES[number];
   const { label, meaning } = TIMING_MEANING[timing];
   return (
-    <div className="flex flex-col gap-4 text-p-md">
+    <div className="flex flex-col gap-4 text-body">
       {note && (
         <>
           <p>{note.measures}</p>
@@ -68,7 +68,7 @@ function PanelBody({ number, name, timing, chart, notUpdated }: PanelProps) {
           </span>
         </p>
       ))}
-      <p className="text-label-2">
+      <p className="text-label-1">
         <PageLink alone to="/sources" hash={sourcesAnchor(name)}>
           Sources for {name}
         </PageLink>

@@ -21,7 +21,7 @@ import { isWorldwide, relationshipSlug, sameInEveryRegion, type WatchedRelations
 
 const KIND_LABEL = { divergence: "Divergence", pattern: "Pattern" } as const;
 
-const CHIP = "inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-[15px] font-medium text-foreground";
+const CHIP = "inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-label-1 text-foreground";
 
 export function WatchedRelationshipCard({
   relationship,
@@ -43,7 +43,7 @@ export function WatchedRelationshipCard({
     <Card role="region" aria-labelledby={titleId} className="h-full max-md:p-5">
       <header className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
-          <h3 id={titleId} className="font-display text-heading-2">
+          <h3 id={titleId} className="pt-1.5 text-heading-3">
             {relationship.question}
           </h3>
           <div className={ICON_BUTTONS}>
@@ -89,16 +89,16 @@ function PastList({ past }: { past: PastOpening[] }) {
   const headingId = useId();
   return (
     <div className="flex flex-col gap-4 border-t border-dashed border-border pt-4">
-      <h5 id={headingId} className="text-label-1">
+      <h5 id={headingId} className="text-heading-3">
         Past
       </h5>
-      {past.length === 0 && <p className="text-label-2 text-muted-foreground">Nothing has ended yet.</p>}
+      {past.length === 0 && <p className="text-label-1 text-muted-foreground">Nothing has ended yet.</p>}
       <ul aria-labelledby={headingId} className="flex flex-col gap-5 empty:hidden">
         {past.map((opening) => (
           <li key={opening.id} className="flex flex-col gap-2">
             <p className="text-label-2 text-muted-foreground">{pastDates(opening)}</p>
-            <p className="text-label-1 leading-[1.3]">{opening.sentence}</p>
-            {opening.noLongerMetMark && <p className="text-label-2">{opening.noLongerMetMark}</p>}
+            <p className="text-body font-medium">{opening.sentence}</p>
+            {opening.noLongerMetMark && <p className="text-label-1">{opening.noLongerMetMark}</p>}
             {opening.foundLabel && <p className="text-label-2 text-muted-foreground">{opening.foundLabel}</p>}
           </li>
         ))}
@@ -194,17 +194,17 @@ function OneFullStatus({ status }: { status: WatchedRelationshipStatus }) {
   const { words, pair, since } = statusWords(status);
   if (status.status !== "open") {
     return (
-      <p className="text-label-2 text-muted-foreground">
+      <p className="text-label-1 text-muted-foreground">
         {status.status === "nothing_detected" ? `${words} · checked ${checkedDay(status.checkedAt)}` : words}
       </p>
     );
   }
   return (
     <div className="flex max-w-2xl flex-col gap-2">
-      <p className="text-label-2">
+      <p className="text-label-1">
         {pair ? `${words} · ${pair}` : words} <span className="text-muted-foreground">· {since}</span>
       </p>
-      <p className="text-label-1 leading-[1.3]">{status.sentence}</p>
+      <p className="text-body font-medium">{status.sentence}</p>
       {status.foundLabel && <p className="text-label-2 text-muted-foreground">{status.foundLabel}</p>}
     </div>
   );

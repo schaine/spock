@@ -61,7 +61,7 @@ function InsightsDashboard() {
       {/* Under the Status grid and above the charts, so the choices clearly change the charts only (ADR 0009).
           The row stays at the top of the screen while the charts scroll. */}
       <div className="sticky top-0 z-30 -mx-3 mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 bg-background px-3 py-4">
-        <h2 className="font-display text-heading-2">Over time</h2>
+        <h2 className="text-heading-3">Over time</h2>
         <RegionAndPeriod
           region={region}
           period={period}
