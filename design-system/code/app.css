@@ -3,7 +3,7 @@
    copy only. Change it together with tokens.json. Fonts load in the document
    <head> (web/src/routes/__root.tsx):
    <link rel="preconnect" href="https://fonts.googleapis.com">
-   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Urbanist:wght@300;500;600&display=swap">
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600&family=Urbanist:wght@400;500;600&display=swap">
 */
 
 @theme {
@@ -58,55 +58,41 @@
   --font-ui:      "Urbanist", ui-sans-serif, system-ui, sans-serif;
   --font-sans:    var(--font-ui);
 
-  /* Typescale (Figma: brand › typescale). Pair with font-display / font-ui. */
-  --text-heading-1: 2rem;
-  --text-heading-1--line-height: 1;
+  /* Typescale: Minor Third, base 16 px; each step is 1.2 times the one below (Owner, 2026-12-31).
+     heading-1, heading-2 and metric pair with font-display; the others with font-ui. */
+  --text-heading-1: 1.44rem;
+  --text-heading-1--line-height: 1.2;
   --text-heading-1--letter-spacing: -0.02em;
-  --text-heading-1--font-weight: 400;
+  --text-heading-1--font-weight: 600;
 
-  --text-heading-2: 1.8125rem;
-  --text-heading-2--line-height: 1;
-  --text-heading-2--letter-spacing: -0.02em;
+  --text-heading-2: 1.2rem;
+  --text-heading-2--line-height: 1.2;
+  --text-heading-2--letter-spacing: -0.015em;
   --text-heading-2--font-weight: 600;
 
-  --text-heading-3: 1.625rem;
-  --text-heading-3--line-height: 1;
-  --text-heading-3--letter-spacing: -0.02em;
-  --text-heading-3--font-weight: 400;
+  --text-metric: 1.2rem;
+  --text-metric--line-height: 1;
+  --text-metric--letter-spacing: -0.02em;
+  --text-metric--font-weight: 600;
 
-  --text-metric-0: 2rem;
-  --text-metric-0--line-height: 1;
-  --text-metric-0--letter-spacing: -0.02em;
-  --text-metric-0--font-weight: 600;
+  --text-heading-3: 1rem;
+  --text-heading-3--line-height: 1.3;
+  --text-heading-3--letter-spacing: -0.01em;
+  --text-heading-3--font-weight: 600;
 
-  --text-metric-1: 1.4375rem;
-  --text-metric-1--line-height: 1;
-  --text-metric-1--letter-spacing: -0.02em;
-  --text-metric-1--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.4;
+  --text-body--letter-spacing: -0.01em;
+  --text-body--font-weight: 400;
 
-  --text-metric-2: 1.25rem;
-  --text-metric-2--line-height: 1;
-  --text-metric-2--letter-spacing: -0.02em;
-  --text-metric-2--font-weight: 600;
-
-  --text-p-xl: 1.125rem;
-  --text-p-xl--line-height: 1.35;
-  --text-p-xl--letter-spacing: -0.01em;
-  --text-p-xl--font-weight: 300;
-
-  --text-p-md: 1rem;
-  --text-p-md--line-height: 1.35;
-  --text-p-md--letter-spacing: -0.01em;
-  --text-p-md--font-weight: 300;
-
-  --text-label-1: 1rem;
-  --text-label-1--line-height: 1;
+  --text-label-1: 0.8333rem;
+  --text-label-1--line-height: 1.2;
   --text-label-1--letter-spacing: -0.01em;
   --text-label-1--font-weight: 500;
 
-  --text-label-2: 0.875rem;
-  --text-label-2--line-height: 1.2;
-  --text-label-2--letter-spacing: -0.01em;
+  --text-label-2: 0.6944rem;
+  --text-label-2--line-height: 1.35;
+  --text-label-2--letter-spacing: 0em;
   --text-label-2--font-weight: 500;
 
   /* Spacing: Tailwind's 4 px unit, used on an 8-point grid */
@@ -187,7 +173,7 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground font-ui text-p-md antialiased; }
+  body { @apply bg-background text-foreground font-ui text-body antialiased; }
 
   /* Polish, rule 2: headings break evenly, prose avoids a lone last word. */
   h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
@@ -199,10 +185,8 @@
   }
 }
 
-/* Polish, rule 1: added to the metric text styles of the theme. Newsreader has fixed-width digits; Urbanist has none. */
-@utility text-metric-0 { font-variant-numeric: tabular-nums; }
-@utility text-metric-1 { font-variant-numeric: tabular-nums; }
-@utility text-metric-2 { font-variant-numeric: tabular-nums; }
+/* Polish, rule 1: added to the metric text style of the theme. Newsreader has fixed-width digits; Urbanist has none. */
+@utility text-metric { font-variant-numeric: tabular-nums; }
 
 /* Polish, rule 3: an invisible area around a control smaller than the smallest hit area. The control must be positioned
    (`relative`), and nothing around it may cut what overflows. */

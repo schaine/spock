@@ -6,6 +6,7 @@ The grid at the top of the Insights dashboard, titled "What's open now?": for ea
 
 ## Anatomy
 
+- Text: the questions in `text-body font-medium`, the statuses in `text-label-1`, the section titles and the Region names in `text-label-2 text-muted-foreground`.
 - Columns: US · FR · EU, always all three, whatever Region the charts below show.
 - Rows: the nine Watched relationships by their question, grouped under the four section titles, in the page's order.
 - Each cell, exactly one status: "Divergence detected" or "Pattern detected", with a marker in the kind's colour before the words (`size-2.5`, `size-2` on a phone: a square `rounded-[1px]` in `kind-divergence`, a circle in `kind-pattern`), "since [month year]" and, for a Pattern, its Breadth as a visual level; else "Nothing detected", "Too little history to check yet", "Not checked: missing data" or "Not checked yet" in `text-muted-foreground`. An item stays as long as it is Open and leaves the day it ends: no "New" mark, no recently-ended list.
@@ -18,4 +19,4 @@ The grid at the top of the Insights dashboard, titled "What's open now?": for ea
 
 **Rules:** no icon, no pulse, no interpretation. The words always name the kind, so colour is never the only clue.
 
-**Hit area** (README, Polish): each cell answers over at least 40 px in height, 44 px on a phone (`relative hit-area`). **States:** `hover:bg-background`, `active:bg-muted`. When the grid cannot be read, the page says "Couldn't load the Watched relationships" in its place, with "Reload data". Questions break evenly (`text-balance`).
+**Hit area** (README, Polish): each cell answers over at least 40 px in height, 44 px on a phone (`relative hit-area`); the cell itself is at least 36 px high (`min-h-9`), so two rows never overlap. **States:** `hover:bg-background`, `active:bg-muted`. When the grid cannot be read, the page says "Couldn't load the Watched relationships" in its place, with "Reload data". Questions break evenly (`text-balance`).

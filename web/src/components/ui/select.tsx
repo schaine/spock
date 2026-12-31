@@ -26,7 +26,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "relative hit-area inline-flex h-10 min-w-0 data-[size=sm]:h-8 items-center justify-between gap-2 rounded-md bg-white px-3 text-left text-p-md text-foreground shadow-[inset_0_0_0_1px_var(--color-input)] hover:bg-background active:bg-muted",
+        "relative hit-area inline-flex h-10 min-w-0 data-[size=sm]:h-8 items-center justify-between gap-2 rounded-md bg-white px-3 text-left text-body text-foreground shadow-[inset_0_0_0_1px_var(--color-input)] hover:bg-background active:bg-muted",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring *:data-[slot=select-value]:truncate",
         className,
       )}
@@ -71,7 +71,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-(--hit-area) w-full cursor-default select-none items-center rounded-sm py-2 pr-8 pl-3 text-p-md outline-hidden data-highlighted:bg-muted data-highlighted:active:bg-chip",
+        "relative flex min-h-(--hit-area) w-full cursor-default select-none items-center rounded-sm py-2 pr-8 pl-3 text-body outline-hidden data-highlighted:bg-muted data-highlighted:active:bg-chip",
         className,
       )}
       {...props}

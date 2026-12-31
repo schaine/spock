@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge";
  * list, tailwind-merge takes them for colours and drops the size when a colour
  * follows. A size added there must be added here.
  */
-const TEXT_SIZES = ["heading-1", "heading-2", "heading-3", "metric-0", "metric-1", "metric-2", "p-xl", "p-md", "label-1", "label-2"];
+const TEXT_SIZES = ["heading-1", "heading-2", "heading-3", "metric", "body", "label-1", "label-2"];
 
 const twMerge = extendTailwindMerge({ extend: { theme: { text: TEXT_SIZES } } });
 

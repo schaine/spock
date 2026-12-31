@@ -8,7 +8,7 @@ The card for one Watched relationship on the Insights dashboard: its question an
 
 Simplified by the Owner on 2026-12-25 (grill #182); the Expand button (#184), a Pattern's bars (#185), the "i" (#153) and its Past list (#154) are built.
 
-- **Header row**, as on the Chart card: the question in `font-display text-heading-2`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, 32 px round, each in a 40 px hit area (44 px on a phone; README, Polish), `gap-2` apart (`gap-1` on a phone, each hit area leaning away from the other button).
+- **Header row**, as on the Chart card: the question in `text-heading-3`; on the right, the "i" button (`Info`) and the Expand button (`ArrowsOutSimple`), Phosphor bold 20 px, `muted-foreground`, 32 px round, each in a 40 px hit area (44 px on a phone; README, Polish), `gap-2` apart (`gap-1` on a phone, each hit area leaning away from the other button).
 - **"Linked to [X] Indicators"** with a caret down (`CaretDown`), a tertiary cta under the question. It opens a dropdown (shadcn `DropdownMenu`) listing each Indicator the card compares, by name; each opens the Data dashboard on that Indicator's card with the same Region and period.
 - **Nothing else above the chart:** no id or kind chip, no status line and no Detection banner. One exception: W9 keeps its "Worldwide" chip on the card, since it explains why the Region choice does not change its chart; it sits at the right of the "Linked to" line, as on its Large view.
 - **"i" panel**, opened by a click, a tap or the keyboard, never by hover (a `Popover` on a computer, a `Sheet` from the bottom on a phone, as on the Chart card). In this order:

@@ -34,7 +34,7 @@ function TooltipContent({
         sideOffset={sideOffset}
         collisionPadding={16}
         className={cn(
-          "z-50 w-fit max-w-72 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-card px-3 py-2 text-label-2 text-foreground shadow-overlay",
+          "z-50 w-fit max-w-72 origin-(--radix-tooltip-content-transform-origin) rounded-md bg-card px-3 py-2 text-label-1 text-foreground shadow-overlay",
           "transition-[opacity,scale] duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none",
           className,
         )}

@@ -65,12 +65,12 @@ const REGION_NAME: Record<Region, string> = { US: "United States", EU: "European
 /** A Region with no data, in its tile's place with All regions: a dashed tile, which toggles nothing (spec #71, story 36). */
 function NoDataTag({ region }: { region: Region }) {
   return (
-    <li className="grid min-w-0 rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-2 text-muted-foreground">
+    <li className="grid min-w-0 rounded-md border border-dashed border-border bg-white px-4 py-3.5 text-label-1 text-muted-foreground">
       <span className="col-start-1 row-start-1 self-center">No data for {region}</span>
       {/* An empty copy of a tile's three lines, so this tile is as tall as the others and lines up with them. */}
-      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-2.5 max-md:hidden">
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-2.5 text-label-2 max-md:hidden">
         <span>&nbsp;</span>
-        <span className="font-display text-metric-1">&nbsp;</span>
+        <span className="font-display text-metric">&nbsp;</span>
         <span className="-mt-1">&nbsp;</span>
       </span>
     </li>
@@ -117,7 +117,7 @@ export function IndicatorCard({
     >
       {/* Design D: the name and the two buttons only; the frequency is left to the large view. */}
       <header className="flex items-start justify-between gap-4">
-        <h3 id={titleId} className="min-w-0 font-display text-heading-3">
+        <h3 id={titleId} className="min-w-0 pt-1.5 text-heading-3">
           {name}
         </h3>
         <div className={ICON_BUTTONS}>
@@ -397,7 +397,7 @@ function FigureAndChange({ line, figure, value }: { line: LineFigures; figure: s
       : formatChange(value, line.yearBefore, line.unit, Math.min(line.decimals, 1), { withPeriod: false });
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
-      <span className="font-display text-metric-1 text-foreground">{figure}</span>
+      <span className="font-display text-metric text-foreground">{figure}</span>
       {change && (
         <span className="rounded-full bg-muted px-2 py-1 text-label-2 leading-none text-foreground">{change}</span>
       )}

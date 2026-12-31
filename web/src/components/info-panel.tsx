@@ -57,7 +57,7 @@ export function DetailsPanel({
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align={align} aria-labelledby={titleId} className="flex flex-col gap-4">
-        <h4 id={titleId} className="font-display text-heading-3">
+        <h4 id={titleId} className="text-heading-3">
           {title}
         </h4>
         {children}

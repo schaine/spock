@@ -86,7 +86,7 @@ test("the names of a Pattern's grid keep their size and spacing, and answer up t
   await open(page, "/insights/w6");
   const name = page.getByRole("link", { name: "Saving rate", exact: true });
   const next = page.getByRole("link", { name: "Real consumption", exact: true });
-  await expect(name).toHaveCSS("font-size", "14px");
+  await expect(name).toHaveCSS("font-size", /^13\.33/);
   await name.evaluate((link) => link.scrollIntoView({ block: "center" }));
   const box = (await name.boundingBox())!;
   // The spacing the Owner approved in #182: 32 px rows 4 px apart, or on a phone 24 px for a name above 28 px, 8 px apart.

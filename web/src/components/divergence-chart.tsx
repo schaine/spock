@@ -146,7 +146,7 @@ export function DivergenceFiguresView({
           // On a narrow card a long tag breaks between its name and its value, never inside either.
           <li
             key={stroke}
-            className="inline-flex min-h-7 w-fit flex-wrap items-center gap-x-1.5 rounded-[14px] bg-chip px-3 py-1 text-[15px] leading-5 font-medium text-foreground"
+            className="inline-flex min-h-7 w-fit flex-wrap items-center gap-x-1.5 rounded-[14px] bg-chip px-3 py-1 text-label-1 leading-5 text-foreground"
           >
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <LineSample stroke={stroke} />
@@ -167,7 +167,7 @@ export function DivergenceFiguresView({
           </li>
         ))}
         {data.missing.map((name) => (
-          <li key={name} className="inline-flex min-h-7 items-center text-label-2 text-muted-foreground">
+          <li key={name} className="inline-flex min-h-7 items-center text-label-1 text-muted-foreground">
             No data for {name}
           </li>
         ))}

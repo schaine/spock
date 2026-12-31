@@ -58,7 +58,7 @@ function SheetContent({
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return <SheetPrimitive.Title data-slot="sheet-title" className={cn("pr-10 font-display text-heading-3", className)} {...props} />;
+  return <SheetPrimitive.Title data-slot="sheet-title" className={cn("pr-10 text-heading-3", className)} {...props} />;
 }
 
 function SheetDescription({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Description>) {

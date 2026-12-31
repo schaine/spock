@@ -40,8 +40,8 @@ function SourcesPage() {
     <Page title="Sources">
       <Card className="mt-8 max-w-3xl max-md:p-5">
         <CardContent>
-          <p className="text-p-md">{FRED_NOTICE}</p>
-          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+          <p className="text-body">{FRED_NOTICE}</p>
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-1">
             <ExternalLink alone href={FRED_TERMS_URL}>FRED® API Terms of Use</ExternalLink>
             <PageLink alone to="/terms">Spock's terms</PageLink>
           </p>
@@ -77,7 +77,7 @@ function HowChartsCompareRegions() {
         How charts compare Regions
       </h2>
       <Card className="mt-6 max-md:p-5">
-        <CardContent className="flex flex-col gap-4 text-p-md">
+        <CardContent className="flex flex-col gap-4 text-body">
           <p>
             <span className="font-medium">Same scale.</span>{" "}
             <span className="text-muted-foreground">
@@ -131,10 +131,10 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
   const comparison = COMPARISON_NOTES[indicator.number];
   return (
     <Card id={anchor} role="region" aria-labelledby={`${anchor}-title`} className="scroll-mt-8 max-md:p-5">
-      <h3 id={`${anchor}-title`} className="font-display text-heading-3">
+      <h3 id={`${anchor}-title`} className="text-heading-3">
         {indicator.name}
       </h3>
-      <p className="text-p-md text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
+      <p className="text-body text-muted-foreground">{INDICATOR_NOTES[indicator.number]?.measures}</p>
 
       <ul className="mt-2 flex flex-col">
         {indicator.series.map((s) => (
@@ -161,8 +161,8 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
 
       {indicator.majorBreaks.length > 0 && (
         <div className="mt-2 border-t border-dashed border-hairline pt-4">
-          <h4 className="text-label-2 font-medium">Method changes</h4>
-          <ul className="mt-3 flex flex-col gap-2 text-label-2">
+          <h4 className="text-label-1">Method changes</h4>
+          <ul className="mt-3 flex flex-col gap-2 text-label-1">
             {indicator.majorBreaks.map((b) => (
               <li key={`${b.region}-${b.seriesName}-${b.date}`} className="text-pretty">
                 <span className="font-medium">
@@ -178,8 +178,8 @@ function IndicatorSection({ indicator }: { indicator: IndicatorSources }) {
       {/* The New York Fed's terms require its credit wherever its survey's figures are shown (issue #31). */}
       {indicator.number === NY_FED_SCE_INDICATOR && (
         <div className="mt-2 border-t border-dashed border-hairline pt-4">
-          <p className="text-p-md">{NY_FED_SCE_NOTICE}</p>
-          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-2">
+          <p className="text-body">{NY_FED_SCE_NOTICE}</p>
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-7 text-label-1">
             <ExternalLink alone href={NY_FED_SCE_URL}>Survey of Consumer Expectations</ExternalLink>
             <ExternalLink alone href={NY_FED_TERMS_URL}>New York Fed Terms of Use</ExternalLink>
           </p>
@@ -195,14 +195,14 @@ function SeriesEntry({ series: s }: { series: SeriesSource }) {
     <li className="flex flex-col gap-2 border-t border-dashed border-hairline py-4 first:border-t-0">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {s.region && (
-          <span className="inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-[15px] font-medium text-foreground">
+          <span className="inline-flex h-7 w-fit items-center rounded-full bg-chip px-3 text-label-1 text-foreground">
             {s.region}
           </span>
         )}
-        {s.name && <span className="text-p-md font-medium">{capitalised(s.name)}</span>}
+        {s.name && <span className="text-body font-medium">{capitalised(s.name)}</span>}
       </p>
-      <p className="text-label-2 text-muted-foreground">{s.details}</p>
-      <p className="text-label-2">
+      <p className="text-label-1 text-muted-foreground">{s.details}</p>
+      <p className="text-label-1">
         Source: {s.credit}
         {s.links.map((link) => (
           <span key={link.href}>
@@ -254,7 +254,7 @@ function Notices({ children }: { children: ReactNode }) {
 /** A labelled line (Data-coverage notice): the label, then the detail in muted text. */
 function Notice({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-label-2">
+    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-label-1">
       <span className="text-foreground">{label}</span>
       <span className="text-muted-foreground">{children}</span>
     </p>

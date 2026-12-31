@@ -14,7 +14,7 @@ function Toggle({ className, children, ...props }: React.ComponentProps<typeof T
     >
       <span
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium transition-[background-color,color,box-shadow,opacity] duration-100 motion-reduce:transition-none",
+          "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-1 transition-[background-color,color,box-shadow,opacity] duration-100 motion-reduce:transition-none",
           "group-data-[state=on]:bg-chip group-data-[state=on]:text-foreground",
           "group-data-[state=off]:text-muted-foreground group-data-[state=off]:shadow-[inset_0_0_0_1px_var(--color-hairline)]",
           "group-enabled:group-hover:group-data-[state=on]:bg-hairline group-enabled:group-hover:group-data-[state=off]:text-foreground",
